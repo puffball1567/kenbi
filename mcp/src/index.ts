@@ -15,6 +15,7 @@ import { PATTERNS } from "./patterns.js";
 import { FINDINGS, type FindingEntry } from "./generated/findings.js";
 import { runKenbiSafety, summarizeSafety, SAFETY_FIXES } from "./safety.js";
 import { SAFETY_REFERENCE } from "./safety_reference.js";
+import { SAFETY_FINDINGS, type SafetyEntry, type SafetyState } from "./generated/safety_findings.js";
 
 const server = new McpServer({ name: "kenbi-mcp", version: "0.2.0" });
 
@@ -201,6 +202,26 @@ function renderEntry(code: string, e: FindingEntry): string {
   );
 }
 
+// The same for a finding of the configured checks: each state is a small project (the project
+// file, the source, the contract files), every one of them run through `kenbi --safety`.
+function renderSafetyEntry(e: SafetyEntry, resolves: string): string {
+  const lang = (name: string) => (name.endsWith(".json") ? "json" : "c");
+  const state = (label: string, s: SafetyState) =>
+    `## ${label}\n` +
+    s.files.map((f) => `\`${f.name}\`\n\`\`\`${lang(f.name)}\n${f.text}\`\`\`\n`).join("") +
+    `kenbi: ${s.verdict}\nWhy: ${s.why}\n`;
+  return (
+    `# Resolving \`${e.code}\`  (configured checks, \`check_configured_safety\`)\n` +
+    `Intent: ${e.intent}. ${e.title}.\n\n${resolves}\n\n` +
+    state("A — what triggers it (not accepted)", e.A) + "\n" +
+    state("B — why a half-fix is still not accepted", e.B) + "\n" +
+    state("C — the fix (accepted)", e.C) +
+    `\nEvery state above was run through kenbi. Apply the C shape, then re-run ` +
+    `\`check_configured_safety\` to confirm. See \`kenbi://safety\` for the project file, ` +
+    `contracts and function pointers.`
+  );
+}
+
 server.registerTool(
   "explain_finding",
   {
@@ -212,7 +233,9 @@ server.registerTool(
       "(GREEN), plus the contract to declare. Call this whenever check_memory_safety reports a " +
       "finding you need to resolve; write to the C shape and re-run check_memory_safety until " +
       "it reports no findings. The examples come from the three-state corpus, whose every state " +
-      "is checked against kenbi; for a code the corpus does not cover it lists the codes it does.",
+      "is checked against kenbi; for a code the corpus does not cover it lists the codes it does. " +
+      "A finding code of check_configured_safety (e.g. \"FORBIDDEN_EFFECT\") is answered the same " +
+      "way, with three small projects that were each run through kenbi --safety.",
     inputSchema: {
       code: z
         .string()
@@ -236,14 +259,16 @@ server.registerTool(
       entries = FINDINGS[key] ?? [];
     }
     if (entries.length === 0 && key in SAFETY_FIXES) {
+      const example = SAFETY_FINDINGS[key];
       return {
         content: [
           {
             type: "text",
-            text:
-              `# Resolving \`${key}\` (configured checks, \`check_configured_safety\`)\n` +
-              `${SAFETY_FIXES[key]}\n\nSee \`kenbi://safety\` for the project file, contracts and ` +
-              `function pointers. Re-run \`check_configured_safety\` to confirm.`,
+            text: example
+              ? renderSafetyEntry(example, SAFETY_FIXES[key])
+              : `# Resolving \`${key}\` (configured checks, \`check_configured_safety\`)\n` +
+                `${SAFETY_FIXES[key]}\n\nSee \`kenbi://safety\` for the project file, contracts and ` +
+                `function pointers. Re-run \`check_configured_safety\` to confirm.`,
           },
         ],
       };

@@ -63,7 +63,9 @@ reference documentation, not a suggestion engine.
   (`"CWE-415"`), return a worked example in three states: A what triggers it, B why a
   half-fix still fails, C the fix and the contract it declares. The examples come from the
   [three-state corpus](../demo/README_three_state.md); for a code it does not cover, the tool
-  lists the codes it does.
+  lists the codes it does. A finding of `check_configured_safety` (`"FORBIDDEN_EFFECT"`,
+  `"UNRESOLVED_EFFECT_CALL"`, …) is answered the same way, with three small projects — project
+  file, source, contracts — and the answer kenbi gives for each.
   - `code: string` — a kenbi finding code or a CWE id.
 
 ## Resources

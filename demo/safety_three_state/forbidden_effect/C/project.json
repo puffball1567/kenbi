@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.forbidden",
+  "sources": [
+    "driver.c"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "heap_allocate"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "uart_irq",
+      "profile": "interrupt"
+    }
+  ]
+}

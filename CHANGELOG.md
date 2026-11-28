@@ -22,6 +22,12 @@ and the JSON output may change in any minor version.
   atomic counters, free functions and C++ member functions (`p->AddRef()`, `delete this`).
   `explain_finding` (MCP) has a worked example for each of the eleven codes; the three-state
   corpus has 77 entries.
+- `explain_finding` (MCP) answers a finding of the configured checks with a worked example,
+  as it does for memory safety: three small projects — what triggers the finding, a half-fix
+  that is still not accepted, and the fix — each with the answer `kenbi --safety` gives for
+  it. The examples are in `demo/safety_three_state`, one per finding of the effect checks
+  (ten), and `demo/verify_safety_three_state.py` runs every state; it is part of
+  `nimble testall`.
 - `// @distinct(a, b)` above a function declares the parameters and globals it names to be
   different objects for the length of a call. Each call is checked: the same object passed for
   two of them is `DISTINCT_ALIASED`, a pair nothing shows to differ is `DISTINCT_UNPROVEN`.

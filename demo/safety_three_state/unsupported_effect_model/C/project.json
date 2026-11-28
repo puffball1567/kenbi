@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.unsupported",
+  "sources": [
+    "driver.c"
+  ],
+  "contracts": [
+    "cpu.contracts.json"
+  ],
+  "acceptedAssumptions": [
+    "cpu.settle.no-effects"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "heap_allocate",
+        "block",
+        "wait"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "tick_irq",
+      "profile": "interrupt"
+    }
+  ]
+}

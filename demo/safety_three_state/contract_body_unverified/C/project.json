@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.body",
+  "sources": [
+    "driver.c"
+  ],
+  "contracts": [
+    "device.contracts.json",
+    "vendor.contracts.json"
+  ],
+  "acceptedAssumptions": [
+    "device.read.no-effects",
+    "vendor.flash_copy.no-effects"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "heap_allocate",
+        "block",
+        "wait"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "poll_irq",
+      "profile": "interrupt"
+    }
+  ]
+}

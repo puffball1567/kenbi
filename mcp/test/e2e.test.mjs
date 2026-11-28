@@ -271,6 +271,25 @@ test("explains a finding of the configured checks", async () => {
   const r = await c.callTool({ name: "explain_finding", arguments: { code: "UNRESOLVED_EFFECT_CALL" } });
   assert.match(text(r), /function pointer/);
   assert.match(text(r), /kenbi:\/\/safety/);
+  // the answer is a worked example: three projects, each with kenbi's own verdict
+  assert.match(text(r), /A — what triggers it \(not accepted\)/);
+  assert.match(text(r), /B — why a half-fix is still not accepted/);
+  assert.match(text(r), /C — the fix \(accepted\)/);
+  assert.match(text(r), /`project\.json`/);
+  assert.match(text(r), /kenbi: not accepted \(unverified\): UNRESOLVED_EFFECT_CALL/);
+  assert.match(text(r), /kenbi: accepted \(verified\)/);
+  await c.close();
+});
+
+test("every finding of the configured checks it explains has a verified example", async () => {
+  const c = await connect();
+  for (const code of ["FORBIDDEN_EFFECT", "MISSING_EFFECT_CONTRACT", "INCOMPLETE_EFFECT_CONTRACT",
+                      "UNSUPPORTED_EFFECT_MODEL", "CONTRACT_EFFECT_MISMATCH", "CONTRACT_BODY_UNVERIFIED",
+                      "CONTRACT_STORE_UNKNOWN", "UNACCEPTED_ASSUMPTION", "SAFETY_INPUT_ERROR"]) {
+    const r = await c.callTool({ name: "explain_finding", arguments: { code } });
+    assert.match(text(r), /C — the fix \(accepted\)/, code);
+    assert.match(text(r), new RegExp("kenbi: not accepted \\([a-z]+\\): " + code), code);
+  }
   await c.close();
 });
 
