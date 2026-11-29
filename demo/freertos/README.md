@@ -52,8 +52,7 @@ or reports a violation in one whose closure does not.
 
 ## Result
 
-FreeRTOS-Kernel V11.1.0, kenbi 0.2.0 with the changes in the changelog's unreleased section,
-libclang 14, gcc 11.4:
+FreeRTOS-Kernel V11.1.0, kenbi 0.3.0, libclang 14, gcc 11.4:
 
 | run | verdicts | violations found | accepted | undecided | wrong |
 |---|---:|---:|---:|---:|---:|

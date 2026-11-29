@@ -17,7 +17,7 @@ import { runKenbiSafety, summarizeSafety, SAFETY_FIXES } from "./safety.js";
 import { SAFETY_REFERENCE } from "./safety_reference.js";
 import { SAFETY_FINDINGS, type SafetyEntry, type SafetyState } from "./generated/safety_findings.js";
 
-const server = new McpServer({ name: "kenbi-mcp", version: "0.2.0" });
+const server = new McpServer({ name: "kenbi-mcp", version: "0.3.0" });
 
 server.registerTool(
   "check_memory_safety",

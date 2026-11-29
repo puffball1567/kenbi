@@ -41,7 +41,7 @@ reports a violation in one whose closure does not.
 
 ## Result
 
-littlefs v2.9.3, kenbi 0.2.0 with the changes listed below, libclang 14, gcc 11.4:
+littlefs v2.9.3, kenbi 0.3.0, libclang 14, gcc 11.4:
 
 | run | verdicts | violations found | accepted | undecided | wrong |
 |---|---:|---:|---:|---:|---:|

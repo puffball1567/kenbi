@@ -7,6 +7,8 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
 ### Added
 
 - Reference counting. `// @refcounted T { count: field, retain: f, release: g }` (optionally
@@ -269,7 +271,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/puffball1567/kenbi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puffball1567/kenbi/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/puffball1567/kenbi/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/puffball1567/kenbi/compare/v0.1.1...v0.1.2
