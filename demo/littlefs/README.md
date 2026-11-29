@@ -112,8 +112,9 @@ followed, so twelve violations were accepted. It is fixed, and
 
 ## Limits of this measurement
 
-- One code base, two properties. The other effects (`block`, `wait`) and the other configured
-  checks — protocols, execution contexts, stack usage, MMIO — are not measured here.
+- One code base, two properties. Execution contexts and the `block` effect are measured on
+  the FreeRTOS kernel in [`demo/freertos`](../freertos/README.md); protocols, stack usage and
+  MMIO are not measured on real code.
 - The ground truth is static: it says a call path exists, not that it runs. That is the same
   question kenbi answers, so the comparison is like for like, but neither shows what a given
   execution does.

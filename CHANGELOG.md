@@ -58,6 +58,11 @@ and the JSON output may change in any minor version.
 - `contracts/c-library.contracts.json`: a contract package for the C string and memory
   functions and the compiler builtins, for `--safety` projects to opt into. A contract file
   marked `"library": true` may have entries a project does not use.
+- `demo/freertos/`: a reproducible measurement of the execution-context check on the FreeRTOS
+  kernel. For each of the 132 functions the kernel exports, kenbi is asked whether it may run
+  in an interrupt, with the port layer declared by contract, and each verdict is compared
+  with the compiler's call graph: on the released source and over 40 seeded faults, 5,412
+  verdicts, none wrong. All 20 `…FromISR` functions are accepted. kenbi needed no change.
 - `demo/littlefs/`: a reproducible measurement of the `--safety` effect check on littlefs
   against the compiler's call graph (2,774 verdicts over the released source and 40 seeded
   faults, none wrong).

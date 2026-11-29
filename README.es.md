@@ -945,6 +945,9 @@ anteriores están en japonés, y cada uno indica lo que no cubre.
 dispositivos ficticios.
 [`demo/littlefs/`](demo/littlefs/README.md) mide la comprobación de efectos sobre littlefs frente al grafo
 de llamadas del compilador: 2.774 veredictos, ninguno erróneo.
+[`demo/freertos/`](demo/freertos/README.md) mide del mismo modo la comprobación del contexto de ejecución
+sobre el núcleo de FreeRTOS — qué funciones exportadas pueden ejecutarse en una interrupción: 5.412
+veredictos, ninguno erróneo.
 [`contracts/c-library.contracts.json`](contracts/c-library.contracts.json) es un paquete de contratos para
 las funciones de cadenas de C y los builtins del compilador, que un proyecto puede adoptar.
 

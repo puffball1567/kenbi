@@ -934,6 +934,8 @@ assumptions the project file explicitly accepts. The documents above are in Japa
 [`demo/safety/`](demo/safety/) and [`demo/dma/`](demo/dma/) are worked examples on fictional
 devices. [`demo/littlefs/`](demo/littlefs/README.md) measures the effect check on littlefs
 against the compiler's call graph: 2,774 verdicts, none wrong.
+[`demo/freertos/`](demo/freertos/README.md) measures the execution-context check on the FreeRTOS kernel
+the same way — which exported functions may run in an interrupt: 5,412 verdicts, none wrong.
 [`contracts/c-library.contracts.json`](contracts/c-library.contracts.json) is a contract package
 for the C string functions and compiler builtins that a project can opt into.
 

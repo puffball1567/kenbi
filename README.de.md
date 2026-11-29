@@ -973,6 +973,9 @@ Dokumente sind auf Japanisch, und jedes gibt an, was es nicht abdeckt.
 fiktiven Geräten.
 [`demo/littlefs/`](demo/littlefs/README.md) misst die Effektprüfung an littlefs gegen den Aufrufgraphen
 des Compilers: 2.774 Urteile, keines falsch.
+[`demo/freertos/`](demo/freertos/README.md) misst auf dieselbe Weise die Prüfung des Ausführungskontexts am
+FreeRTOS-Kernel — welche exportierten Funktionen in einem Interrupt laufen dürfen: 5.412 Urteile,
+keines falsch.
 [`contracts/c-library.contracts.json`](contracts/c-library.contracts.json) ist ein Vertragspaket für
 die C-Stringfunktionen und Compiler-Builtins, das ein Projekt einbinden kann.
 
