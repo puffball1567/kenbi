@@ -366,6 +366,17 @@ type Ctx* = object  ## module-local state during a single parse (all fields publ
                                     ## the members of it that hold a reference into managed
                                     ## storage, each followed under a key of its own
   refLambdas*: Table[string, CXCursor] ## ... a local bound to a lambda -> the lambda
+  distinctSites*: seq[tuple[file: string, line: int, spec: string]] ## `@distinct(a, b)` sites
+  distinctSets*: Table[string, seq[seq[string]]] ## function -> each `@distinct(...)` on it: the
+                                    ## parameters (names) and globals it declares to be
+                                    ## different objects for the length of a call
+  globalUsrs*: Table[string, string] ## file-scope variable name -> USR, for those declarations
+  curDistinct*: seq[seq[string]]    ## the `@distinct` sets of the function being lowered, each
+                                    ## member a parameter's key or a global's name
+  refExclusive*: HashSet[string]    ## in the function being lowered: its `@unique` parameters
+  refReferences*: HashSet[string]   ## ... its parameters and locals of reference type
+  refDeclared*: bool                ## ... whether it declares what it may reallocate or release
+  refMayInvalidate*: seq[string]    ## ... and the parameters and globals that declaration names
   refParamOf*: Table[string, string] ## in the function being lowered: a parameter, or a local
                                     ## that refers into what one holds -> that parameter's name
   refReturnsDeclared*: bool         ## ... whether it declares `@returns_into`
@@ -416,6 +427,12 @@ type Ctx* = object  ## module-local state during a single parse (all fields publ
                                     ## below) such a line is the cleanup convergence funnel
   gotoBackwardLines*: HashSet[int]  ## lines carrying `@goto_backward` — the goto on that line
                                     ## is a declared loop back-edge (modelled via the fixpoint)
+  rcKeep*: HashSet[string]          ## REFERENCE COUNTING, the function being lowered: its pointers
+                                    ## to a counted type that the ownership view still describes
+                                    ## (the object a constructor allocates, the parameter a
+                                    ## release function frees). Every other one is a share.
+  rcStrip*: HashSet[string]         ## ... and those it does not
+  rcZeroIfs*: seq[tuple[line: int, thenNonZero: bool]] ## ... a release function's zero tests
   callEdges*: seq[CallEdge]         ## ownership-relevant call edges of the function
                                     ## currently being lowered (reset per function in
                                     ## fnVisitor, then attached to its Func.calls)

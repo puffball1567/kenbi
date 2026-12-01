@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.forbidden",
+  "sources": [
+    "driver.c"
+  ],
+  "contracts": [
+    "libc.contracts.json"
+  ],
+  "acceptedAssumptions": [
+    "libc.malloc.only-allocates"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "heap_allocate"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "uart_irq",
+      "profile": "interrupt"
+    }
+  ]
+}

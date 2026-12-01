@@ -6,7 +6,7 @@
 
 **Gebaut, um C/C++ mit KI-Agenten zu schreiben.** Über seinen [MCP-Server](#mit-ki-coding-agenten-mcp) prüft ein Agent das C/C++, das er gerade geschrieben hat, fragt, warum ein Befund auftritt und wie die Korrektur aussieht, und wiederholt das, bis die Prüfungen nichts mehr melden. Speichersicherheit wird so Teil der Schreibschleife des Agenten statt einer nachträglichen Review, und die Annotationen, die er schreibt, bleiben als Regeln im Code, die kenbi weiter prüft.
 
-> Status: **v0.2.0**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
+> Status: **v0.3.0**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
 > die JSON-Ausgabe können sich noch ändern.
 
 ## Ein erster Blick
@@ -59,6 +59,7 @@ Der [MCP-Server](mcp/README.md) gibt einem Agenten den Prüfer und das Material,
 |---|---|
 | `check_memory_safety` | die Befunde von kenbi mit einer Zusammenfassung, die angibt, welche Prüfungen auf welchen Funktionen liefen, sodass „keine Befunde“ nie als „sicher“ gelesen wird |
 | `explain_finding` | zu einem Befundcode oder einer CWE-Nummer: was ihn auslöst, warum eine halbe Korrektur weiter scheitert, und die Korrektur mit dem Vertrag, den sie deklariert |
+| `check_configured_safety` | für Regeln, die keine Speichersicherheit sind (`// @verify(profile)`, `--safety`): ob eine Funktion und alles, was sie aufruft, frei von dem bleibt, was ihr Profil verbietet — Heap-Allokation, Rekursion, Blockieren — und worauf jedes Ergebnis beruht |
 | `kenbi://annotations` | die Annotationsreferenz |
 | `kenbi://patterns` | sichere C/C++-Formen, die kenbi akzeptiert, neben den unsicheren, die es ablehnt |
 
@@ -132,6 +133,7 @@ Jede Prüfung wird einzeln aktiviert:
 | Initialisierung | `@initcheck` | eine lokale Variable, die gelesen wird, bevor sie auf jedem Pfad zugewiesen wurde |
 | getaggte Unions | `@typecheck` + `@variant` | ein Union-Member, der verwendet wird, wo sein Tag nicht bewiesen ist |
 | Referenzen | `@refcheck` + `@invalidates` / `@preserves` | ein Zeiger, eine Referenz oder ein Iterator in einen Puffer oder Container, verwendet nach einem Aufruf, der ihn neu allokiert oder freigegeben haben kann |
+| Referenzzählung | `@refcounted` am Typ | jeder genommene Anteil wird genau einmal zurückgegeben, nach dem letzten wird nichts mehr benutzt, gespeicherte Zeiger behalten ihren, und die Retain- / Release-Funktionen tun, was die Deklaration sagt |
 | Locks | `@threadsafe` | ungeschützter Zugriff, unausgeglichene Locks, deklarierte Lock-Reihenfolge (AB-BA-Deadlock) |
 | Low-Level-Eigenschaften | `--safety=project.json` | verbotene Effekte in einer Aufrufhülle, Zustandsautomaten für Ressourcen, Stack- und Aufruftiefe, Speicherregionen, MMIO und mehr – siehe [Konfigurierte Low-Level-Verifikation](#konfigurierte-low-level-verifikation---safety) |
 
@@ -536,21 +538,33 @@ durch eine Prüfung auf dem Pfad (`if (n >= 1)`) oder ein deklariertes `@invaria
   die Methoden der Standardcontainer), und `REF_UNPROVEN`, wenn der Aufruf einen schreibbaren
   Zeiger oder eine Referenz auf das Objekt erhält und nichts deklariert. Den Zeiger nach dem
   Aufruf neu holen.
-- Was verfolgt wird: Zeiger-, Referenz- und Iteratorvariablen; Sichten (`string_view`, `span`),
+- Was verfolgt wird: Zeiger-, Referenz- und Iteratorvariablen; ein Struktur- oder Klassenwert mit
+  einem Zeiger-Member (ein Slice, ein Cursor — das Ergebnis einer Funktion oder eine Kopie davon); Sichten (`string_view`, `span`),
   auch wenn sie aus ihren Teilen gebaut werden; ein Zeiger in einem Member einer lokalen Struktur
   oder in einem lokalen Array (jeder Member und jedes Element für sich; ein Element, das über einen
   nicht konstanten Index erreicht wird, kann jedes davon sein); und
   Closures — ein Lambda hält eine Kopie dessen, was es per Wert erfasst, liest das per Referenz
   Erfasste, wenn sein Rumpf läuft, und sein Rumpf wird überall dort gelesen, wo die Closure
   verwendet wird.
-- `// @invalidates(param)` / `// @preserves(param)` über einer Funktion deklarieren, was zutrifft
-  (`this` für eine Methode, eine globale Variable mit ihrem Namen; `invalidates:` / `preserves:`
-  in einem `@contract`-Block für eine Bibliothek). Ein `@preserves`-Rumpf wird geprüft: Freigeben
-  oder Neuallokieren dessen, was der Parameter hält, oder die Übergabe an eine Funktion, die nicht
-  dasselbe verspricht, ist `REF_NOT_PRESERVED`. Ein `const`-Parameter braucht keine Deklaration.
-- Speicher, der über eine globale Variable erreichbar ist, kann von jeder Funktion des Programms
-  verändert werden; ein Zeiger dorthin, der über einen Aufruf hinweg gehalten wird, verlangt, dass
-  die aufgerufene Funktion `@preserves(<global>)` deklariert.
+- `// @invalidates(...)` über einer Funktion deklariert, was sie neu allokieren oder freigeben kann:
+  Parameter (`this` für eine Methode) und globale Variablen mit Namen, mit leeren Klammern, wenn
+  nichts (`invalidates:` in einem `@contract`-Block für eine Bibliothek). Die Deklaration ist
+  vollständig — die Funktion tut das mit nichts anderem —, und ihr Rumpf wird dagegen geprüft:
+  etwas freizugeben oder neu zu allokieren, das sie nicht nennt, oder eine Funktion aufzurufen,
+  die das kann, ist `REF_NOT_PRESERVED`. `// @preserves(param)` sagt dasselbe über einen
+  Parameter. Eine Funktion des Programms, die nichts deklariert, kann jeden Speicher hinter einem
+  Zeiger neu allokieren, ob er ihr übergeben wird oder nicht (über eine globale Variable oder
+  einen anderen Zeiger auf dasselbe Objekt); ein über ihren Aufruf hinweg gehaltener Zeiger ist
+  `REF_UNPROVEN`. Ein `const`-Parameter ist kein Versprechen. Die Funktionen der C-Bibliothek
+  sind bekannt.
+- Ein Objekt, das neu allokiert wird, kann dasjenige sein, in das ein anderer Zeiger zeigt: In
+  `f(struct Buf *a, struct Buf *b)` ist ein Zeiger in `a` über einen Aufruf hinweg, der `b` neu
+  allokiert, nicht sicher, ebenso wenig über einen, der neu allokiert, worauf eine globale
+  Variable zeigt. `// @distinct(a, b)` über der Funktion deklariert die genannten Parameter und
+  globalen Variablen als verschiedene Objekte, und jeder Aufruf wird geprüft: dasselbe Objekt für
+  zwei davon ist `DISTINCT_ALIASED`, ein Paar, bei dem nichts die Verschiedenheit zeigt, ist
+  `DISTINCT_UNPROVEN`. Speicher, der allein der Funktion gehört — ein lokales Array, ein lokaler
+  Container —, ist für keine aufgerufene Funktion erreichbar.
 - `// @returns_into(param)` über einer Funktion deklariert, dass ihr Ergebnis in Speicher zeigt, der
   über `param` erreichbar ist; die Kopie des Aufrufers wird dann wie ein aus dem Objekt gelesener
   Zeiger verfolgt (`// @returns_into()`: in keines ihrer Argumente; `returns_into:` in einem
@@ -559,6 +573,59 @@ durch eine Prüfung auf dem Pfad (`if (n >= 1)`) oder ein deklariertes `@invaria
   zeigen, was irgendein Zeigerargument hält: seine Verwendung, nachdem dieses Argument ungültig
   wurde, ist `REF_UNPROVEN`. Von `strchr`, `memcpy` und ähnlichen ist bekannt, dass sie einen
   Zeiger in den Block ihres Arguments zurückgeben.
+
+### Referenzzählung (`@refcounted`)
+
+Wie Speicher verwaltet wird, entscheidet das Programm; kenbi prüft, ob die gewählte Disziplin
+eingehalten wird. Ein Typ, dessen Objekte durch Referenzzählung geteilt werden, wird einmal
+neben dem Typ deklariert:
+
+```c
+// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }
+typedef struct Buf { int refs; int len; } Buf;
+
+// @owns
+Buf *buf_new(int len);          /* der Aufrufer erhält einen Anteil */
+void buf_retain(Buf *b);        /* nimmt einen weiteren */
+// @frees(b)
+void buf_release(Buf *b);       /* gibt einen zurück; gibt bei null frei */
+```
+
+Jeder Halter eines Zeigers besitzt einen *Anteil*. kenbi verfolgt auf jedem Pfad jeder Funktion
+die Anteile, die diese Funktion hält:
+
+- Ein Anteil wird durch die Retain-Funktion genommen, durch das Empfangen des Ergebnisses einer
+  `@owns`-Funktion oder durch die Ankunft in einem als `@frees` / `@moves` deklarierten
+  Parameter. Er wird abgegeben durch die Release-Funktion, durch das Speichern des Zeigers (der
+  Ort hält dann den Anteil), durch die Übergabe an einen `@frees`- / `@moves`-Parameter oder
+  durch die Rückgabe aus einer `@owns`-Funktion. Jeder andere Parameter ist geliehen: Der
+  Anteil des Aufrufers hält das Objekt für die Dauer des Aufrufs am Leben.
+- Einen Anteil abzugeben, den die Funktion nicht hält, ist `COUNT_OVER_RELEASE`
+  (`COUNT_NO_SHARE`, wenn er gespeichert, übergeben oder zurückgegeben wird); ein beim
+  Verlassen noch gehaltener ist `COUNT_LEAK`; das Objekt zu benutzen, wenn nichts Bekanntes es
+  am Leben hält, ist `COUNT_USE_AFTER_RELEASE`. Ein aus dem Speicher gelesener Zeiger bringt
+  keinen Anteil mit: Er darf bis zum nächsten Aufruf benutzt werden, der den gespeicherten
+  freigeben könnte, und erst nach dem Nehmen eines Anteils an eine andere Funktion übergeben
+  werden.
+- Ein gespeicherter Zeiger hält seinen Anteil: Eine Zuweisung über einen, der noch einen Zeiger
+  enthalten kann, ist `COUNT_SLOT_OVERWRITTEN`, ihn nach der Freigabe stehen zu lassen ist
+  `COUNT_SLOT_DANGLING`. Den alten Zeiger vor dem Ersetzen in eine lokale Variable zu lesen
+  und `dst = src; src = NULL;` sind Verschiebungen und werden als solche verfolgt.
+- Die Retain- und die Release-Funktion werden gegen die Deklaration geprüft: genau ein
+  Inkrement (`COUNT_RETAIN_MISMATCH`), genau ein Dekrement, und das Objekt wird genau dort
+  freigegeben, wo der dekrementierte Zähler als null erkannt ist (`COUNT_RELEASE_MISMATCH`).
+  Die Funktion, die ein Objekt alloziert, setzt seinen ersten Zählerstand; jeder andere
+  Schreibzugriff auf den Zähler ist `COUNT_DIRECT_WRITE`, und das direkte Freigeben eines
+  geteilten Objekts ist `COUNT_DIRECT_FREE`. `destroy: f` in der Deklaration benennt einen
+  Helfer, dem die Release-Funktion das Objekt bei null übergibt.
+- Einfache und atomare Zähler (`atomic_fetch_add` / `atomic_fetch_sub`, die Builtins
+  `__atomic_*` und `__sync_*`) werden gelesen; ebenso C++-Memberfunktionen (`p->AddRef()`,
+  `delete this`), wobei ein mit `new` erzeugtes Objekt mit dem Zählerstand beginnt, den seine
+  Klasse ihm gibt.
+- Was die Prüfung nicht verfolgen kann, ist `COUNT_UNPROVEN` und wird nie als harmlos
+  angenommen: ein gezählter Zeiger, der an eine Funktion ohne Rumpf und ohne Vertrag übergeben
+  wird, dessen Adresse genommen wird, ein als Ganzes kopierter Halter (`*dst = *src`,
+  `memcpy`), ein rückwärts gerichtetes `goto`.
 
 ### Initialisierung (`@initcheck`) und getaggte Unions (`@typecheck`)
 
@@ -688,6 +755,11 @@ longjmp landet), `UNSUPPORTED_SETJMP` (ein `setjmp` in einer Form, die kenbi nic
 `FINALLY_BYPASSED` (ein besitzender Ausgang umgeht einen deklarierten `@goto_finally`-Trichter),
 `BORROW_ESCAPES` (der Rumpf speichert einen `@borrows`-Zeiger oder übergibt ihn an eine Funktion,
 die das könnte),
+`DISTINCT_ALIASED` / `DISTINCT_UNPROVEN` (als `@distinct` deklarierte Objekte, die dasselbe sind
+oder sein können),
+`COUNT_OVER_RELEASE` / `COUNT_NO_SHARE` / `COUNT_LEAK` / `COUNT_USE_AFTER_RELEASE` / `COUNT_SLOT_OVERWRITTEN` /
+`COUNT_SLOT_DANGLING` / `COUNT_DIRECT_WRITE` / `COUNT_DIRECT_FREE` / `COUNT_RETAIN_MISMATCH` /
+`COUNT_RELEASE_MISMATCH` / `COUNT_UNPROVEN` (die Anteile eines als `@refcounted` deklarierten Typs),
 `UNIQUE_ALIASED` / `UNIQUE_UNPROVEN` / `UNIQUE_ESCAPES` (ein `@unique`-Parameter, den ein anderes
 Argument erreicht oder den der Rumpf behält),
 `FREE_NONHEAP` (ein `free` eines Zeigers in Stack- oder anderen Nicht-Heap-Speicher),
@@ -899,6 +971,13 @@ oder `conditional` unter Annahmen, die die Projektdatei ausdrücklich akzeptiert
 Dokumente sind auf Japanisch, und jedes gibt an, was es nicht abdeckt.
 [`demo/safety/`](demo/safety/) und [`demo/dma/`](demo/dma/) sind ausgearbeitete Beispiele auf
 fiktiven Geräten.
+[`demo/littlefs/`](demo/littlefs/README.md) misst die Effektprüfung an littlefs gegen den Aufrufgraphen
+des Compilers: 2.774 Urteile, keines falsch.
+[`demo/freertos/`](demo/freertos/README.md) misst auf dieselbe Weise die Prüfung des Ausführungskontexts am
+FreeRTOS-Kernel — welche exportierten Funktionen in einem Interrupt laufen dürfen: 5.412 Urteile,
+keines falsch.
+[`contracts/c-library.contracts.json`](contracts/c-library.contracts.json) ist ein Vertragspaket für
+die C-Stringfunktionen und Compiler-Builtins, das ein Projekt einbinden kann.
 
 ## Was ein GREEN verspricht und was nicht
 
@@ -951,7 +1030,7 @@ IR, sodass das Parsen von C/C++ ein austauschbarer Teil ist.
 ## Tests
 
 `tests/*.mc` treiben die Engine direkt an (17 Fälle). `tests/c/*.c` und `tests/cpp/*.cpp` tragen
-diese Szenarien plus die annotationsspezifischen Prüfungen in echtem C und C++ (370 Fälle); der
+diese Szenarien plus die annotationsspezifischen Prüfungen in echtem C und C++ (381 Fälle); der
 Runner überführt jedes über libclang und prüft die erzeugten Diagnosen — **einschließlich ihrer
 Quellzeile** — gegen die `//EXPECT CODE`-Marker in jeder Datei (in der Zeile selbst oder
 `//EXPECT CODE@LINE`). Eine falsche Zeile oder eine fehlende / überzählige

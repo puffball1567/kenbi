@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.mismatch",
+  "sources": [
+    "driver.c"
+  ],
+  "contracts": [
+    "device.contracts.json"
+  ],
+  "acceptedAssumptions": [
+    "device.read.no-effects"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "heap_allocate"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "poll_irq",
+      "profile": "interrupt"
+    }
+  ]
+}

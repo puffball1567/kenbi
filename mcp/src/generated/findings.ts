@@ -1800,5 +1800,474 @@ export const FINDINGS: Record<string, FindingEntry[]> =
         "why": "the bytes are copied out to a separate local first, so the exclusive destination and the source are different objects. GREEN."
       }
     }
+  ],
+  "UNIQUE_UNPROVEN": [
+    {
+      "id": "CWE475_Undefined_Behavior_for_Input_to_API__unproven_distinct_02",
+      "cwe": "CWE-475",
+      "class": [
+        "UNIQUE_UNPROVEN"
+      ],
+      "axis": "ownership",
+      "intent": "pass two pointers you were handed to a function whose destination must be exclusive",
+      "title": "Nothing shows that the two pointers a function forwards point to different objects",
+      "contracts": [
+        "@unique",
+        "@borrows"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @unique(dst)\n// @borrows(dst)\n// @borrows(src)\nvoid copy_bytes(char *dst, const char *src, unsigned n);\n\n// @kenbi\nvoid CWE475_Undefined_Behavior_for_Input_to_API__unproven_distinct_02_bad(char *out, const char *in)\n{\n    /* POTENTIAL FLAW: `out` and `in` may point into the same object */\n    copy_bytes(out, in, 8);\n}\n",
+        "why": "`copy_bytes` declares its destination exclusive (`@unique`), and this function passes it two pointers it was handed itself. Nothing says its own callers pass different objects, so nothing shows the two are distinct: UNIQUE_UNPROVEN."
+      },
+      "B": {
+        "code": "// @unique(dst)\n// @borrows(dst)\n// @borrows(src)\nvoid copy_bytes(char *dst, const char *src, unsigned n);\n\n// @kenbi\nvoid CWE475_Undefined_Behavior_for_Input_to_API__unproven_distinct_02_bad(char *out, const char *in)\n{\n    char *dst = out;\n    /* POTENTIAL FLAW: `dst` is `out` under another name */\n    copy_bytes(dst, in, 8);\n}\n",
+        "why": "a half-fix: the destination is copied into a local pointer first. A new name is not a new object — the local points wherever `out` does — so it is STILL UNIQUE_UNPROVEN."
+      },
+      "C": {
+        "code": "// @unique(dst)\n// @borrows(dst)\n// @borrows(src)\nvoid copy_bytes(char *dst, const char *src, unsigned n);\n\n// @kenbi\n// @unique(out)\n// @borrows(out)\n// @borrows(in)\nvoid CWE475_Undefined_Behavior_for_Input_to_API__unproven_distinct_02_fixed(char *out, const char *in)\n{\n    copy_bytes(out, in, 8);   /* FIXED: `out` is exclusive by this function's own declaration */\n}\n",
+        "why": "the function declares its own destination exclusive. Inside it, `out` then cannot be what `in` points into, and the requirement moves to this function's callers, where each call is checked the same way. GREEN."
+      }
+    }
+  ],
+  "UNIQUE_ESCAPES": [
+    {
+      "id": "CWE475_Undefined_Behavior_for_Input_to_API__exclusive_kept_03",
+      "cwe": "CWE-475",
+      "class": [
+        "UNIQUE_ESCAPES"
+      ],
+      "axis": "ownership",
+      "intent": "remember something about an exclusive pointer after the call",
+      "title": "A function keeps the pointer it declared exclusive for the length of the call",
+      "contracts": [
+        "@unique"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "static char *last_written;\n\n// @kenbi\n// @unique(dst)\nvoid CWE475_Undefined_Behavior_for_Input_to_API__exclusive_kept_03_bad(char *dst, unsigned n)\n{\n    for (unsigned i = 0; i < n; i++) dst[i] = 0;\n    /* POTENTIAL FLAW: the exclusive pointer is stored where it outlives the call */\n    last_written = dst;\n}\n",
+        "why": "`fill` declares its destination exclusive (`@unique`): for the length of the call nothing else reaches that object. It then keeps the pointer in a global, so something else does reach it once the call has returned: UNIQUE_ESCAPES."
+      },
+      "B": {
+        "code": "static char *last_written;\n\n// @kenbi\n// @unique(dst)\nvoid CWE475_Undefined_Behavior_for_Input_to_API__exclusive_kept_03_bad(char *dst, unsigned n)\n{\n    for (unsigned i = 0; i < n; i++) dst[i] = 0;\n    char *end = dst + n;\n    /* POTENTIAL FLAW: `end` is derived from the exclusive pointer */\n    last_written = end;\n}\n",
+        "why": "a half-fix: a pointer to the end of the block is kept instead of the pointer itself. It points into the same object, so it is STILL UNIQUE_ESCAPES."
+      },
+      "C": {
+        "code": "static unsigned last_count;\n\n// @kenbi\n// @unique(dst)\nvoid CWE475_Undefined_Behavior_for_Input_to_API__exclusive_kept_03_fixed(char *dst, unsigned n)\n{\n    for (unsigned i = 0; i < n; i++) dst[i] = 0;\n    last_count = n;   /* FIXED: a count, not a pointer */\n}\n",
+        "why": "what the function needs to remember is how much it wrote, not where: it keeps the count, and no pointer outlives the call. GREEN."
+      }
+    }
+  ],
+  "SETJMP_CLOBBERED": [
+    {
+      "id": "CWE758_Undefined_Behavior__setjmp_local_01",
+      "cwe": "CWE-758",
+      "class": [
+        "SETJMP_CLOBBERED"
+      ],
+      "axis": "ownership",
+      "intent": "count retries across a longjmp",
+      "title": "A non-volatile local changed after `setjmp` is read after the jump returns",
+      "contracts": [
+        "@longjmps_to"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "#include <setjmp.h>\n\nstatic jmp_buf retry_point;\n\n// @longjmps_to(retry_point)\nvoid attempt(int n);\n\n// @kenbi\nint CWE758_Undefined_Behavior__setjmp_local_01_bad(void)\n{\n    int tries = 0;\n    if (setjmp(retry_point)) {\n        /* POTENTIAL FLAW: `tries` was incremented after the setjmp and is read after the jump */\n        if (tries > 3) return -1;\n    }\n    tries++;\n    attempt(tries);\n    return 0;\n}\n",
+        "why": "`tries` is changed after the `setjmp` and read after a `longjmp` has come back to it. A non-volatile local changed in between has an indeterminate value there (C11 7.13.2.1): the compiler may have kept it in a register the jump restored. SETJMP_CLOBBERED."
+      },
+      "B": {
+        "code": "#include <setjmp.h>\n\nstatic jmp_buf retry_point;\n\n// @longjmps_to(retry_point)\nvoid attempt(int n);\n\n// @kenbi\nint CWE758_Undefined_Behavior__setjmp_local_01_bad(void)\n{\n    int tries = 0;\n    int seen = 0;\n    if (setjmp(retry_point)) {\n        /* POTENTIAL FLAW: `seen` is as indeterminate as `tries` was */\n        if (seen > 3) return -1;\n    }\n    tries++;\n    seen = tries;\n    attempt(tries);\n    return 0;\n}\n",
+        "why": "a half-fix: the counter is copied into a second local before the call, and the copy is read after the jump. The copy is changed after the `setjmp` and non-volatile too, so it is STILL SETJMP_CLOBBERED."
+      },
+      "C": {
+        "code": "#include <setjmp.h>\n\nstatic jmp_buf retry_point;\n\n// @longjmps_to(retry_point)\nvoid attempt(int n);\n\n// @kenbi\nint CWE758_Undefined_Behavior__setjmp_local_01_fixed(void)\n{\n    volatile int tries = 0;   /* FIXED: volatile */\n    if (setjmp(retry_point)) {\n        if (tries > 3) return -1;\n    }\n    tries++;\n    attempt(tries);\n    return 0;\n}\n",
+        "why": "the counter is `volatile`: every change is written to memory, so the value read after the jump is the one last stored. GREEN."
+      }
+    }
+  ],
+  "DISTINCT_ALIASED": [
+    {
+      "id": "CWE475_Undefined_Behavior_for_Input_to_API__same_object_04",
+      "cwe": "CWE-475",
+      "class": [
+        "DISTINCT_ALIASED"
+      ],
+      "axis": "ownership",
+      "intent": "call a function that needs two different objects",
+      "title": "One block is passed where a function declares two `@distinct` objects",
+      "contracts": [
+        "@distinct",
+        "@borrows"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "#include <stdlib.h>\n// @distinct(dst, src)\n// @borrows(dst)\n// @borrows(src)\nvoid combine(char *dst, const char *src, unsigned n);\n\nvoid CWE475_Undefined_Behavior_for_Input_to_API__same_object_04_bad(void)\n{\n    /* @mem app::row { alloc: malloc, free: free, owner: row } */\n    char *row = malloc(16);\n    if (!row) return;\n    /* POTENTIAL FLAW: `row` is both the destination and the source */\n    combine(row, row, 16);\n    free(row);\n}\n",
+        "why": "`combine` declares its two buffers `@distinct`: it reads one while it writes the other. The call passes the same block for both: DISTINCT_ALIASED."
+      },
+      "B": {
+        "code": "#include <stdlib.h>\n// @distinct(dst, src)\n// @borrows(dst)\n// @borrows(src)\nvoid combine(char *dst, const char *src, unsigned n);\n\nvoid CWE475_Undefined_Behavior_for_Input_to_API__same_object_04_bad(void)\n{\n    /* @mem app::row { alloc: malloc, free: free, owner: row } */\n    char *row = malloc(16);\n    if (!row) return;\n    char *from = row;\n    /* POTENTIAL FLAW: `from` is `row` under another name */\n    combine(row, from, 16);\n    free(row);\n}\n",
+        "why": "a half-fix: the source is passed through a second variable. It holds the same pointer, and kenbi follows what each variable is bound to, so it is STILL DISTINCT_ALIASED."
+      },
+      "C": {
+        "code": "#include <stdlib.h>\n// @distinct(dst, src)\n// @borrows(dst)\n// @borrows(src)\nvoid combine(char *dst, const char *src, unsigned n);\n\nvoid CWE475_Undefined_Behavior_for_Input_to_API__same_object_04_fixed(void)\n{\n    /* @mem app::row { alloc: malloc, free: free, owner: row } */\n    char *row = malloc(16);\n    if (!row) return;\n    /* @mem app::tmp { alloc: malloc, free: free, owner: tmp } */\n    char *tmp = malloc(16);\n    if (!tmp) { free(row); return; }\n    combine(row, tmp, 16);   /* FIXED: a separate block */\n    free(tmp);\n    free(row);\n}\n",
+        "why": "the source is a block of its own, so the two arguments are different objects. GREEN."
+      }
+    }
+  ],
+  "DISTINCT_UNPROVEN": [
+    {
+      "id": "CWE475_Undefined_Behavior_for_Input_to_API__maybe_same_05",
+      "cwe": "CWE-475",
+      "class": [
+        "DISTINCT_UNPROVEN"
+      ],
+      "axis": "ownership",
+      "intent": "forward two pointers to a function that needs two different objects",
+      "title": "Nothing shows that two forwarded pointers are different objects",
+      "contracts": [
+        "@distinct",
+        "@borrows"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @distinct(dst, src)\n// @borrows(dst)\n// @borrows(src)\nvoid combine(char *dst, const char *src, unsigned n);\n\n// @kenbi\nvoid CWE475_Undefined_Behavior_for_Input_to_API__maybe_same_05_bad(char *out, const char *in)\n{\n    /* POTENTIAL FLAW: `out` and `in` may be the same object */\n    combine(out, in, 8);\n}\n",
+        "why": "`combine` declares its two buffers `@distinct`, and this function forwards two pointers it was handed. Nothing says its own callers pass different objects: DISTINCT_UNPROVEN."
+      },
+      "B": {
+        "code": "// @distinct(dst, src)\n// @borrows(dst)\n// @borrows(src)\nvoid combine(char *dst, const char *src, unsigned n);\n\n// @kenbi\nvoid CWE475_Undefined_Behavior_for_Input_to_API__maybe_same_05_bad(char *out, const char *in)\n{\n    char *dst = out;\n    const char *src = in;\n    /* POTENTIAL FLAW: new names, the same two objects */\n    combine(dst, src, 8);\n}\n",
+        "why": "a half-fix: the pointers are copied into locals first. Each local points wherever the parameter did, so it is STILL DISTINCT_UNPROVEN."
+      },
+      "C": {
+        "code": "// @distinct(dst, src)\n// @borrows(dst)\n// @borrows(src)\nvoid combine(char *dst, const char *src, unsigned n);\n\n// @kenbi\n// @distinct(out, in)\n// @borrows(out)\n// @borrows(in)\nvoid CWE475_Undefined_Behavior_for_Input_to_API__maybe_same_05_fixed(char *out, const char *in)\n{\n    combine(out, in, 8);   /* FIXED: declared distinct by this function */\n}\n",
+        "why": "the function declares the same requirement of its own parameters. Inside it they are different objects, and each of its callers is checked in turn. GREEN."
+      }
+    }
+  ],
+  "COUNT_OVER_RELEASE": [
+    {
+      "id": "CWE415_Double_Free__refcount_released_twice_06",
+      "cwe": "CWE-415",
+      "class": [
+        "COUNT_OVER_RELEASE"
+      ],
+      "axis": "ownership",
+      "intent": "give back a reference to a shared object",
+      "title": "A share of a reference-counted object is released twice",
+      "contracts": [
+        "@refcounted",
+        "@owns",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE415_Double_Free__refcount_released_twice_06_bad(void)\n{\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    int n = b->len;\n    buf_release(b);\n    /* POTENTIAL FLAW: this function held one share and has already given it back */\n    buf_release(b);\n    return n;\n}\n",
+        "why": "the function receives one share from `buf_new` and releases it twice. The second release gives back a share that belongs to another holder, or frees an object that is already gone: COUNT_OVER_RELEASE."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE415_Double_Free__refcount_released_twice_06_bad(int again)\n{\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    int n = b->len;\n    buf_release(b);\n    /* POTENTIAL FLAW: when `again` is set, the one share is given back a second time */\n    if (again) buf_release(b);\n    return n;\n}\n",
+        "why": "a half-fix: the second release is made conditional. On the path where the condition holds the share is still given back twice, so it is STILL COUNT_OVER_RELEASE."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE415_Double_Free__refcount_released_twice_06_fixed(void)\n{\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    int n = b->len;\n    buf_release(b);   /* FIXED: the only release */\n    return n;\n}\n",
+        "why": "one share received, one share released. GREEN."
+      }
+    }
+  ],
+  "COUNT_USE_AFTER_RELEASE": [
+    {
+      "id": "CWE416_Use_After_Free__refcount_used_after_release_11",
+      "cwe": "CWE-416",
+      "class": [
+        "COUNT_USE_AFTER_RELEASE"
+      ],
+      "axis": "ownership",
+      "intent": "read a shared object and give back the reference",
+      "title": "A reference-counted object is used after the function's last share was released",
+      "contracts": [
+        "@refcounted",
+        "@owns",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE416_Use_After_Free__refcount_used_after_release_11_bad(void)\n{\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    buf_release(b);\n    /* POTENTIAL FLAW: nothing this function holds keeps `b` alive any more */\n    return b->len;\n}\n",
+        "why": "the function releases its only share and then reads the object. If that was the last share the object is freed: COUNT_USE_AFTER_RELEASE."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE416_Use_After_Free__refcount_used_after_release_11_bad(int early)\n{\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    if (early) buf_release(b);\n    /* POTENTIAL FLAW: when `early` is set, the share is already gone here */\n    int n = b->len;\n    if (!early) buf_release(b);\n    return n;\n}\n",
+        "why": "a half-fix: the release is moved after the read on one path only. On the other path the object is still read after the release, so it is STILL COUNT_USE_AFTER_RELEASE."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE416_Use_After_Free__refcount_used_after_release_11_fixed(void)\n{\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    int n = b->len;   /* FIXED: read before the release */\n    buf_release(b);\n    return n;\n}\n",
+        "why": "the object is read while the function still holds its share, and released after. GREEN."
+      }
+    }
+  ],
+  "COUNT_LEAK": [
+    {
+      "id": "CWE401_Memory_Leak__refcount_share_not_released_04",
+      "cwe": "CWE-401",
+      "class": [
+        "COUNT_LEAK"
+      ],
+      "axis": "ownership",
+      "intent": "use a shared object for the length of a function",
+      "title": "A share of a reference-counted object is never given back",
+      "contracts": [
+        "@refcounted",
+        "@owns",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE401_Memory_Leak__refcount_share_not_released_04_bad(void)\n{\n    /* POTENTIAL FLAW: the share received here is never given back */\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    return b->len;\n}\n",
+        "why": "the function receives a share from `buf_new` and returns without releasing it. The count never reaches zero, so the object is never freed: COUNT_LEAK."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE401_Memory_Leak__refcount_share_not_released_04_bad(int limit)\n{\n    /* POTENTIAL FLAW: the early return below leaves with the share still held */\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    if (b->len > limit) return -1;\n    int n = b->len;\n    buf_release(b);\n    return n;\n}\n",
+        "why": "a half-fix: the share is released on the normal path, but an early return skips the release. On that path it is STILL COUNT_LEAK."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nint CWE401_Memory_Leak__refcount_share_not_released_04_fixed(int limit)\n{\n    struct Buf *b = buf_new(16);\n    if (!b) return 0;\n    int n = b->len;\n    buf_release(b);   /* FIXED: released before either return */\n    if (n > limit) return -1;\n    return n;\n}\n",
+        "why": "every path that leaves the function gives the share back. GREEN."
+      }
+    }
+  ],
+  "COUNT_NO_SHARE": [
+    {
+      "id": "CWE416_Use_After_Free__refcount_stored_without_share_12",
+      "cwe": "CWE-416",
+      "class": [
+        "COUNT_NO_SHARE"
+      ],
+      "axis": "ownership",
+      "intent": "keep a pointer to a shared object in a structure",
+      "title": "A borrowed pointer is stored without taking a share for the holder",
+      "contracts": [
+        "@refcounted",
+        "@borrows",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE416_Use_After_Free__refcount_stored_without_share_12_bad(struct Holder *h, struct Buf *b)\n{\n    if (h->buf) buf_release(h->buf);\n    /* POTENTIAL FLAW: `h->buf` now holds the object, but no share was taken for it */\n    h->buf = b;\n}\n",
+        "why": "`b` is borrowed from the caller, and the function stores it in `h->buf` without taking a share. When the caller releases its own, the stored pointer dangles: COUNT_NO_SHARE."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE416_Use_After_Free__refcount_stored_without_share_12_bad(struct Holder *h, struct Buf *b, int pin)\n{\n    if (pin) buf_retain(b);\n    if (h->buf) buf_release(h->buf);\n    /* POTENTIAL FLAW: when `pin` is 0, no share goes with the stored pointer */\n    h->buf = b;\n}\n",
+        "why": "a half-fix: a share is taken only when `pin` is set. On the other path the pointer is still stored without one, so it is STILL COUNT_NO_SHARE."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE416_Use_After_Free__refcount_stored_without_share_12_fixed(struct Holder *h, struct Buf *b)\n{\n    buf_retain(b);    /* FIXED: the share the holder will own */\n    if (h->buf) buf_release(h->buf);\n    h->buf = b;\n}\n",
+        "why": "the function takes a share and that share goes into `h->buf` with the pointer. GREEN."
+      }
+    }
+  ],
+  "COUNT_SLOT_OVERWRITTEN": [
+    {
+      "id": "CWE401_Memory_Leak__refcount_stored_pointer_overwritten_05",
+      "cwe": "CWE-401",
+      "class": [
+        "COUNT_SLOT_OVERWRITTEN"
+      ],
+      "axis": "ownership",
+      "intent": "replace the shared object a structure points to",
+      "title": "A stored pointer is replaced without releasing the share it held",
+      "contracts": [
+        "@refcounted",
+        "@borrows",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE401_Memory_Leak__refcount_stored_pointer_overwritten_05_bad(struct Holder *h, struct Buf *b)\n{\n    buf_retain(b);\n    /* POTENTIAL FLAW: whatever `h->buf` held is overwritten with its share still out */\n    h->buf = b;\n}\n",
+        "why": "`h->buf` may already point to an object and hold a share of it. Assigning over it loses that share, so that object is never freed: COUNT_SLOT_OVERWRITTEN."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE401_Memory_Leak__refcount_stored_pointer_overwritten_05_bad(struct Holder *h, struct Buf *b, int replace)\n{\n    buf_retain(b);\n    if (replace) {\n        if (h->buf) buf_release(h->buf);\n    }\n    /* POTENTIAL FLAW: when `replace` is 0 the old share is lost here */\n    h->buf = b;\n}\n",
+        "why": "a half-fix: the old pointer is released only when `replace` is set. On the other path it is still overwritten, so it is STILL COUNT_SLOT_OVERWRITTEN."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE401_Memory_Leak__refcount_stored_pointer_overwritten_05_fixed(struct Holder *h, struct Buf *b)\n{\n    struct Buf *old = h->buf;\n    buf_retain(b);\n    h->buf = b;\n    if (old) buf_release(old);   /* FIXED: the share the location held is given back */\n}\n",
+        "why": "the old pointer is read out, the new one stored, and the old share released. GREEN."
+      }
+    }
+  ],
+  "COUNT_SLOT_DANGLING": [
+    {
+      "id": "CWE416_Use_After_Free__refcount_stored_pointer_dangling_13",
+      "cwe": "CWE-416",
+      "class": [
+        "COUNT_SLOT_DANGLING"
+      ],
+      "axis": "ownership",
+      "intent": "drop the shared object a structure points to",
+      "title": "A stored pointer keeps pointing at an object whose share was released",
+      "contracts": [
+        "@refcounted",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "#include <stddef.h>\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE416_Use_After_Free__refcount_stored_pointer_dangling_13_bad(struct Holder *h)\n{\n    /* POTENTIAL FLAW: `h->buf` still holds the pointer when the function returns */\n    if (h->buf) buf_release(h->buf);\n}\n",
+        "why": "the share `h->buf` held is released, but the pointer stays in the structure. The next function that reads `h->buf` uses an object that may be freed: COUNT_SLOT_DANGLING."
+      },
+      "B": {
+        "code": "#include <stddef.h>\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE416_Use_After_Free__refcount_stored_pointer_dangling_13_bad(struct Holder *h, int clear)\n{\n    if (!h->buf) return;\n    /* POTENTIAL FLAW: when `clear` is 0, `h->buf` keeps the released pointer */\n    buf_release(h->buf);\n    if (clear) h->buf = NULL;\n}\n",
+        "why": "a half-fix: the pointer is cleared only when `clear` is set. On the other path it is left behind, so it is STILL COUNT_SLOT_DANGLING."
+      },
+      "C": {
+        "code": "#include <stddef.h>\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\nstruct Holder { struct Buf *buf; };\n\nvoid CWE416_Use_After_Free__refcount_stored_pointer_dangling_13_fixed(struct Holder *h)\n{\n    if (!h->buf) return;\n    buf_release(h->buf);\n    h->buf = NULL;    /* FIXED: nothing is left to read */\n}\n",
+        "why": "the pointer is cleared right after its share is released. GREEN."
+      }
+    }
+  ],
+  "COUNT_DIRECT_WRITE": [
+    {
+      "id": "CWE911_Improper_Update_of_Reference_Count__counter_written_directly_01",
+      "cwe": "CWE-911",
+      "class": [
+        "COUNT_DIRECT_WRITE"
+      ],
+      "axis": "ownership",
+      "intent": "keep a shared object alive across a call",
+      "title": "The counter of a reference-counted object is changed outside its retain and release functions",
+      "contracts": [
+        "@refcounted",
+        "@borrows",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nvoid work(void);\n\nvoid CWE911_Improper_Update_of_Reference_Count__counter_written_directly_01_bad(struct Buf *b)\n{\n    /* POTENTIAL FLAW: the count changes behind the back of buf_retain / buf_release */\n    b->refs++;\n    work();\n    b->refs--;\n}\n",
+        "why": "the counter is incremented and decremented by hand. The decrement never tests for zero, so a last share given back this way frees nothing — and nothing checks that the two are paired: COUNT_DIRECT_WRITE."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nvoid work(void);\n\nvoid CWE911_Improper_Update_of_Reference_Count__counter_written_directly_01_bad(struct Buf *b)\n{\n    buf_retain(b);\n    work();\n    /* POTENTIAL FLAW: if this was the last share, nothing frees the object */\n    b->refs--;\n}\n",
+        "why": "a half-fix: the share is taken with `buf_retain`, but still given back by decrementing the field. It is STILL COUNT_DIRECT_WRITE."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nvoid work(void);\n\nvoid CWE911_Improper_Update_of_Reference_Count__counter_written_directly_01_fixed(struct Buf *b)\n{\n    buf_retain(b);\n    work();\n    buf_release(b);   /* FIXED: the release function tests for zero and frees */\n}\n",
+        "why": "the share is taken and given back through the type's own functions. GREEN."
+      }
+    }
+  ],
+  "COUNT_DIRECT_FREE": [
+    {
+      "id": "CWE416_Use_After_Free__refcount_freed_directly_14",
+      "cwe": "CWE-416",
+      "class": [
+        "COUNT_DIRECT_FREE"
+      ],
+      "axis": "ownership",
+      "intent": "dispose of a shared object",
+      "title": "A reference-counted object is freed directly while others may hold shares",
+      "contracts": [
+        "@refcounted",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "#include <stdlib.h>\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nvoid CWE416_Use_After_Free__refcount_freed_directly_14_bad(struct Buf *b)\n{\n    /* POTENTIAL FLAW: other holders may still have shares of `b` */\n    free(b);\n}\n",
+        "why": "the object is passed to `free` whatever its count. Every other holder is left with a pointer to freed memory: COUNT_DIRECT_FREE."
+      },
+      "B": {
+        "code": "#include <stdlib.h>\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\n// @frees(b)\nvoid CWE416_Use_After_Free__refcount_freed_directly_14_bad(struct Buf *b)\n{\n    /* POTENTIAL FLAW: owning one share does not mean owning the last one */\n    free(b);\n}\n",
+        "why": "a half-fix: the function now declares that it takes over the caller's share (`@frees(b)`), but it still frees the object instead of releasing that share. It is STILL COUNT_DIRECT_FREE."
+      },
+      "C": {
+        "code": "#include <stdlib.h>\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\n// @frees(b)\nvoid CWE416_Use_After_Free__refcount_freed_directly_14_fixed(struct Buf *b)\n{\n    buf_release(b);   /* FIXED: freed by the release function, at count zero */\n}\n",
+        "why": "the function takes over the caller's share and gives it back with `buf_release`, which frees the object only if that was the last one. GREEN."
+      }
+    }
+  ],
+  "COUNT_RETAIN_MISMATCH": [
+    {
+      "id": "CWE911_Improper_Update_of_Reference_Count__retain_does_not_count_02",
+      "cwe": "CWE-911",
+      "class": [
+        "COUNT_RETAIN_MISMATCH"
+      ],
+      "axis": "ownership",
+      "intent": "write the retain function of a shared type",
+      "title": "A retain function does not take exactly one share on every path",
+      "contracts": [
+        "@refcounted"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n/* POTENTIAL FLAW: on the path where `b->len` is 0 the count does not change */\nvoid buf_retain(struct Buf *b)\n{\n    if (b->len > 0) b->refs++;\n}\n",
+        "why": "the function declared as the retain function increments the counter only when the buffer is not empty. A caller that retains an empty buffer holds a share that was never counted: COUNT_RETAIN_MISMATCH."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n/* POTENTIAL FLAW: a non-empty buffer is counted twice for one share */\nvoid buf_retain(struct Buf *b)\n{\n    b->refs++;\n    if (b->len > 0) b->refs++;\n}\n",
+        "why": "a half-fix: the increment is made unconditional, but the old conditional one is left in. On that path the count goes up by two, so it is STILL COUNT_RETAIN_MISMATCH."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\nvoid buf_retain(struct Buf *b)\n{\n    b->refs++;        /* FIXED: exactly one share per call */\n}\n",
+        "why": "one call, one increment, on every path. GREEN."
+      }
+    }
+  ],
+  "COUNT_RELEASE_MISMATCH": [
+    {
+      "id": "CWE911_Improper_Update_of_Reference_Count__release_frees_without_zero_test_03",
+      "cwe": "CWE-911",
+      "class": [
+        "COUNT_RELEASE_MISMATCH"
+      ],
+      "axis": "ownership",
+      "intent": "write the release function of a shared type",
+      "title": "A release function frees the object without finding its count at zero",
+      "contracts": [
+        "@refcounted",
+        "@allocator",
+        "@frees"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "#include <stdlib.h>\n// @allocator demo::heap { alloc: malloc, free: free }\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @frees(b)\nvoid buf_release(struct Buf *b)\n{\n    b->refs--;\n    /* POTENTIAL FLAW: freed even when other shares remain */\n    free(b);\n}\n",
+        "why": "the function declared as the release function decrements the counter and frees the object whatever the result. Every other holder is left with freed memory: COUNT_RELEASE_MISMATCH."
+      },
+      "B": {
+        "code": "#include <stdlib.h>\n// @allocator demo::heap { alloc: malloc, free: free }\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n/* POTENTIAL FLAW: the count is tested but never decremented */\n// @frees(b)\nvoid buf_release(struct Buf *b)\n{\n    if (b->refs == 0) free(b);\n}\n",
+        "why": "a half-fix: a zero test is added, but the decrement is dropped, so a call no longer gives a share back. It is STILL COUNT_RELEASE_MISMATCH."
+      },
+      "C": {
+        "code": "#include <stdlib.h>\n// @allocator demo::heap { alloc: malloc, free: free }\n// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @frees(b)\nvoid buf_release(struct Buf *b)\n{\n    if (--b->refs == 0) free(b);   /* FIXED */\n}\n",
+        "why": "one decrement per call, and the object is freed exactly where the decremented count is zero. GREEN."
+      }
+    }
+  ],
+  "COUNT_UNPROVEN": [
+    {
+      "id": "CWE911_Improper_Update_of_Reference_Count__undeclared_callee_04",
+      "cwe": "CWE-911",
+      "class": [
+        "COUNT_UNPROVEN"
+      ],
+      "axis": "ownership",
+      "intent": "pass a shared object to another module",
+      "title": "A reference-counted object is passed to a function that does not say what it does with it",
+      "contracts": [
+        "@refcounted",
+        "@borrows",
+        "@moves"
+      ],
+      "provenance": null,
+      "A": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\nvoid log_buf(struct Buf *b);\nvoid audit_buf(struct Buf *b);\n\nvoid CWE911_Improper_Update_of_Reference_Count__undeclared_callee_04_bad(struct Buf *b)\n{\n    /* POTENTIAL FLAW: nothing says whether these calls keep or release `b` */\n    log_buf(b);\n    audit_buf(b);\n}\n",
+        "why": "`log_buf` has no body here and no contract: it may only read the object, or it may keep the pointer or release a share. kenbi does not guess: COUNT_UNPROVEN."
+      },
+      "B": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\n// @borrows(b)\nvoid log_buf(struct Buf *b);\nvoid audit_buf(struct Buf *b);\n\nvoid CWE911_Improper_Update_of_Reference_Count__undeclared_callee_04_bad(struct Buf *b)\n{\n    log_buf(b);\n    /* POTENTIAL FLAW: `audit_buf` is still undeclared */\n    audit_buf(b);\n}\n",
+        "why": "a half-fix: one of the two callees is declared. The other still says nothing, so it is STILL COUNT_UNPROVEN."
+      },
+      "C": {
+        "code": "// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }\nstruct Buf { int refs; int len; };\n\n// @owns\nstruct Buf *buf_new(int len);\n// @borrows(b)\nvoid buf_retain(struct Buf *b);\n// @frees(b)\nvoid buf_release(struct Buf *b);\n\n// @borrows(b)\nvoid log_buf(struct Buf *b);\n// @borrows(b)\nvoid audit_buf(struct Buf *b);\n\nvoid CWE911_Improper_Update_of_Reference_Count__undeclared_callee_04_fixed(struct Buf *b)\n{\n    log_buf(b);       /* FIXED: declared, so the call is checked against the declaration */\n    audit_buf(b);\n}\n",
+        "why": "both callees declare that they only use the object during the call. GREEN."
+      }
+    }
   ]
 };

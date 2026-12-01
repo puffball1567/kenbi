@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "kind": "contracts",
+  "id": "example.libc",
+  "version": "1",
+  "functions": [
+    {
+      "symbol": "c:@F@malloc",
+      "effects": [
+        "heap_allocate"
+      ],
+      "assumption": "libc.malloc.only-allocates"
+    }
+  ]
+}

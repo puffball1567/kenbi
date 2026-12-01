@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "contracts",
+  "id": "example.board",
+  "version": "1",
+  "functions": [
+    {
+      "symbol": "c:@F@board_ack",
+      "effects": [],
+      "assumption": "board.ack.no-effects"
+    },
+    {
+      "symbol": "c:@F@board_trace",
+      "effects": [],
+      "assumption": "board.trace.no-effects"
+    }
+  ]
+}

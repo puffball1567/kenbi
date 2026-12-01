@@ -6,7 +6,7 @@
 
 **Pensado para escribir C/C++ con agentes de IA.** A través de su [servidor MCP](#con-agentes-de-programación-con-ia-mcp), un agente comprueba el C/C++ que acaba de escribir, pregunta por qué aparece un hallazgo y cómo es la corrección, y repite hasta que las comprobaciones no informan de nada. La seguridad de memoria pasa a formar parte del ciclo de escritura del agente en lugar de una revisión posterior, y las anotaciones que escribe quedan en el código como reglas que kenbi sigue comprobando.
 
-> Estado: **v0.2.0**, desarrollo temprano. Las interfaces, el vocabulario de anotaciones y la
+> Estado: **v0.3.0**, desarrollo temprano. Las interfaces, el vocabulario de anotaciones y la
 > salida JSON aún pueden cambiar.
 
 ## Un primer vistazo
@@ -59,6 +59,7 @@ El [servidor MCP](mcp/README.md) da a un agente el verificador y el material par
 |---|---|
 | `check_memory_safety` | los hallazgos de kenbi, con un resumen que indica qué comprobaciones se ejecutaron sobre qué funciones, para que «sin hallazgos» nunca se lea como «seguro» |
 | `explain_finding` | para un código de hallazgo o un identificador CWE: qué lo provoca, por qué una corrección a medias sigue fallando, y la corrección con el contrato que declara |
+| `check_configured_safety` | para reglas que no son seguridad de memoria (`// @verify(profile)`, `--safety`): si una función y todo lo que llama se mantienen al margen de lo que su perfil prohíbe — asignación en el montículo, recursión, bloqueo — y en qué se apoya cada resultado |
 | `kenbi://annotations` | la referencia de anotaciones |
 | `kenbi://patterns` | formas seguras de C/C++ que kenbi acepta, junto a las formas inseguras que rechaza |
 
@@ -132,6 +133,7 @@ Cada comprobación se activa por separado:
 | inicialización | `@initcheck` | una variable local leída antes de asignarse en todas las vías |
 | uniones etiquetadas | `@typecheck` + `@variant` | un miembro de unión usado donde su etiqueta no está demostrada |
 | referencias | `@refcheck` + `@invalidates` / `@preserves` | un puntero, una referencia o un iterador dentro de un búfer o contenedor, usado tras una llamada que pudo reasignarlo o liberarlo |
+| conteo de referencias | `@refcounted` en el tipo | cada participación tomada se devuelve exactamente una vez, nada se usa después de la última, los punteros guardados conservan la suya y las funciones de retención / liberación hacen lo que dice la declaración |
 | locks | `@threadsafe` | acceso sin protección, locks desequilibrados, orden de locks declarado (deadlock AB-BA) |
 | propiedades de bajo nivel | `--safety=project.json` | efectos prohibidos en un cierre de llamadas, máquinas de estados de recursos, profundidad de pila y de llamadas, regiones de memoria, MMIO y más — ver [Verificación configurada de bajo nivel](#verificación-configurada-de-bajo-nivel---safety) |
 
@@ -521,20 +523,31 @@ camino (`if (n >= 1)`) o con un `@invariant(n >= 1)` declarado.
   llamada lo declara o se sabe que lo hace (`realloc`, `free`, los métodos de los contenedores
   estándar), y `REF_UNPROVEN` cuando la llamada recibe un puntero o una referencia modificable al
   objeto y no declara nada. Vuelva a tomar el puntero después de la llamada.
-- Qué se sigue: variables puntero, referencia e iterador; vistas (`string_view`, `span`), también
+- Qué se sigue: variables puntero, referencia e iterador; un valor de estructura o clase con un
+  miembro puntero (una porción, un cursor — el resultado de una función, o una copia); vistas (`string_view`, `span`), también
   cuando se construyen a partir de sus partes; un puntero guardado en un miembro de una estructura
   local o en un arreglo local (cada miembro y cada elemento por separado; un elemento alcanzado con un
   índice no constante puede ser cualquiera de ellos); y
   las clausuras — una lambda guarda una copia de lo que captura por valor, lee lo que captura por
   referencia cuando su cuerpo se ejecuta, y su cuerpo se lee dondequiera que se use la clausura.
-- `// @invalidates(param)` / `// @preserves(param)` sobre una función declaran cuál es el caso
-  (`this` para un método, una variable global por su nombre; `invalidates:` / `preserves:` en un
-  bloque `@contract` para una biblioteca). El cuerpo de una función `@preserves` se verifica:
-  liberar o reasignar lo que guarda el parámetro, o pasarlo a una función que no hace la misma
-  promesa, es `REF_NOT_PRESERVED`. Un parámetro `const` no necesita declaración.
-- El almacenamiento alcanzable desde una variable global puede ser modificado por cualquier
-  función del programa; conservar un puntero a él a través de una llamada exige que la función
-  llamada declare `@preserves(<global>)`.
+- `// @invalidates(...)` sobre una función declara lo que puede reasignar o liberar: parámetros
+  (`this` para un método) y variables globales por su nombre, sin nada entre los paréntesis si no
+  hay nada (`invalidates:` en un bloque `@contract` para una biblioteca). La declaración es
+  completa — la función no se lo hace a nada más — y su cuerpo se comprueba contra ella: liberar
+  o reasignar algo que no nombra, o llamar a una función que puede hacerlo, es
+  `REF_NOT_PRESERVED`. `// @preserves(param)` dice lo mismo de un parámetro. Una función del
+  programa que no declara nada puede reasignar cualquier almacenamiento detrás de un puntero, se
+  le pase o no (a través de una variable global, o de otro puntero al mismo objeto); un puntero
+  conservado a través de su llamada es `REF_UNPROVEN`. Un parámetro `const` no es una promesa.
+  Las funciones de la biblioteca de C son conocidas.
+- Un objeto que se reasigna puede ser aquel dentro del cual apunta otro puntero: en
+  `f(struct Buf *a, struct Buf *b)`, un puntero dentro de `a` no es seguro a través de una
+  llamada que reasigna `b`, ni de una que reasigna aquello a lo que apunta una variable global.
+  `// @distinct(a, b)` sobre la función declara que los parámetros y variables globales nombrados
+  son objetos distintos, y cada llamada se comprueba: el mismo objeto pasado para dos de ellos
+  es `DISTINCT_ALIASED`, un par del que nada muestra que difiera es `DISTINCT_UNPROVEN`. El
+  almacenamiento que pertenece solo a la función — un arreglo local, un contenedor local — queda
+  fuera del alcance de toda función llamada.
 - `// @returns_into(param)` sobre una función declara que su resultado apunta dentro de
   almacenamiento alcanzado a través de `param`; la copia del llamador se sigue entonces como un
   puntero leído del objeto (`// @returns_into()`: dentro de ninguno de sus argumentos;
@@ -543,6 +556,56 @@ camino (`if (n >= 1)`) o con un `@invariant(n >= 1)` declarado.
   dentro de lo que guarda cualquier argumento puntero: usarlo después de que ese argumento quede
   invalidado es `REF_UNPROVEN`. De `strchr`, `memcpy` y similares se sabe que devuelven un
   puntero dentro del bloque de su argumento.
+
+### Conteo de referencias (`@refcounted`)
+
+Cómo se gestiona la memoria lo decide el programa; kenbi comprueba que la disciplina elegida se
+cumple. Un tipo cuyos objetos se comparten contando referencias se declara una vez, junto al
+tipo:
+
+```c
+// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }
+typedef struct Buf { int refs; int len; } Buf;
+
+// @owns
+Buf *buf_new(int len);          /* quien llama recibe una participación */
+void buf_retain(Buf *b);        /* toma una más */
+// @frees(b)
+void buf_release(Buf *b);       /* devuelve una; libera al llegar a cero */
+```
+
+Cada poseedor de un puntero tiene una *participación*. kenbi sigue, por cada camino de cada
+función, las participaciones que esa función tiene:
+
+- Una participación se toma con la función de retención, al recibir el resultado de una función
+  `@owns`, o al llegar en un parámetro declarado `@frees` / `@moves`. Se cede con la función de
+  liberación, al guardar el puntero (el lugar pasa a tener la participación), al entregarlo a
+  un parámetro `@frees` / `@moves`, o al devolverlo desde una función `@owns`. Cualquier otro
+  parámetro es prestado: la participación de quien llama mantiene vivo el objeto durante la
+  llamada.
+- Ceder una participación que la función no tiene es `COUNT_OVER_RELEASE` (`COUNT_NO_SHARE`
+  cuando se guarda, se entrega o se devuelve); una que sigue en su poder al salir es
+  `COUNT_LEAK`; usar el objeto cuando nada conocido lo mantiene vivo es
+  `COUNT_USE_AFTER_RELEASE`. Un puntero leído del almacenamiento no trae participación: puede
+  usarse hasta la siguiente llamada que pudiera liberar la almacenada, y pasarse a otra función
+  solo después de tomar una.
+- Un puntero guardado conserva su participación: asignar sobre uno que aún puede contener un
+  puntero es `COUNT_SLOT_OVERWRITTEN`, dejarlo ahí tras liberarlo es `COUNT_SLOT_DANGLING`.
+  Leer el puntero antiguo en una variable local antes de reemplazarlo, y
+  `dst = src; src = NULL;`, son movimientos y se siguen como tales.
+- Las funciones de retención y de liberación se comprueban contra la declaración: exactamente
+  un incremento (`COUNT_RETAIN_MISMATCH`), exactamente un decremento, y el objeto liberado
+  exactamente donde la cuenta decrementada resulta ser cero (`COUNT_RELEASE_MISMATCH`). La
+  función que asigna un objeto fija su primera cuenta; cualquier otra escritura del contador es
+  `COUNT_DIRECT_WRITE`, y liberar directamente un objeto compartido es `COUNT_DIRECT_FREE`.
+  `destroy: f` en la declaración nombra un auxiliar al que la función de liberación entrega el
+  objeto al llegar a cero.
+- Se leen contadores simples y atómicos (`atomic_fetch_add` / `atomic_fetch_sub`, los builtins
+  `__atomic_*` y `__sync_*`); también las funciones miembro de C++ (`p->AddRef()`,
+  `delete this`), donde un objeto creado con `new` empieza con la cuenta que le da su clase.
+- Lo que la comprobación no puede seguir es `COUNT_UNPROVEN`, nunca se supone inocuo: un puntero
+  contado pasado a una función sin cuerpo y sin contrato, su dirección tomada, un poseedor
+  copiado entero (`*dst = *src`, `memcpy`), un `goto` hacia atrás.
 
 ### Inicialización (`@initcheck`) y uniones etiquetadas (`@typecheck`)
 
@@ -668,6 +731,11 @@ longjmp), `UNSUPPORTED_SETJMP` (un `setjmp` en una forma que kenbi no modela),
 `FINALLY_BYPASSED` (una salida con posesión que evita un embudo `@goto_finally` declarado),
 `BORROW_ESCAPES` (el cuerpo guarda un puntero `@borrows`, o lo pasa a una función que podría
 hacerlo),
+`DISTINCT_ALIASED` / `DISTINCT_UNPROVEN` (objetos declarados `@distinct` que son, o pueden ser,
+el mismo),
+`COUNT_OVER_RELEASE` / `COUNT_NO_SHARE` / `COUNT_LEAK` / `COUNT_USE_AFTER_RELEASE` / `COUNT_SLOT_OVERWRITTEN` /
+`COUNT_SLOT_DANGLING` / `COUNT_DIRECT_WRITE` / `COUNT_DIRECT_FREE` / `COUNT_RETAIN_MISMATCH` /
+`COUNT_RELEASE_MISMATCH` / `COUNT_UNPROVEN` (las participaciones de un tipo declarado `@refcounted`),
 `UNIQUE_ALIASED` / `UNIQUE_UNPROVEN` / `UNIQUE_ESCAPES` (un parámetro `@unique` que otro argumento
 alcanza, o que el cuerpo conserva),
 `FREE_NONHEAP` (un `free` de un puntero a la pila u otro almacenamiento no heap), `BORROW_MOVED` /
@@ -875,6 +943,13 @@ resolver es `unverified`, y la ejecución solo pasa cuando cada obligación es `
 anteriores están en japonés, y cada uno indica lo que no cubre.
 [`demo/safety/`](demo/safety/) y [`demo/dma/`](demo/dma/) son ejemplos prácticos sobre
 dispositivos ficticios.
+[`demo/littlefs/`](demo/littlefs/README.md) mide la comprobación de efectos sobre littlefs frente al grafo
+de llamadas del compilador: 2.774 veredictos, ninguno erróneo.
+[`demo/freertos/`](demo/freertos/README.md) mide del mismo modo la comprobación del contexto de ejecución
+sobre el núcleo de FreeRTOS — qué funciones exportadas pueden ejecutarse en una interrupción: 5.412
+veredictos, ninguno erróneo.
+[`contracts/c-library.contracts.json`](contracts/c-library.contracts.json) es un paquete de contratos para
+las funciones de cadenas de C y los builtins del compilador, que un proyecto puede adoptar.
 
 ## Qué promete y qué no promete un GREEN
 
@@ -926,7 +1001,7 @@ front-end, de modo que analizar C/C++ es una pieza reemplazable.
 ## Pruebas
 
 `tests/*.mc` accionan el motor directamente (17 casos). `tests/c/*.c` y `tests/cpp/*.cpp` llevan
-esos escenarios más las comprobaciones específicas de anotaciones en C y C++ reales (370 casos); el
+esos escenarios más las comprobaciones específicas de anotaciones en C y C++ reales (381 casos); el
 runner baja cada uno vía libclang y verifica los diagnósticos producidos — **incluida su línea de
 origen** — frente a los marcadores `//EXPECT CODE` de cada archivo (en la propia línea, o
 `//EXPECT CODE@LINE`). Una línea incorrecta o un diagnóstico faltante / sobrante hace fallar la

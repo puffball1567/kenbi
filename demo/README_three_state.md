@@ -140,7 +140,33 @@ tail: `ALL THREE-STATE CHECKS PASS`.
 
 Nine testcases in `juliet/` are taken unchanged from the Juliet suite; the others follow its
 naming scheme and are written for kenbi, including minimal reproductions of three published
-CVEs (see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)). The corpus lists 61 entries in
+CVEs (see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)). The corpus lists 77 entries in
 [`juliet/manifest.json`](juliet/manifest.json). New entries are added the same way: the
 unannotated case into `juliet/`, honest annotations into `juliet_annotated/`, the safe rewrite
 into `juliet_rewritten/`, and the verifier to confirm all three.
+
+## The configured checks
+
+The findings of `kenbi --safety` have their own three-state examples in
+[`safety_three_state/`](safety_three_state). There a state is a small project — the project
+file, the source, the contract files — because the fix is as often in the project or a contract
+as in the code:
+
+| state | directory | kenbi's answer |
+|---|---|---|
+| A — what triggers it | `<finding>/A/` | not accepted, with that finding |
+| B — a half-fix | `<finding>/B/` | not accepted, still with that finding |
+| C — the fix | `<finding>/C/` | accepted, no findings |
+
+```bash
+python3 demo/verify_safety_three_state.py
+```
+
+runs every state and fails unless each gives exactly that; expected tail:
+`ALL CONFIGURED-CHECK EXAMPLES PASS`. The MCP server's answers for these codes
+(`mcp/src/generated/safety_findings.ts`) are generated from the same files with `--write`, and
+the script fails when that file is out of date. Ten findings of the effect checks are covered:
+`FORBIDDEN_EFFECT`, `MISSING_EFFECT_CONTRACT`, `UNRESOLVED_EFFECT_CALL`,
+`INCOMPLETE_EFFECT_CONTRACT`, `UNSUPPORTED_EFFECT_MODEL`, `CONTRACT_EFFECT_MISMATCH`,
+`CONTRACT_BODY_UNVERIFIED`, `CONTRACT_STORE_UNKNOWN`, `UNACCEPTED_ASSUMPTION` and
+`SAFETY_INPUT_ERROR`.

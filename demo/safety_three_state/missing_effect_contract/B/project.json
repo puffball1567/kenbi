@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.missing",
+  "sources": [
+    "driver.c"
+  ],
+  "contracts": [
+    "board.contracts.json"
+  ],
+  "acceptedAssumptions": [
+    "board.ack.no-effects"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "heap_allocate",
+        "block",
+        "wait"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "timer_irq",
+      "profile": "interrupt"
+    }
+  ]
+}

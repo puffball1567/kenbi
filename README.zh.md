@@ -6,7 +6,7 @@
 
 **为与 AI agent 一起编写 C/C++ 而设计。** 通过它的 [MCP 服务器](#与-ai-编程-agent-一起使用-mcp)，agent 检查自己刚写的 C/C++，询问某个结果为何出现、修复应是什么样子，并反复进行，直到检查不再报告任何问题。内存安全由此成为 agent 编写循环的一部分，而不是事后的审查；agent 写下的注解留在代码中，作为 kenbi 持续检查的规则。
 
-> 状态：**v0.2.0**，早期开发阶段。接口、注解词汇以及 JSON 输出仍可能变化。
+> 状态：**v0.3.0**，早期开发阶段。接口、注解词汇以及 JSON 输出仍可能变化。
 
 ## 初次一览
 
@@ -58,6 +58,7 @@ demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or mo
 |---|---|
 | `check_memory_safety` | kenbi 的结果，以及说明对哪些函数运行了哪些检查的摘要，因此“没有结果”不会被读成“安全” |
 | `explain_finding` | 对于一个结果代码或 CWE 编号：触发原因、为什么半吊子的修复仍然失败，以及连同所声明契约的修复 |
+| `check_configured_safety` | 针对不属于内存安全的规则（`// @verify(profile)`、`--safety`）：函数及其调用的一切是否避开了其配置档所禁止的操作——堆分配、递归、阻塞——以及每个结果所依赖的前提 |
 | `kenbi://annotations` | 注解参考 |
 | `kenbi://patterns` | kenbi 接受的安全 C/C++ 写法，与它拒绝的不安全写法并列 |
 
@@ -131,6 +132,7 @@ demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or mo
 | 初始化 | `@initcheck` | 局部变量在尚未于每条路径上都被赋值之前就被读取 |
 | 带标签联合体 | `@typecheck` + `@variant` | 在其标签未被证明的位置使用联合体成员 |
 | 引用有效性 | `@refcheck` + `@invalidates` / `@preserves` | 指向缓冲区或容器内部的指针、引用或迭代器，在可能重新分配或释放它的调用之后被使用 |
+| 引用计数 | 类型上的 `@refcounted` | 取得的每份份额恰好归还一次，最后一份归还后不再使用，被保存的指针保有其份额，retain / release 函数的行为与声明一致 |
 | 锁 | `@threadsafe` | 未受保护的访问、不平衡的加锁、声明的加锁顺序（AB-BA 死锁） |
 | 底层性质 | `--safety=project.json` | 调用闭包中被禁止的效应、资源状态机、栈与调用深度、内存区域、MMIO 等——见[配置驱动的底层验证](#配置驱动的底层验证--safety) |
 
@@ -479,20 +481,66 @@ kenbi 能读懂的索引或长度是：变量加减一个常量（`buf[i]`、`bu
   分配或释放该存储的调用之后使用它：若该调用已声明或已知会这样做（`realloc`、`free`、标准容器
   自身的方法）为 `REF_INVALIDATED`；若该调用得到指向该对象的可写指针或引用却未作任何声明，为
   `REF_UNPROVEN`。请在调用之后重新获取指针。
-- 被跟踪的对象：指针、引用和迭代器变量；视图（`string_view`、`span`，包括由各部分构造而成的）；
+- 被跟踪的对象：指针、引用和迭代器变量；带有指针成员的结构体或类的值（切片、游标——函数的返回值
+  或其副本）；视图（`string_view`、`span`，包括由各部分构造而成的）；
   保存在局部结构体成员或局部数组中的指针（各成员和各元素分别跟踪；用非常量下标访问的元素可能是其中任何一个）；以及闭包——lambda
   持有按值捕获内容的副本，按引用捕获的内容在其函数体运行时读取，其函数体在闭包被使用的每一处被读取。
-- 函数上方的 `// @invalidates(param)` / `// @preserves(param)` 声明属于哪一种（方法用 `this`，
-  全局变量用其名称；库函数用 `@contract` 块中的 `invalidates:` / `preserves:`）。`@preserves` 的
-  函数体会被验证：释放或重新分配该参数所持有的存储，或把它传给未作同样承诺的函数，为
-  `REF_NOT_PRESERVED`。`const` 参数无需声明。
-- 从全局变量可达的存储可被程序中的任何函数修改；要跨调用持有指向它的指针，被调用的函数必须声明
-  `@preserves(<全局变量>)`。
+- 函数上方的 `// @invalidates(...)` 声明它可能重新分配或释放的内容：参数（方法用 `this`）和按名称
+  列出的全局变量，若没有则括号内留空（库函数用 `@contract` 块中的 `invalidates:`）。该声明是完整的
+  ——函数不会对其他任何东西这样做——其函数体据此受检：释放或重新分配未列出的内容，或调用可能这样做
+  的函数，为 `REF_NOT_PRESERVED`。`// @preserves(param)` 对单个参数作同样的声明。未作任何声明的
+  程序内函数，无论是否把存储交给它（经由全局变量，或指向同一对象的另一指针），都可能重新分配指针
+  背后的任何存储；跨越对它的调用而持有的指针为 `REF_UNPROVEN`。`const` 参数不构成承诺。C 库函数
+  视为已知。
+- 被重新分配的对象可能正是另一指针所指向的对象：在 `f(struct Buf *a, struct Buf *b)` 中，指向
+  `a` 内部的指针跨越重新分配 `b` 的调用是不安全的，跨越重新分配全局变量所指对象的调用也是如此。
+  函数上方的 `// @distinct(a, b)` 声明所列参数和全局变量是不同的对象，每次调用都会受检：为其中两者
+  传入同一对象为 `DISTINCT_ALIASED`，无法表明互不相同的一对为 `DISTINCT_UNPROVEN`。仅属于该函数
+  自身的存储——局部数组、局部容器——任何被调用的函数都无法触及。
 - 函数上方的 `// @returns_into(param)` 声明其返回值指向经由 `param` 可达的存储内部；调用方得到的
   指针随后会像从对象中直接读出的指针一样被跟踪（`// @returns_into()`：不指向任何实参内部；
   `@contract` 块中为 `returns_into:`）。返回此类指针却未声明的函数为 `REF_RETURN_UNDECLARED`。
   未作任何声明的函数，其返回值可能指向任一指针实参所持有的存储内部：在该实参失效之后使用它为
   `REF_UNPROVEN`。`strchr`、`memcpy` 等已知会返回指向其实参所在内存块内部的指针。
+
+### 引用计数（`@refcounted`）
+
+内存如何管理由程序决定；kenbi 检查所选的纪律是否被遵守。通过引用计数共享的类型，在类型
+定义旁声明一次：
+
+```c
+// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }
+typedef struct Buf { int refs; int len; } Buf;
+
+// @owns
+Buf *buf_new(int len);          /* 调用方得到一份份额 */
+void buf_retain(Buf *b);        /* 再取一份 */
+// @frees(b)
+void buf_release(Buf *b);       /* 归还一份；归零时释放 */
+```
+
+每个持有指针的一方拥有一份*份额*。kenbi 沿着每个函数的每条路径，跟踪该函数持有的份额：
+
+- 份额通过以下方式取得：调用 retain 函数、接收 `@owns` 函数的返回值，或作为声明为
+  `@frees` / `@moves` 的参数传入。通过以下方式放弃：调用 release 函数、保存指针（此后由该
+  位置持有份额）、交给 `@frees` / `@moves` 参数，或从 `@owns` 函数返回。其他参数是借用：
+  调用期间由调用方的份额保持对象存活。
+- 放弃函数并未持有的份额为 `COUNT_OVER_RELEASE`（保存、移交或返回时为 `COUNT_NO_SHARE`）；
+  退出时仍持有为 `COUNT_LEAK`；在无法确知有什么保持对象存活时使用它为
+  `COUNT_USE_AFTER_RELEASE`。从存储位置读出的指针不带份额：在下一个可能释放所存份额的调用
+  之前可以使用，但要传给其他函数必须先取得份额。
+- 被保存的指针持有其份额：对可能仍持有指针的位置赋值为 `COUNT_SLOT_OVERWRITTEN`，释放后仍
+  留着指针为 `COUNT_SLOT_DANGLING`。替换前先把旧指针读入局部变量，以及
+  `dst = src; src = NULL;`，都是移动，并按移动跟踪。
+- retain 和 release 函数会对照声明检查：恰好一次递增（`COUNT_RETAIN_MISMATCH`）、恰好一次
+  递减，并且只在递减后的计数被确认为零的地方释放对象（`COUNT_RELEASE_MISMATCH`）。分配对象
+  的函数设置其初始计数；对计数器的任何其他写入为 `COUNT_DIRECT_WRITE`，直接释放共享对象为
+  `COUNT_DIRECT_FREE`。声明中的 `destroy: f` 指定 release 函数在归零时把对象交给的辅助函数。
+- 普通计数器和原子计数器（`atomic_fetch_add` / `atomic_fetch_sub`，以及 `__atomic_*` 和
+  `__sync_*` 内建函数）都能识别；C++ 成员函数（`p->AddRef()`、`delete this`）也一样，其中
+  `new` 出的对象从其类给定的计数开始。
+- 检查无法跟踪的情况为 `COUNT_UNPROVEN`，绝不假定为无害：把计数指针传给既无函数体也无契约的
+  函数、取其地址、整体复制持有者（`*dst = *src`、`memcpy`）、向后的 `goto`。
 
 ### 初始化（`@initcheck`）与带标签联合体（`@typecheck`）
 
@@ -602,6 +650,10 @@ use <var> | free <var> | move <var> | if / else / endif
 不建模的形式的 `setjmp`）、
 `FINALLY_BYPASSED`（一个持有资源的出口绕过了声明的 `@goto_finally` 漏斗）、
 `BORROW_ESCAPES`（函数体保存了 `@borrows` 指针，或把它传给可能保存它的函数）、
+`DISTINCT_ALIASED` / `DISTINCT_UNPROVEN`（声明为 `@distinct` 却相同或可能相同的对象）、
+`COUNT_OVER_RELEASE` / `COUNT_NO_SHARE` / `COUNT_LEAK` / `COUNT_USE_AFTER_RELEASE` / `COUNT_SLOT_OVERWRITTEN` /
+`COUNT_SLOT_DANGLING` / `COUNT_DIRECT_WRITE` / `COUNT_DIRECT_FREE` / `COUNT_RETAIN_MISMATCH` /
+`COUNT_RELEASE_MISMATCH` / `COUNT_UNPROVEN`（声明为 `@refcounted` 的类型的份额）、
 `UNIQUE_ALIASED` / `UNIQUE_UNPROVEN` / `UNIQUE_ESCAPES`（被其他实参到达、或被函数体保留的
 `@unique` 参数）、
 `FREE_NONHEAP`（对指向栈或其他非堆存储的指针执行 `free`）、`BORROW_MOVED` /
@@ -788,6 +840,11 @@ kenbi --format=json --safety=demo/safety/project.json
 每项义务都为 `verified`，或是在项目文件明确接受的假设下为 `conditional` 时，运行才会通过。
 上述文档以日语撰写，每份文档都说明了它不涵盖的内容。
 [`demo/safety/`](demo/safety/) 和 [`demo/dma/`](demo/dma/) 是基于虚构设备的完整示例。
+[`demo/littlefs/`](demo/littlefs/README.md) 把 littlefs 上的效果检查与编译器的调用图逐一对照测量：
+2,774 个判定，无一错误。
+[`demo/freertos/`](demo/freertos/README.md) 以同样的方法在 FreeRTOS 内核上测量执行上下文检查
+（哪些导出函数可以在中断中运行）：5,412 个判定，无一错误。[`contracts/c-library.contracts.json`](contracts/c-library.contracts.json)
+是面向 C 字符串函数和编译器内建函数的契约包，项目可自行选用。
 
 ## GREEN 承诺什么、不承诺什么
 
@@ -836,7 +893,7 @@ kenbi 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOTO`�
 ## 测试
 
 `tests/*.mc` 直接驱动引擎（17 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
-C 和 C++ 承载这些场景外加注解专属的检查（370 个用例）；运行器通过 libclang 下降每个
+C 和 C++ 承载这些场景外加注解专属的检查（381 个用例）；运行器通过 libclang 下降每个
 文件，并将产生的诊断 —— **连同其源代码行号** —— 与各文件中的 `//EXPECT CODE` 标记进行
 核对（标记位于该行本身，或写作 `//EXPECT CODE@LINE`）。行号错误，或诊断缺失 / 多余，都会
 使测试集失败。`tests/run_tests_project.nim` 检查项目范围的覆盖率结果，`tests/run_tests_*.py`

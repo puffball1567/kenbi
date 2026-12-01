@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.input",
+  "sources": [
+    "driver.c"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "heap_allocate",
+        "block",
+        "wait"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "tick_handler",
+      "profile": "interrupt"
+    }
+  ]
+}

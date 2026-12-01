@@ -5,6 +5,94 @@ All notable changes to kenbi are recorded here. The format follows
 [Semantic Versioning](https://semver.org/); before 1.0 the interfaces, the annotation vocabulary
 and the JSON output may change in any minor version.
 
+## [Unreleased]
+
+## [0.3.0] - 2026-12-01
+
+### Added
+
+- Reference counting. `// @refcounted T { count: field, retain: f, release: g }` (optionally
+  `destroy: h`) declares a type whose objects are shared by counting references, and kenbi
+  follows the shares each function holds along every path: a share given up that is not held
+  (`COUNT_OVER_RELEASE`, `COUNT_NO_SHARE`), one never given back (`COUNT_LEAK`), an object
+  used when nothing is known to keep it alive (`COUNT_USE_AFTER_RELEASE`), a stored pointer
+  overwritten with its share still out or left behind after its release
+  (`COUNT_SLOT_OVERWRITTEN`, `COUNT_SLOT_DANGLING`), the counter written or the object freed
+  outside the type's own functions (`COUNT_DIRECT_WRITE`, `COUNT_DIRECT_FREE`). The retain
+  and release functions are checked against the declaration (`COUNT_RETAIN_MISMATCH`,
+  `COUNT_RELEASE_MISMATCH`), and what the check cannot follow is `COUNT_UNPROVEN`. Plain and
+  atomic counters, free functions and C++ member functions (`p->AddRef()`, `delete this`).
+  `explain_finding` (MCP) has a worked example for each of the eleven codes; the three-state
+  corpus has 77 entries.
+- `explain_finding` (MCP) answers a finding of the configured checks with a worked example,
+  as it does for memory safety: three small projects — what triggers the finding, a half-fix
+  that is still not accepted, and the fix — each with the answer `kenbi --safety` gives for
+  it. The examples are in `demo/safety_three_state`, one per finding of the effect checks
+  (ten), and `demo/verify_safety_three_state.py` runs every state; it is part of
+  `nimble testall`.
+- `// @distinct(a, b)` above a function declares the parameters and globals it names to be
+  different objects for the length of a call. Each call is checked: the same object passed for
+  two of them is `DISTINCT_ALIASED`, a pair nothing shows to differ is `DISTINCT_UNPROVEN`.
+  Inside the function, storage reached through one is not storage reached through another.
+- `// @invalidates()` with nothing between the parentheses declares that a function reallocates
+  and releases nothing.
+- `@refcheck` follows struct and class values that carry a pointer — a slice, a cursor, an
+  iterator type of the program's own — when they are the result of a function or a copy of
+  one. The type needs no declaration; `@returns_into` on the function says what the value
+  refers into, and a function that returns such a value built from a parameter without
+  declaring it is `REF_RETURN_UNDECLARED`.
+- `explain_finding` (MCP) has worked examples for `UNIQUE_UNPROVEN`, `UNIQUE_ESCAPES`,
+  `SETJMP_CLOBBERED`, `DISTINCT_ALIASED` and `DISTINCT_UNPROVEN`. The three-state corpus has
+  66 entries.
+
+- `--safety`: a call through a function-pointer parameter is followed to the functions passed
+  for that parameter on the call path — by name, through a function that hands the pointer on,
+  or assigned to the parameter in the body; a null pointer is nothing to call. A pointer whose
+  value the source does not settle (a struct field, a parameter of an exported function, a
+  value the function did not store itself) takes an effect contract on its own symbol, which
+  the `UNRESOLVED_EFFECT_CALL` finding now names (`c:@S@config@FI@read`,
+  `c:@F@walk@param:visit`). A callback a function keeps in a local of its own and reads back
+  is resolved without one.
+- `--safety`: a contract on a function pointer is checked against every function the analysed
+  sources store in it — by assignment or initialiser. A stored function with an effect the
+  contract does not declare is `CONTRACT_EFFECT_MISMATCH`, at the store; a store of something
+  that is not a named function is `CONTRACT_STORE_UNKNOWN`.
+- `contracts/c-library.contracts.json`: a contract package for the C string and memory
+  functions and the compiler builtins, for `--safety` projects to opt into. A contract file
+  marked `"library": true` may have entries a project does not use.
+- `demo/freertos/`: a reproducible measurement of the execution-context check on the FreeRTOS
+  kernel. For each of the 132 functions the kernel exports, kenbi is asked whether it may run
+  in an interrupt, with the port layer declared by contract, and each verdict is compared
+  with the compiler's call graph: on the released source and over 40 seeded faults, 5,412
+  verdicts, none wrong. All 20 `…FromISR` functions are accepted. kenbi needed no change.
+- `demo/littlefs/`: a reproducible measurement of the `--safety` effect check on littlefs
+  against the compiler's call graph (2,774 verdicts over the released source and 40 seeded
+  faults, none wrong).
+
+- MCP: `check_configured_safety` runs the configured checks (`--safety`) on a project file and
+  summarises the violations, what could not be decided, what resolves each finding and the
+  assumptions a passing result rests on; `kenbi://safety` is the reference for the project
+  file, `// @verify(profile)`, effect contracts and function pointers; `explain_finding`
+  answers for the findings of the configured checks.
+
+### Changed
+
+- `@refcheck` follows storage a call is not handed. A function of the program that declares
+  nothing may reallocate any storage behind a pointer — through a global, or another pointer
+  to the same object — so a pointer kept across a call to it is `REF_UNPROVEN`, whether or not
+  the object is among the arguments; a `const` parameter is no longer taken as a promise. An
+  object that is reallocated may be the one another pointer points into, unless they are
+  declared `@distinct`, one of them is an `@unique` parameter, or the storage is the calling
+  function's own. Code that passed 0.2.0 by keeping a pointer across an undeclared function
+  of the program, or across the reallocation of another parameter, will draw findings.
+- `--safety`: a `sizeof` or `_Alignof` whose value is a constant no longer makes a function
+  `unverified`; its operand is not evaluated. A `sizeof` of a variable length array type is
+  still refused.
+- A declaration of what a function reallocates is complete: with `@invalidates(...)` or
+  `@preserves(...)` on it, a function reallocates and releases nothing beyond what
+  `@invalidates` names, and its body is checked against that. Its callers no longer need a
+  `@preserves` for each other parameter.
+
 ## [0.2.0] - 2026-11-24
 
 ### Added
@@ -183,6 +271,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
+[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/puffball1567/kenbi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puffball1567/kenbi/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/puffball1567/kenbi/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/puffball1567/kenbi/compare/v0.1.1...v0.1.2

@@ -200,6 +200,14 @@ the declared intent and reports where they disagree.
   handler or a conversion is not matched, and what a may-throw CALL throws is unknown —
   those propagate unless a \`catch (...)\` ends the chain.
 
+## Rules that are not memory safety (\`--safety\`)
+- \`// @verify(<profile>)\` above a function definition or a \`{ ... }\` block requires that the
+  function (or block) and everything it calls stay clear of the effects the profile forbids —
+  heap allocation, recursion, blocking, waiting (an interrupt handler, a no-heap path). The
+  profile is defined in a project file. This is checked by the \`check_configured_safety\` tool,
+  not by \`check_memory_safety\`: a file with \`@verify\` checked without its project is an
+  error, never silently accepted. See the \`kenbi://safety\` resource.
+
 ## Adoption marker
 - \`// @kenbi\` above a function, or at file level — the unit is under kenbi discipline:
   an undeclared heap resource there is an error, not just a note, and the unit counts in
@@ -358,20 +366,36 @@ the declared intent and reports where they disagree.
   methods), and \`REF_UNPROVEN\` (RED until shown) when the call is handed a writable pointer
   or reference to the object and declares nothing. A range-\`for\` counts as holding iterators
   into what it goes over. Fix: take the pointer again after the call.
-- What is followed: pointer, reference and iterator variables; views (\`string_view\`,
+- What is followed: pointer, reference and iterator variables; a struct or class value with a
+  pointer member — a slice, a cursor, a user-defined iterator — as the result of a function
+  (\`@returns_into\` says what it refers into) or a copy of one, with no declaration on the
+  type; views (\`string_view\`,
   \`span\`), also when built from their parts (\`string_view(s.data(), n)\`); a pointer kept in a
   member of a local struct (\`slice.ptr = buf->data\`) or in a local array — each member and
   each element on its own, an element reached with a non-constant index being any of them;
   and closures: a lambda holds a copy of what it
   captures by value, reads what it captures by reference when its body runs, and its body is
   read wherever the closure is used (called, or handed to something that may call it).
-- \`// @invalidates(<param>)\` / \`// @preserves(<param>)\` above a function declare which it
-  is — \`this\` for a method, a global by name; \`invalidates:\` / \`preserves:\` in a
-  \`@contract\` block for a library. A \`@preserves\` body is verified: releasing or
-  reallocating what the parameter holds, or passing it to a function that does not make the
-  same promise, is \`REF_NOT_PRESERVED\`. A \`const\` parameter needs no declaration, and the C
-  library's readers and writers are known. When unsure, declare \`@preserves\` and run the
-  check: a finding in the body names the line that reallocates.
+- \`// @invalidates(<names>)\` above a function declares what it may reallocate or release:
+  parameters (\`this\` for a method) and globals by name, with nothing between the parentheses
+  if nothing; \`invalidates:\` in a \`@contract\` block for a library. The declaration is
+  COMPLETE — the function does that to nothing else — and its body is checked against it:
+  releasing or reallocating something it does not name, or calling a function that may, is
+  \`REF_NOT_PRESERVED\`. \`// @preserves(<param>)\` says the same of one parameter. When unsure,
+  declare \`@invalidates()\` and run the check: a finding in the body names the line.
+- A function of the program that declares nothing may reallocate any storage behind a pointer,
+  handed to it or not (through a global, or another pointer to the same object): a pointer
+  kept across a call to it is \`REF_UNPROVEN\`. A \`const\` parameter is no promise. The C
+  library's functions are known. Fix: declare the callee, or take the pointer after the call.
+- An object that is reallocated may be the one another pointer points into: in
+  \`f(struct Buf *a, struct Buf *b)\`, a pointer into \`a\` is not safe across a call that
+  reallocates \`b\` or what a global points to (\`REF_UNPROVEN\`). \`// @distinct(a, b)\` above
+  the function declares the parameters and globals it names to be different objects; each
+  call is then checked — the same object for two of them is \`DISTINCT_ALIASED\`, a pair
+  nothing shows to differ is \`DISTINCT_UNPROVEN\` (shown different: distinct variables,
+  distinct members of one struct, separate allocations made in the caller, a local nothing
+  else has the address of, what the caller itself declares \`@distinct\`). Storage that belongs
+  to the function alone — a local array, a local container — is out of every callee's reach.
 - \`// @returns_into(<param>)\` above a function declares that its result points into storage
   reached through that parameter — an accessor such as \`char *buf_data(struct Buf *b)\`. The
   caller's copy is then followed like a pointer read out of the object. \`// @returns_into()\`
@@ -381,8 +405,57 @@ the declared intent and reports where they disagree.
   point into what any pointer argument holds: using it after that argument is invalidated is
   \`REF_UNPROVEN\`. \`strchr\`, \`memcpy\` and the like are known to return a pointer into
   their argument's block; a fresh allocation (\`@owns\`) points into nothing the caller holds.
-- Storage reached from a global can be changed by any function of the program: a pointer into
-  it held across a call needs that function to declare \`@preserves(<global>)\`.
+
+## Reference counting (shared objects)
+How memory is managed is the program's choice; kenbi checks the discipline it chose. A type
+shared by counting references is declared once, next to the type:
+\`\`\`c
+// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }
+typedef struct Buf { int refs; int len; } Buf;
+// @owns
+Buf *buf_new(int len);          /* the caller receives one share */
+void buf_retain(Buf *b);        /* takes one more */
+// @frees(b)
+void buf_release(Buf *b);       /* gives one back; frees at zero */
+\`\`\`
+Every holder of a pointer owns one SHARE, and kenbi follows the shares each function holds
+along every path. No marker is needed: the check runs wherever ownership is checked.
+- A share is TAKEN by the retain function, by receiving the result of an \`@owns\` function,
+  or by arriving in a parameter declared \`@frees\` / \`@moves\`. It is GIVEN UP by the release
+  function, by storing the pointer in a field / global / array element (that location then
+  holds the share), by passing it to a \`@frees\` / \`@moves\` parameter, or by returning it
+  from an \`@owns\` function. Any other parameter is BORROWED: the caller's share keeps the
+  object alive during the call, and the function must not release it.
+- \`COUNT_OVER_RELEASE\`: a release without a share. \`COUNT_NO_SHARE\`: stored, handed over or
+  returned without one — call the retain function first. \`COUNT_LEAK\`: a share still held at
+  an exit. \`COUNT_USE_AFTER_RELEASE\`: the object used when nothing is known to keep it alive.
+- A pointer READ FROM STORAGE (\`c = h->buf\`) comes with no share. It may be used until the
+  next call that could release the stored one; to use it after a call, or to pass it to a
+  function, retain it first and release it after.
+- A stored pointer holds its share. Assigning over one that may still hold a pointer is
+  \`COUNT_SLOT_OVERWRITTEN\`; releasing it and leaving the pointer there is
+  \`COUNT_SLOT_DANGLING\`. The shapes that pass:
+  \`old = h->buf; buf_retain(b); h->buf = b; if (old) buf_release(old);\` (replace),
+  \`if (h->buf) { buf_release(h->buf); h->buf = NULL; }\` (drop),
+  \`t = h->buf; h->buf = NULL; return t;\` from an \`@owns\` function (take), and
+  \`dst = src; src = NULL;\` between two stored pointers (move).
+- The retain and release functions are CHECKED against the declaration: one increment
+  (\`COUNT_RETAIN_MISMATCH\`); one decrement, and the object freed exactly in the branch where
+  the decremented count is found zero (\`COUNT_RELEASE_MISMATCH\`) — \`if (--p->refs == 0)
+  free(p);\`, or with an atomic counter \`if (atomic_fetch_sub(&p->refs, 1) == 1) free(p);\`
+  (\`fetch_sub\` yields the value BEFORE the decrement). The release function also declares
+  \`@frees(p)\` (and \`@frees(p.field)\` for each member it frees), like any destructor.
+  \`destroy: f\` in the declaration names a helper it hands the object to at zero.
+- The function that allocates an object sets its first count (\`p->refs = 1;\`,
+  \`atomic_init(&p->refs, 1)\`). Any other write to the counter is \`COUNT_DIRECT_WRITE\`;
+  \`free(p)\` of an object others may share is \`COUNT_DIRECT_FREE\`.
+- C++ member functions are read the same way (\`p->AddRef()\`, \`p->Release()\`,
+  \`delete this\`); a \`new\` object starts with the count its class gives the counter (a
+  default member initialiser, or what every constructor sets).
+- \`COUNT_UNPROVEN\`: what the check cannot follow, never assumed harmless — a counted pointer
+  passed to a function with no body here and no contract (declare \`@borrows(p)\` or
+  \`@moves(p)\` on it), its address taken (an out-parameter needs \`@owns(out)\` on the
+  callee), a holder copied whole (\`*dst = *src\`, \`memcpy\`), a backward \`goto\`.
 
 ## Type-confusion axis (tagged unions, opt-in)
 - \`// @typecheck\` above a function or at file level, plus

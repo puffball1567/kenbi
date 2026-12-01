@@ -13,7 +13,7 @@ looks like, and repeats until the checks report nothing. Memory safety becomes p
 agent's write loop rather than a review after the fact, and the annotations it writes stay in
 the code as rules kenbi keeps checking.
 
-> Status: **v0.2.0**, early development. The interfaces, the annotation vocabulary and the
+> Status: **v0.3.0**, early development. The interfaces, the annotation vocabulary and the
 > JSON output may still change.
 
 ## A first look
@@ -78,6 +78,7 @@ The [MCP server](mcp/README.md) gives an agent the checker and the material to a
 |---|---|
 | `check_memory_safety` | kenbi's findings, with a summary that states which checks ran on which functions, so "no findings" is never read as "safe" |
 | `explain_finding` | for a finding code or a CWE id: what triggers it, why a half-fix still fails, and the fix with the contract it declares |
+| `check_configured_safety` | for rules that are not memory safety (`// @verify(profile)`, `--safety`): whether a function and everything it calls stay clear of what its profile forbids — heap allocation, recursion, blocking — with what each result rests on |
 | `kenbi://annotations` | the annotation reference |
 | `kenbi://patterns` | safe C/C++ shapes kenbi accepts, next to the unsafe shapes it rejects |
 
@@ -156,6 +157,7 @@ Each check is opted into separately:
 | initialisation | `@initcheck` | a local read before it is assigned on every path |
 | tagged unions | `@typecheck` + `@variant` | a union member used where its tag is not proven |
 | references | `@refcheck` + `@invalidates` / `@preserves` | a pointer, reference or iterator into a buffer or container used after a call that may have reallocated or released it |
+| reference counting | `@refcounted` on the type | every share taken is given back exactly once, nothing is used after the last one, stored pointers keep theirs, and the retain / release functions do what the declaration says |
 | locks | `@threadsafe` | unguarded access, unbalanced locks, declared lock order (AB-BA deadlock) |
 | low-level properties | `--safety=project.json` | forbidden effects in a call closure, resource state machines, stack and call depth, memory regions, MMIO and more — see [Configured low-level verification](#configured-low-level-verification---safety) |
 
@@ -533,19 +535,30 @@ by a check on the path (`if (n >= 1)`) or by a declared `@invariant(n >= 1)`.
   `free`, the standard containers' own methods) and `REF_UNPROVEN` when the call is handed a
   writable pointer or reference to the object and declares nothing. Take the pointer again
   after the call.
-- What is followed: pointer, reference and iterator variables; views (`string_view`, `span`),
+- What is followed: pointer, reference and iterator variables; a struct or class value with a
+  pointer member (a slice, a cursor — the result of a function, or a copy of one); views (`string_view`, `span`),
   also when built from their parts; a pointer kept in a member of a local struct or in a local
   array (each member and each element on its own; an element reached with an index that is not a
   constant may be any of them); and closures — a lambda
   holds a copy of what it captures by value, reads what it captures by reference when its body
   runs, and its body is read wherever the closure is used.
-- `// @invalidates(param)` / `// @preserves(param)` above a function declare which it is (`this`
-  for a method, a global by name; `invalidates:` / `preserves:` in a `@contract` block for a
-  library). A `@preserves` body is verified: releasing or reallocating what the parameter holds,
-  or passing it to a function that does not make the same promise, is `REF_NOT_PRESERVED`. A
-  `const` parameter needs no declaration.
-- Storage reached from a global can be changed by any function of the program, so a pointer into
-  it held across a call needs that function to declare `@preserves(<global>)`.
+- `// @invalidates(...)` above a function declares what it may reallocate or release: parameters
+  (`this` for a method) and globals by name, with nothing between the parentheses if nothing
+  (`invalidates:` in a `@contract` block for a library). The declaration is complete — the
+  function does that to nothing else — and its body is checked against it: releasing or
+  reallocating something it does not name, or calling a function that may, is
+  `REF_NOT_PRESERVED`. `// @preserves(param)` says the same of one parameter. A function of the
+  program that declares nothing may reallocate any storage behind a pointer, whether or not it
+  is handed it (through a global, or another pointer to the same object), so a pointer kept
+  across a call to it is `REF_UNPROVEN`; a `const` parameter is no promise. The C library's
+  functions are known.
+- An object that is reallocated may be the one another pointer points into: in
+  `f(struct Buf *a, struct Buf *b)`, a pointer into `a` is not safe across a call that
+  reallocates `b`, nor across one that reallocates what a global points to. `// @distinct(a, b)`
+  above the function declares the parameters and globals it names to be different objects, and
+  each call is checked: the same object passed for two of them is `DISTINCT_ALIASED`, a pair
+  nothing shows to differ is `DISTINCT_UNPROVEN`. Storage that belongs to the function alone —
+  a local array, a local container — is out of every callee's reach.
 - `// @returns_into(param)` above a function declares that its result points into storage reached
   through `param`, so the caller's copy is followed like a pointer read out of the object
   (`// @returns_into()`: into none of its arguments; `returns_into:` in a `@contract` block). A
@@ -553,6 +566,54 @@ by a check on the path (`if (n >= 1)`) or by a declared `@invariant(n >= 1)`.
   result of a function that declares nothing may point into what any pointer argument holds:
   using it after that argument is invalidated is `REF_UNPROVEN`. `strchr`, `memcpy` and the
   like are known to return a pointer into their argument's block.
+
+### Reference counting (`@refcounted`)
+
+How memory is managed is the program's choice; kenbi checks that the chosen discipline is
+followed. A type whose objects are shared by counting references is declared once, next to the
+type:
+
+```c
+// @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }
+typedef struct Buf { int refs; int len; } Buf;
+
+// @owns
+Buf *buf_new(int len);          /* the caller receives one share */
+void buf_retain(Buf *b);        /* takes one more */
+// @frees(b)
+void buf_release(Buf *b);       /* gives one back; frees at zero */
+```
+
+Every holder of a pointer owns one *share*. kenbi follows, along every path of every function,
+the shares that function holds:
+
+- A share is taken by the retain function, by receiving the result of an `@owns` function, or
+  by arriving in a parameter declared `@frees` / `@moves`. It is given up by the release
+  function, by storing the pointer (the location then holds the share), by handing it to a
+  `@frees` / `@moves` parameter, or by returning it from an `@owns` function. Any other
+  parameter is borrowed: the caller's share keeps the object alive for the call.
+- Giving up a share the function does not hold is `COUNT_OVER_RELEASE` (`COUNT_NO_SHARE` when
+  it is stored, handed over or returned); one still held at an exit is `COUNT_LEAK`; using the
+  object when nothing is known to keep it alive is `COUNT_USE_AFTER_RELEASE`. A pointer read
+  from storage comes with no share: it may be used until the next call that could release the
+  stored one, and passed to another function only after taking a share.
+- A stored pointer holds its share: assigning over one that may still hold a pointer is
+  `COUNT_SLOT_OVERWRITTEN`, leaving one behind after releasing it is `COUNT_SLOT_DANGLING`.
+  Reading the old pointer into a local before replacing it, and `dst = src; src = NULL;`, are
+  moves and are followed as such.
+- The retain and release functions are checked against the declaration: exactly one increment
+  (`COUNT_RETAIN_MISMATCH`), exactly one decrement, and the object freed exactly where the
+  decremented count is found to be zero (`COUNT_RELEASE_MISMATCH`). The function that
+  allocates an object sets its first count; any other write to the counter is
+  `COUNT_DIRECT_WRITE`, and freeing a shared object directly is `COUNT_DIRECT_FREE`.
+  `destroy: f` in the declaration names a helper the release function hands the object to at
+  zero.
+- Plain and atomic counters (`atomic_fetch_add` / `atomic_fetch_sub`, the `__atomic_*` and
+  `__sync_*` builtins) are read; so are C++ member functions (`p->AddRef()`, `delete this`),
+  where a `new` object starts with the count its class gives it.
+- What the check cannot follow is `COUNT_UNPROVEN`, never assumed harmless: a counted pointer
+  passed to a function with no body and no contract, its address taken, a holder copied whole
+  (`*dst = *src`, `memcpy`), a backward `goto`.
 
 ### Initialisation (`@initcheck`) and tagged unions (`@typecheck`)
 
@@ -672,6 +733,11 @@ not the declared one), `SETJMP_CLOBBERED` (a non-volatile local read where a lon
 `UNSUPPORTED_SETJMP` (a `setjmp` in a form kenbi does not model),
 `FINALLY_BYPASSED` (an owning exit bypasses a declared `@goto_finally` funnel),
 `BORROW_ESCAPES` (the body stores an `@borrows` pointer, or passes it to a function that may),
+`DISTINCT_ALIASED` / `DISTINCT_UNPROVEN` (objects declared `@distinct` that are, or may be, the
+same),
+`COUNT_OVER_RELEASE` / `COUNT_NO_SHARE` / `COUNT_LEAK` / `COUNT_USE_AFTER_RELEASE` / `COUNT_SLOT_OVERWRITTEN` /
+`COUNT_SLOT_DANGLING` / `COUNT_DIRECT_WRITE` / `COUNT_DIRECT_FREE` / `COUNT_RETAIN_MISMATCH` /
+`COUNT_RELEASE_MISMATCH` / `COUNT_UNPROVEN` (the shares of a type declared `@refcounted`),
 `UNIQUE_ALIASED` / `UNIQUE_UNPROVEN` / `UNIQUE_ESCAPES` (an `@unique` parameter that another
 argument reaches, or that the body keeps),
 `FREE_NONHEAP` (a `free` of a pointer into stack or other non-heap storage), `BORROW_MOVED` /
@@ -866,7 +932,12 @@ the result lists as assumptions), `unverified` or `violation`. Anything kenbi ca
 `unverified`, and the run passes only when every obligation is `verified`, or `conditional` on
 assumptions the project file explicitly accepts. The documents above are in Japanese, and each states what it does not cover.
 [`demo/safety/`](demo/safety/) and [`demo/dma/`](demo/dma/) are worked examples on fictional
-devices.
+devices. [`demo/littlefs/`](demo/littlefs/README.md) measures the effect check on littlefs
+against the compiler's call graph: 2,774 verdicts, none wrong.
+[`demo/freertos/`](demo/freertos/README.md) measures the execution-context check on the FreeRTOS kernel
+the same way — which exported functions may run in an interrupt: 5,412 verdicts, none wrong.
+[`contracts/c-library.contracts.json`](contracts/c-library.contracts.json) is a contract package
+for the C string functions and compiler builtins that a project can opt into.
 
 ## What a GREEN does and does not promise
 
@@ -917,7 +988,7 @@ parsing C/C++ is a replaceable part.
 ## Tests
 
 `tests/*.mc` drive the engine directly (17 cases). `tests/c/*.c` and `tests/cpp/*.cpp` carry
-those scenarios plus the annotation-specific checks in real C and C++ (370 cases); the runner
+those scenarios plus the annotation-specific checks in real C and C++ (381 cases); the runner
 lowers each through libclang and asserts the produced diagnostics — **including their source
 line** — against the `//EXPECT CODE` markers in each file (on the line itself, or
 `//EXPECT CODE@LINE`). A wrong line or a missing/extra

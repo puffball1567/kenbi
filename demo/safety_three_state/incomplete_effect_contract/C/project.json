@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "kind": "project",
+  "id": "example.incomplete",
+  "sources": [
+    "driver.c"
+  ],
+  "contracts": [
+    "libc.contracts.json"
+  ],
+  "acceptedAssumptions": [
+    "libc.malloc.does-not-block"
+  ],
+  "profiles": {
+    "interrupt": {
+      "forbid": [
+        "block",
+        "wait"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "file": "driver.c",
+      "function": "grab",
+      "profile": "interrupt"
+    }
+  ]
+}
