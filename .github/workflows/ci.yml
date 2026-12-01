@@ -77,3 +77,56 @@ jobs:
 
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall
+
+  # The same suites on macOS and Windows, with a libclang from the range the expectations were
+  # measured with.
+  platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    name: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        uses: jiro4989/setup-nim-action@v1
+        with:
+          nim-version: 'stable'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install libclang (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm@18
+          echo "KENBI_LIBCLANG=$(brew --prefix llvm@18)/lib/libclang.dylib" >> "$GITHUB_ENV"
+
+      - name: Install libclang (Windows)
+        if: runner.os == 'Windows'
+        # found in its default place, C:\Program Files\LLVM\bin
+        run: |
+          choco install llvm --version=18.1.8 --allow-downgrade -y --no-progress
+          command -v python3 || cp "$(command -v python)" "$(dirname "$(command -v python)")/python3.exe"
+
+      - name: Build
+        run: nimble build -d:release -y && ./kenbi --version
+
+      - name: Test (engine, C/C++ and --safety suites)
+        run: nimble testall
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test (MCP server)
+        working-directory: mcp
+        run: npm ci && npm run build && npm test

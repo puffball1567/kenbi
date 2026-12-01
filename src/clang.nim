@@ -6,14 +6,67 @@
 ## CXString, CXSourceLocation, CXToken) are laid out to match the C ABI exactly
 ## — see the struct comments. Verified against libclang-14.
 ##
-## Loaded dynamically so the binary needs no link-time libclang; override the
-## library name via `-d:kenbiLibclang=...` if your soname differs.
+## Loaded dynamically, at startup, so the binary needs no link-time libclang. Which library is
+## loaded is decided when kenbi runs (see `libclangPath`): the environment variable
+## `KENBI_LIBCLANG` names it, or it is looked for under the names and in the places the
+## platform's packages use. `-d:kenbiLibclang=...` at build time sets the default for a build.
 
-import std/os
+import std/[os, dynlib, strutils]
 
-const libclang {.strdefine: "kenbiLibclang".} =
-  "(libclang.so|libclang.so.1|libclang-18.so|libclang-17.so|libclang-16.so|" &
-  "libclang-15.so|libclang-14.so|libclang-14.so.1|libclang-13.so)"
+const libclangBuild {.strdefine: "kenbiLibclang".} = ""
+
+const libclangEnv* = "KENBI_LIBCLANG"
+
+proc libclangCandidates(): seq[string] =
+  ## The names and paths tried when nothing says which libclang to load, in order. A bare name
+  ## is looked up the way the platform's loader looks up any library.
+  when defined(windows):
+    result = @["libclang.dll"]
+    for v in ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]:
+      let base = getEnv(v)
+      if base.len > 0: result.add base / "LLVM" / "bin" / "libclang.dll"
+  elif defined(macosx):
+    result = @["libclang.dylib",
+               "/opt/homebrew/opt/llvm/lib/libclang.dylib",
+               "/usr/local/opt/llvm/lib/libclang.dylib",
+               "/Library/Developer/CommandLineTools/usr/lib/libclang.dylib",
+               "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain" &
+                 "/usr/lib/libclang.dylib"]
+  else:
+    result = @["libclang.so", "libclang.so.1"]
+    for v in ["18", "17", "16", "15", "14", "13"]:
+      result.add "libclang-" & v & ".so"
+      result.add "libclang-" & v & ".so.1"
+
+var libclangLoaded: string       ## what `libclangPath` settled on (empty until it has run)
+
+proc libclangPath*(): string =
+  ## The libclang to load: `KENBI_LIBCLANG` if it is set, else the build's default if it has
+  ## one, else the first of the platform's candidates that loads. When none can be loaded
+  ## kenbi cannot read C or C++ at all, so it says what it tried and stops.
+  if libclangLoaded.len > 0: return libclangLoaded
+  var tried: seq[string]
+  let named = getEnv(libclangEnv)
+  if named.len > 0: tried = @[named]
+  elif libclangBuild.len > 0:
+    # a build default may be a list `(a|b|c)`, as the loader pattern of earlier releases was
+    for part in libclangBuild.strip(chars = {'(', ')'}).split('|'):
+      if part.len > 0: tried.add part
+  else: tried = libclangCandidates()
+  for cand in tried:
+    let h = loadLib(cand)
+    if h != nil:
+      # left loaded: the binding below opens the same library, and it stays for the whole run
+      libclangLoaded = cand
+      return cand
+  stderr.writeLine "kenbi: could not load libclang. Tried: " & tried.join(", ")
+  if named.len > 0:
+    stderr.writeLine "  " & libclangEnv & " is set to '" & named & "': it must be the path of " &
+      "the libclang shared library itself."
+  else:
+    stderr.writeLine "  Install libclang (see the README, \"Installing libclang per OS\"), or set " &
+      libclangEnv & " to the path of the libclang shared library."
+  quit(2)
 
 type
   CXTargetInfo* = pointer
@@ -163,7 +216,7 @@ const
   tkLiteral*     = 3
   tkComment*     = 4
 
-{.push cdecl, dynlib: libclang, importc.}
+{.push cdecl, dynlib: libclangPath(), importc.}
 
 proc clang_createIndex*(excludeDeclarationsFromPCH, displayDiagnostics: cint): CXIndex
 proc clang_disposeIndex*(index: CXIndex)
