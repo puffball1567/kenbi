@@ -2166,6 +2166,12 @@ const
                 "wcsrchr": 0, "wcsstr": 0, "wmemchr": 0}.toTable
     ## C library functions whose result points into the block this argument points into
 
+proc isClosureClass(c: CXCursor): bool =
+  ## The class the compiler makes for a lambda. It has no name of its own: libclang up to 15
+  ## spells it as nothing, later releases as `(lambda at file:line:column)`.
+  let s = spelling(c)
+  s.len == 0 or s.startsWith("(lambda")
+
 proc refStrip(c: CXCursor): CXCursor =
   ## `c` without parentheses, casts and the copy a by-value class argument is wrapped in.
   result = unwrap(c)
@@ -2773,7 +2779,7 @@ proc refCallEffects(ctx: Ctx, call: CXCursor, outp: var seq[Stmt]) =
   if ind.isIndirect or ((dk in refMethodKinds or dk in [ckFunctionDecl, ckConstructor]) and not std and
      clang_Location_isInSystemHeader(clang_getCursorLocation(decl)) == 0 and
      callee notin knownBorrowFns and callee notin ctx.deallocators and
-     not (dk in refMethodKinds and spelling(clang_getCursorSemanticParent(decl)).len == 0)):
+     not (dk in refMethodKinds and isClosureClass(clang_getCursorSemanticParent(decl)))):
     # (a closure's call operator is not one of them: its body is read where it runs)
     # ... nor does what it reaches have to be a global: it may be the very object a pointer of
     # this function points into. Only a declaration says what the callee leaves alone.

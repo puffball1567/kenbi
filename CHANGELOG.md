@@ -7,7 +7,7 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-11-30
+## [0.3.0] - 2026-12-01
 
 ### Added
 
