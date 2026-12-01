@@ -461,6 +461,11 @@ proc collectChildren*(parent: CXCursor): seq[CXCursor] =
     cast[ptr seq[CXCursor]](client)[].add c
     cvrContinue
   discard clang_visitChildren(parent, v, addr kids)
+  # a call of a checked builtin: without the arguments the function itself does not have
+  let added = fortifiedCall(parent)
+  if added.len > 0:
+    for i in countdown(added.high, 0):
+      if added[i] + 1 < kids.len: kids.delete(added[i] + 1)
   kids
 
 proc unwrap*(c: CXCursor): CXCursor =

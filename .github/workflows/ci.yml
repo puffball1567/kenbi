@@ -120,6 +120,12 @@ jobs:
       - name: Build
         run: nimble build -d:release -y && ./kenbi --version
 
+      - name: Where the headers come from
+        if: runner.os == 'macOS'
+        run: |
+          ls "$(brew --prefix llvm@18)/lib/clang" || true
+          ./kenbi tests/c/t331_refcount_functions.c -- -v 2>&1 | head -40 || true
+
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall
 

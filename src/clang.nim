@@ -242,8 +242,6 @@ proc clang_disposeDiagnostic*(diag: pointer)
 proc clang_visitChildren*(parent: CXCursor, visitor: CXCursorVisitor, client: CXClientData): cuint
 
 proc clang_Cursor_getVarDeclInitializer*(c: CXCursor): CXCursor
-proc clang_Cursor_getNumArguments*(c: CXCursor): cint
-proc clang_Cursor_getArgument*(c: CXCursor, index: cuint): CXCursor
 proc clang_getCursorKind*(c: CXCursor): cint
 proc clang_getCursorLinkage*(c: CXCursor): cint
 proc clang_getClangVersion*(): CXString
@@ -336,6 +334,11 @@ proc clang_Cursor_isBitField*(c: CXCursor): cuint
 
 {.pop.}
 
+proc rawNumArguments(c: CXCursor): cint
+  {.cdecl, dynlib: libclangPath(), importc: "clang_Cursor_getNumArguments".}
+proc rawArgument(c: CXCursor, index: cuint): CXCursor
+  {.cdecl, dynlib: libclangPath(), importc: "clang_Cursor_getArgument".}
+
 # --- Ergonomic Nim wrappers -------------------------------------------------
 
 proc `$`*(s: CXString): string =
@@ -344,8 +347,69 @@ proc `$`*(s: CXString): string =
   result = if c.isNil: "" else: $c
   clang_disposeString(s)
 
+# ---- Fortified library calls --------------------------------------------------------------
+# A C library may spell its string and memory functions as macros over the compiler's checked
+# builtins: with the headers of macOS, `memcpy(d, s, n)` is
+# `__builtin___memcpy_chk(d, s, n, __builtin_object_size(d, 0))`. The checked builtin does what
+# the function does and stops the program when the object is too small, so such a call is read
+# as the call the source wrote: the function's own name, and its own arguments.
+
+const fortifiedLast = ["memcpy", "memmove", "mempcpy", "memset", "memccpy", "strcpy", "stpcpy",
+                       "strncpy", "stpncpy", "strcat", "strncat", "strlcpy", "strlcat"]
+  ## checked builtins whose one added argument, the object's size, is the last
+
+proc fortifiedPlain(name: string): string =
+  ## The library function a checked builtin stands for (`__builtin___memcpy_chk` -> `memcpy`),
+  ## or "" when the name is not one of the checked builtins read this way.
+  const pre = "__builtin___"
+  const post = "_chk"
+  if name.len <= pre.len + post.len or not name.startsWith(pre) or not name.endsWith(post):
+    return ""
+  let plain = name[pre.len ..< name.len - post.len]
+  if plain in fortifiedLast or
+     plain in ["sprintf", "vsprintf", "snprintf", "vsnprintf", "fprintf", "vfprintf", "printf",
+               "vprintf"]: plain
+  else: ""
+
+proc fortifiedAdded(plain: string, written: int): seq[int] =
+  ## The positions, among the arguments of the checked builtin, that the function itself does
+  ## not have: the object's size, and for the formatted-output functions a flag before it.
+  case plain
+  of "sprintf", "vsprintf": @[1, 2]
+  of "snprintf", "vsnprintf": @[2, 3]
+  of "fprintf", "vfprintf": @[1]
+  of "printf", "vprintf": @[0]
+  else: @[written - 1]
+
+proc fortifiedCall*(c: CXCursor): seq[int] =
+  ## For a call of a checked builtin: the argument positions the function itself does not
+  ## have. Empty for every other cursor.
+  if clang_getCursorKind(c) != 103: return @[]                   # a call expression
+  let plain = fortifiedPlain($clang_getCursorSpelling(c))
+  if plain.len == 0: return @[]
+  let n = int(rawNumArguments(c))
+  for i in fortifiedAdded(plain, n):
+    if i >= 0 and i < n: result.add i
+
+proc clang_Cursor_getNumArguments*(c: CXCursor): cint =
+  let n = rawNumArguments(c)
+  if n <= 0: return n
+  cint(int(n) - fortifiedCall(c).len)
+
+proc clang_Cursor_getArgument*(c: CXCursor, index: cuint): CXCursor =
+  let added = fortifiedCall(c)
+  if added.len == 0: return rawArgument(c, index)
+  var at = -1
+  for i in 0 ..< int(rawNumArguments(c)):
+    if i in added: continue
+    inc at
+    if at == int(index): return rawArgument(c, cuint(i))
+  rawArgument(c, cuint(rawNumArguments(c)))                      # past the end: the null cursor
+
 proc spelling*(c: CXCursor): string =
-  $clang_getCursorSpelling(c)
+  result = $clang_getCursorSpelling(c)
+  let plain = fortifiedPlain(result)
+  if plain.len > 0: result = plain
 
 import std/tables
 
@@ -358,8 +422,12 @@ proc usr*(c: CXCursor): string =
   ## Unified Symbol Resolution: a stable, declaration-unique identifier. Unlike
   ## the spelling, it distinguishes shadowed / same-named decls in different
   ## scopes (it embeds the decl's location). Verified non-empty for locals on
-  ## libclang-14.
-  $clang_getCursorUSR(c)
+  ## libclang-14. A checked builtin has the identity of the function it stands for.
+  result = $clang_getCursorUSR(c)
+  const pre = "c:@F@"
+  if result.startsWith(pre & "__builtin___"):
+    let plain = fortifiedPlain(result[pre.len .. ^1])
+    if plain.len > 0: result = pre & plain
 
 proc referencedUsr*(c: CXCursor): string =
   ## USR of the declaration a reference (e.g. DeclRefExpr) resolves to — through a C++

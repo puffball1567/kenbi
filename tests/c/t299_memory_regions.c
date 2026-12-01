@@ -1,6 +1,6 @@
 /* Independently authored inputs: a device that may only reach storage in regions with declared
    properties, and buffers whose placement comes from declarations. */
-typedef unsigned long size_t;
+typedef __SIZE_TYPE__ size_t;
 void *get_dma(size_t n);
 void *get_fast(size_t n);
 void *get_anywhere(size_t n);

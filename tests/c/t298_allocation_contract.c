@@ -1,6 +1,6 @@
 /* Independently authored inputs: storage returned by an allocating API contract, its size and
    declared alignment, release, reuse of an allocation site, and borrows of allocated buffers. */
-typedef unsigned long size_t;
+typedef __SIZE_TYPE__ size_t;
 void *get(size_t n);
 void *get_array(size_t count, size_t size);
 void put(void *p);
