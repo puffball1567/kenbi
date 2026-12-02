@@ -39,6 +39,7 @@ proc libclangCandidates(): seq[string] =
       result.add "libclang-" & v & ".so.1"
 
 var libclangLoaded: string       ## what `libclangPath` settled on (empty until it has run)
+var libclangHandle: LibHandle    ## ... and the library itself
 
 proc libclangPath*(): string =
   ## The libclang to load: `KENBI_LIBCLANG` if it is set, else the build's default if it has
@@ -58,6 +59,7 @@ proc libclangPath*(): string =
     if h != nil:
       # left loaded: the binding below opens the same library, and it stays for the whole run
       libclangLoaded = cand
+      libclangHandle = h
       return cand
   stderr.writeLine "kenbi: could not load libclang. Tried: " & tried.join(", ")
   if named.len > 0:
@@ -346,6 +348,54 @@ proc `$`*(s: CXString): string =
   let c = clang_getCString(s)
   result = if c.isNil: "" else: $c
   clang_disposeString(s)
+
+# ---- clang's builtin headers ----------------------------------------------------------------
+# `stddef.h`, `stdarg.h`, `stdatomic.h` and the like are clang's own, kept in its resource
+# directory, `<prefix>/lib/clang/<version>`. A libclang that is not where it was built to be
+# does not find them by itself, so they are looked for next to the library that was loaded.
+
+when defined(windows):
+  proc GetModuleFileNameW(h: pointer, buf: WideCString, size: int32): int32
+    {.stdcall, dynlib: "kernel32", importc.}
+else:
+  {.passC: "-D_GNU_SOURCE".}                      # glibc declares dladdr only with it
+  type DlInfo {.importc: "Dl_info", header: "<dlfcn.h>".} = object
+    dli_fname: cstring
+  proc dladdr(address: pointer, info: ptr DlInfo): cint {.importc, header: "<dlfcn.h>".}
+
+proc libclangFile*(): string =
+  ## The file the loaded libclang is, with links followed, or "" when the system does not say.
+  if libclangHandle == nil: return ""
+  when defined(windows):
+    var buf = newWideCString(32768)
+    let n = GetModuleFileNameW(libclangHandle, buf, 32768)
+    if n <= 0: return ""
+    result = $buf
+  else:
+    let sym = symAddr(libclangHandle, "clang_createIndex")
+    var info: DlInfo
+    if sym == nil or dladdr(sym, addr info) == 0 or info.dli_fname == nil: return ""
+    result = $info.dli_fname
+  if not result.isAbsolute: return ""
+  try: result = expandFilename(result)
+  except CatchableError: discard
+
+proc clangResourceDir*(): string =
+  ## The resource directory that belongs to the loaded libclang: the one directory under
+  ## `lib/clang` beside it that has the builtin headers. "" when there is none, or more than
+  ## one and no saying which (then libclang's own choice stands).
+  let file = libclangFile()
+  if file.len == 0: return ""
+  let dir = file.parentDir
+  var found: seq[string]
+  for base in [dir / "clang", dir.parentDir / "lib" / "clang", dir.parentDir / "lib64" / "clang"]:
+    if not dirExists(base): continue
+    for kind, path in walkDir(base):
+      if kind in {pcDir, pcLinkToDir} and fileExists(path / "include" / "stddef.h") and
+         path notin found:
+        found.add path
+    if found.len > 0: break
+  if found.len == 1: found[0] else: ""
 
 # ---- Fortified library calls --------------------------------------------------------------
 # A C library may spell its string and memory functions as macros over the compiler's checked
