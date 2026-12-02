@@ -120,17 +120,6 @@ jobs:
       - name: Build
         run: nimble build -d:release -y && ./kenbi --version
 
-      - name: How the Windows headers spell setjmp and the atomics
-        if: runner.os == 'Windows'
-        run: |
-          mkdir -p tmp
-          printf '#include <setjmp.h>\njmp_buf env;\nint f(void){ if (setjmp(env)) return 1; longjmp(env, 1); }\n' > tmp/sj.c
-          printf '#include <stdatomic.h>\nstruct B { atomic_int refs; };\nvoid r(struct B *b){ atomic_fetch_add(&b->refs, 1); }\nint d(struct B *b){ return atomic_fetch_sub(&b->refs, 1) == 1; }\nvoid i(struct B *b){ atomic_init(&b->refs, 1); }\n' > tmp/at.c
-          "/c/Program Files/LLVM/bin/clang.exe" -std=c11 -fsyntax-only -Xclang -ast-dump -Xclang -ast-dump-filter=f tmp/sj.c | head -60 || true
-          "/c/Program Files/LLVM/bin/clang.exe" -std=c11 -E tmp/sj.c | grep -v '^#' | grep -i 'jmp' | head -20 || true
-          for fn in r d i; do "/c/Program Files/LLVM/bin/clang.exe" -std=c11 -fsyntax-only -Xclang -ast-dump -Xclang -ast-dump-filter=$fn tmp/at.c | head -50 || true; done
-          "/c/Program Files/LLVM/bin/clang.exe" -std=c11 -E tmp/at.c | grep -v '^#' | tail -8 || true
-
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall
 

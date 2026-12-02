@@ -3628,6 +3628,20 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
   for ai in 1 ..< kids.len:
     var a = unwrap(kids[ai])
     if ctx.rcSkipsArgument(kids[ai]): continue    # a share of a `@refcounted` object
+    if clang_getCursorKind(a) != ckDeclRefExpr and ctx.lambdaMemOp.len > 0:
+      # A closure converted on its way in - to a `std::function` parameter, say. How the
+      # conversion is spelled in the AST is the standard library's business; what matters is
+      # that the closure is inside it.
+      proc namesClosure(ctx: Ctx, c: CXCursor): bool =
+        if clang_getCursorKind(c) == ckLambdaExpr: return false
+        if clang_getCursorKind(c) == ckDeclRefExpr and referencedUsr(c) in ctx.lambdaMemOp:
+          return true
+        for k in collectChildren(c):
+          if ctx.namesClosure(k): return true
+        false
+      if ctx.namesClosure(kids[ai]):
+        outp.add emit(ikUnsupportedConstruct, line, a = "lambda handed to '" & callee & "'")
+        continue
     # declared arg effect, if any — through a function pointer, the effect its declared
     # `@calls` targets unanimously give (the pointer's own name has no contract)
     let ci = (if ind.isIndirect: ctx.indirectArgContract(ind.usr, ai - 1)

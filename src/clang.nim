@@ -34,7 +34,7 @@ proc libclangCandidates(): seq[string] =
                  "/usr/lib/libclang.dylib"]
   else:
     result = @["libclang.so", "libclang.so.1"]
-    for v in ["18", "17", "16", "15", "14", "13"]:
+    for v in ["20", "19", "18", "17", "16", "15", "14", "13"]:
       result.add "libclang-" & v & ".so"
       result.add "libclang-" & v & ".so.1"
 
@@ -296,7 +296,11 @@ proc clang_getRangeEnd*(r: CXSourceRange): CXSourceLocation
 proc clang_equalLocations*(a, b: CXSourceLocation): cuint
 proc clang_getExpansionLocation*(loc: CXSourceLocation, file: ptr CXFile,
   line, column, offset: ptr cuint)
-proc clang_getSpellingLocation*(loc: CXSourceLocation, file: ptr CXFile,
+## Where a location is in a file: for one inside a macro expansion, where the macro was
+## used, or where the argument was written when it comes from a macro argument. (This is what
+## `clang_getSpellingLocation` answered up to libclang 18; from 19 on that function answers
+## with the place inside the macro's definition, which is not where the code under analysis is.)
+proc clang_getFileLocation*(loc: CXSourceLocation, file: ptr CXFile,
   line, column, offset: ptr cuint)
 
 proc clang_tokenize*(tu: CXTranslationUnit, r: CXSourceRange,
@@ -364,7 +368,7 @@ else:
   proc dladdr(address: pointer, info: ptr DlInfo): cint {.importc, header: "<dlfcn.h>".}
 
 proc libclangFile*(): string =
-  ## The file the loaded libclang is, with links followed, or "" when the system does not say.
+  ## The path the loaded libclang was opened by, or "" when the system does not say.
   if libclangHandle == nil: return ""
   when defined(windows):
     var buf = newWideCString(32768)
@@ -377,8 +381,6 @@ proc libclangFile*(): string =
     if sym == nil or dladdr(sym, addr info) == 0 or info.dli_fname == nil: return ""
     result = $info.dli_fname
   if not result.isAbsolute: return ""
-  try: result = expandFilename(result)
-  except CatchableError: discard
 
 proc clangResourceDir*(): string =
   ## The resource directory that belongs to the loaded libclang: the one directory under
@@ -386,16 +388,24 @@ proc clangResourceDir*(): string =
   ## one and no saying which (then libclang's own choice stands).
   let file = libclangFile()
   if file.len == 0: return ""
-  let dir = file.parentDir
-  var found: seq[string]
-  for base in [dir / "clang", dir.parentDir / "lib" / "clang", dir.parentDir / "lib64" / "clang"]:
-    if not dirExists(base): continue
-    for kind, path in walkDir(base):
-      if kind in {pcDir, pcLinkToDir} and fileExists(path / "include" / "stddef.h") and
-         path notin found:
-        found.add path
-    if found.len > 0: break
-  if found.len == 1: found[0] else: ""
+  # beside the name it was opened by, then beside the file that name is a link to
+  var dirs = @[file.parentDir]
+  try:
+    let real = expandFilename(file).parentDir
+    if real notin dirs: dirs.add real
+  except CatchableError: discard
+  for dir in dirs:
+    var found: seq[string]
+    for base in [dir / "clang", dir.parentDir / "lib" / "clang", dir.parentDir / "lib64" / "clang"]:
+      if not dirExists(base): continue
+      for kind, path in walkDir(base):
+        if kind in {pcDir, pcLinkToDir} and fileExists(path / "include" / "stddef.h") and
+           path notin found:
+          found.add path
+      if found.len > 0: break
+    if found.len == 1: return found[0]
+    if found.len > 1: return ""
+  ""
 
 # ---- Fortified library calls --------------------------------------------------------------
 # A C library may spell its string and memory functions as macros over the compiler's checked
@@ -545,7 +555,7 @@ proc constIntValue*(c: CXCursor): tuple[known: bool, value: int64] =
 
 proc lineOf*(loc: CXSourceLocation): int =
   var line, col, off: cuint
-  clang_getSpellingLocation(loc, nil, addr line, addr col, addr off)
+  clang_getFileLocation(loc, nil, addr line, addr col, addr off)
   int(line)
 
 var workingDirectory*: string
@@ -566,7 +576,7 @@ proc fileOf*(loc: CXSourceLocation): string =
   ## The file path a location belongs to (so cross-file contract binding doesn't
   ## confuse same line numbers in different files).
   var f: CXFile
-  clang_getSpellingLocation(loc, addr f, nil, nil, nil)
+  clang_getFileLocation(loc, addr f, nil, nil, nil)
   fileName(f)
 
 proc startLine*(c: CXCursor): int =
@@ -580,7 +590,7 @@ proc endLine*(c: CXCursor): int =
 
 proc offsetOf*(loc: CXSourceLocation): int =
   var line, col, off: cuint
-  clang_getSpellingLocation(loc, nil, addr line, addr col, addr off)
+  clang_getFileLocation(loc, nil, addr line, addr col, addr off)
   int(off)
 
 proc startOffset*(c: CXCursor): int =
