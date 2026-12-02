@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        llvm: ['15', '16', '17', '18']
+        llvm: ['15', '16', '17', '18', '19', '20']
     name: libclang ${{ matrix.llvm }}
     steps:
       - uses: actions/checkout@v4
@@ -112,9 +112,10 @@ jobs:
 
       - name: Install libclang (Windows)
         if: runner.os == 'Windows'
-        # found in its default place, C:\Program Files\LLVM\bin
+        # The C++ standard library of Visual Studio needs a recent clang, so this is the LLVM
+        # the runner has; kenbi finds it in its default place, C:\Program Files\LLVM\bin.
         run: |
-          choco install llvm --version=18.1.8 --allow-downgrade -y --no-progress
+          "/c/Program Files/LLVM/bin/clang.exe" --version
           command -v python3 || cp "$(command -v python)" "$(dirname "$(command -v python)")/python3.exe"
 
       - name: Build
