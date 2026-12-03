@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix='state-effects-', dir=repo / 'tmp') as d
     run('indirect_bad','violation',['STATE_FORBIDDEN_EFFECT'],config=config)
     # Known allocation primitives cannot hide behind an empty external effects list.
     entry.write_text(fixture.read_text().replace('void allocate_helper(void) { allocate_api(); }',
-        'extern void *malloc(unsigned long); void allocate_helper(void) { malloc(8); }'))
+        'extern void *malloc(__SIZE_TYPE__); void allocate_helper(void) { malloc(8); }'))
     config['sources']=[str(entry)]
     contract = copy.deepcopy(api)
     contract['functions'].append({'symbol':'c:@F@malloc','effects':['heap_allocate'],

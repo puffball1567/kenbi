@@ -7669,7 +7669,9 @@ proc parseCFile*(path: string, extraArgs: seq[string] = @[], collectEffects = fa
   let isCpp = lower.endsWith(".cpp") or lower.endsWith(".cc") or
               lower.endsWith(".cxx") or lower.endsWith(".hpp") or lower.endsWith(".hh")
   var args = (if isCpp: @["-x", "c++", "-std=c++17"] else: @["-std=c11"]) & extraArgs
-  # clang's builtin headers, when the compile line does not say where they are
+  let compileLine = args                          # what the project compiles with
+  # clang's builtin headers, when the compile line does not say where they are: where they
+  # are is a matter of this libclang's installation, not of the project
   var namesResources = false
   for a in args:
     if a == "-resource-dir" or a.startsWith("-resource-dir=") or a == "-nobuiltininc" or
@@ -7830,6 +7832,6 @@ proc parseCFile*(path: string, extraArgs: seq[string] = @[], collectEffects = fa
     var effectsCpp = isCpp
     for arg in args:
       if "c++" in arg: effectsCpp = true
-    ctx.prog.effects = collectEffectFacts(tu, effectsCpp, args, nUnsaved > 0,
+    ctx.prog.effects = collectEffectFacts(tu, effectsCpp, compileLine, nUnsaved > 0,
       ctx.prog.effectMarkers, (path, originalText))
   result = ctx.prog

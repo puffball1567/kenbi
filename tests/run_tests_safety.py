@@ -217,7 +217,7 @@ with tempfile.TemporaryDirectory(prefix='safety-', dir=repo / 'tmp') as temporar
                       'for (int i = 0; i < 2; ++i) { }\n}\n')
     config['checks'] = [{'file': str(marked), 'function': 'f', 'profile': 'irq'}]
     run('transformed input remains explicitly unsupported', config, 1, 'unverified', ['UNSUPPORTED_EFFECT_MODEL'])
-    marked.write_text('void *malloc(unsigned long);\n'
+    marked.write_text('void *malloc(__SIZE_TYPE__);\n'
                       'int f(void) { return sizeof(malloc(8)); }\n')
     # The operand of a `sizeof` whose value is a constant is not evaluated (C11 6.5.3.4p2):
     # the allocation written inside it never runs.
