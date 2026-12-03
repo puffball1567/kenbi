@@ -713,7 +713,13 @@ proc stripMain() =
          changedFiles, " of ", files.len, " file(s)"
 
 
+when defined(windows):
+  proc SetConsoleOutputCP(codePage: cuint): int32 {.stdcall, dynlib: "kernel32", importc.}
+
 proc main() =
+  when defined(windows):
+    # kenbi writes UTF-8; a console left at its legacy code page would garble the messages
+    discard SetConsoleOutputCP(65001)
   if paramCount() >= 1 and paramStr(1) == "strip":
     stripMain()
     return
