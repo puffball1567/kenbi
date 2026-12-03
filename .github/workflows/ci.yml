@@ -122,17 +122,6 @@ jobs:
       - name: Build
         run: nimble build -d:release -y && ./kenbi --version
 
-      - name: Survey of the --safety scripts
-        run: |
-          nim c --hints:off -d:release -o:kenbi src/kenbi.nim
-          mkdir -p tmp
-          for s in $(sed -n '/^task testall/,$p' kenbi.nimble | grep -o 'python3 [a-z_/0-9]*\.py' | cut -d' ' -f2); do
-            python3 $s > tmp/survey.out 2>&1 || { echo "SURVEY-FAIL $s"; tail -4 tmp/survey.out | cut -c1-1500; }
-          done
-          nim r --hints:off -d:release tests/run_tests_project.nim || echo "SURVEY-FAIL run_tests_project"
-          nim r --hints:off -d:release tests/run_tests_loop_bindings.nim || echo "SURVEY-FAIL run_tests_loop_bindings"
-          (cd mcp && npm ci >/dev/null 2>&1 && npm run build >/dev/null 2>&1 && npm test 2>&1 | grep -E "^not ok|^# (pass|fail)|✖" ) || true
-
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall
 

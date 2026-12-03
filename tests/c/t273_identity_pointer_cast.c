@@ -17,8 +17,8 @@ void rebind(void) { char*p;{char a[8];p=a;}char b[8];p=(char*)b;unused(p); }
 int readonly(void) { const int a=1;const int*p=&a;return *((const int*)p); }
 int null_read(void) { char*p=0;return *((char*)p); }
 int reinterpret(void) { char a[8];char*p=a;int*q=(int*)p;return *q; }
-void integer_pointer(unsigned long address) { char*p=(char*)address;unused(p); }
-unsigned long pointer_integer(char*p) { return (unsigned long)p; }
+void integer_pointer(__UINTPTR_TYPE__ address) { char*p=(char*)address;unused(p); }
+__UINTPTR_TYPE__ pointer_integer(char*p) { return (__UINTPTR_TYPE__)p; }
 void remove_const(const char*p) { char*q=(char*)p;unused(q); }
 void void_pointer(void*p) { char*q=(char*)p;unused(q); }
 void void_to_int(void*p) { int*q=(int*)p;(void)q; }
