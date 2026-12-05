@@ -148,8 +148,23 @@ não consegue modelar é reportado em vez de ignorado. A saída é texto ou `--f
 
 ## Início rápido
 
+Com um binário pré-compilado — Linux (x86-64), macOS (Apple silicon) ou Windows (x86-64), na
+[página de versões](https://github.com/puffball1567/kenbi/releases):
+
 ```sh
 # Debian / Ubuntu; for other systems see "Instalar a libclang por sistema operacional" below.
+sudo apt-get install libclang1-14 libclang-common-14-dev
+tar xzf kenbi-<version>-linux-x86_64.tar.gz
+./kenbi-<version>-linux-x86_64/kenbi --version      # prints the libclang it found
+./kenbi-<version>-linux-x86_64/kenbi path/to/file.c
+```
+
+O arquivo contém o executável `kenbi`, o pacote de contratos para a biblioteca C e as licenças;
+coloque-o onde quiser. A libclang não está incluída — o kenbi usa a do sistema.
+
+A partir do código-fonte:
+
+```sh
 # Nim 2.2 or later: https://nim-lang.org/install.html
 sudo apt-get install libclang1-14 libclang-common-14-dev
 git clone https://github.com/puffball1567/kenbi
@@ -160,20 +175,29 @@ nimble build -d:release
 
 ## Requisitos
 
-- **Nim** >= 2.2 ([instalação](https://nim-lang.org/install.html))
-- **libclang** (a biblioteca compartilhada; os cabeçalhos `clang-c` *não* são necessários —
-  apenas o `.so` / `.dylib` / `.dll` de execução, carregado dinamicamente na inicialização).
+- **libclang** 14 a 20: apenas a biblioteca compartilhada (`.so` / `.dylib` / `.dll`), carregada
+  quando o kenbi inicia. Os cabeçalhos `clang-c` não são necessários.
 - **os cabeçalhos embutidos do clang** (`stddef.h`, `stdarg.h`, …), de que a libclang precisa para
-  analisar qualquer arquivo que inclua um deles. A maioria dos pacotes clang/LLVM os traz junto com a
+  analisar qualquer arquivo que inclua um deles. A maioria dos pacotes clang/LLVM os traz com a
   biblioteca; no Debian e no Ubuntu eles são o pacote separado `libclang-common-N-dev`.
+- **Nim** >= 2.2 ([instalação](https://nim-lang.org/install.html)), apenas para compilar a partir
+  do código-fonte.
 
-A libclang é carregada pelo seu soname em tempo de execução; a lista de busca padrão cobre
-`libclang.so`, `libclang-13..18.so`, etc. Se a sua biblioteca tiver outro nome ou caminho,
-substitua-o em tempo de compilação:
+### Qual libclang é carregada
+
+O kenbi procura a libclang pelos nomes e nos locais que os pacotes do sistema usam:
+`libclang.so` e `libclang-13..20.so` no Linux; o LLVM do Homebrew, as Xcode Command Line Tools e o
+Xcode no macOS; o `PATH` e `C:\Program Files\LLVM\bin` no Windows. Para indicar uma você mesmo,
+defina `KENBI_LIBCLANG` com o caminho da biblioteca:
 
 ```sh
-nimble build -d:release -d:kenbiLibclang=/full/path/to/libclang.so
+KENBI_LIBCLANG=/usr/lib/llvm-18/lib/libclang.so.1 kenbi file.c
 ```
+
+`kenbi --version` mostra a libclang carregada; quando nenhuma pode ser carregada, o kenbi lista o
+que tentou e para. Os cabeçalhos embutidos vêm do diretório `lib/clang/<version>` ao lado da
+biblioteca carregada, a menos que a linha de compilação tenha seu próprio `-resource-dir`.
+(`-d:kenbiLibclang=...` na compilação continua definindo o padrão de um build.)
 
 ## Compilação e testes
 
@@ -196,11 +220,9 @@ nim c -d:release -o:kenbi src/kenbi.nim
 **Ubuntu / Debian**
 ```sh
 sudo apt-get install libclang1-14 libclang-common-14-dev
-# libclang1-14 is the library (/usr/lib/x86_64-linux-gnu/libclang-14.so.1, found by default);
-# libclang-common-14-dev holds clang's builtin headers (stddef.h, stdarg.h, ...). Without
-# them every file that includes one fails to parse, and kenbi reports it unanalysed (exit 2).
-# If unresolved, point at it explicitly:
-nimble build -d:release -d:kenbiLibclang=/usr/lib/llvm-14/lib/libclang.so
+# libclang1-14 is the library; libclang-common-14-dev holds clang's builtin headers
+# (stddef.h, stdarg.h, ...). Without them every file that includes one fails to parse, and
+# kenbi reports it unanalysed (exit 2). Any version from 14 to 20 will do.
 ```
 
 **Fedora / RHEL**
@@ -215,16 +237,17 @@ sudo pacman -S clang                      # /usr/lib/libclang.so
 
 **macOS** (LLVM do Homebrew, ou as Xcode Command Line Tools)
 ```sh
-brew install llvm
-nimble build -d:release -d:kenbiLibclang="$(brew --prefix llvm)/lib/libclang.dylib"
-# Apple's Command Line Tools also ship a libclang at
-#   /Library/Developer/CommandLineTools/usr/lib/libclang.dylib
+brew install llvm                         # found in its usual place
+# A binary downloaded with a browser is quarantined; clear the mark once:
+xattr -d com.apple.quarantine ./kenbi
 ```
 
-**Windows** (MSVC + release do LLVM)
+**Windows**
 ```bat
-:: install LLVM from https://releases.llvm.org and ensure libclang.dll is on PATH
-nimble build -d:release -d:kenbiLibclang=libclang.dll
+:: Install LLVM from https://releases.llvm.org (C:\Program Files\LLVM is found by itself).
+:: With the C++ standard library of Visual Studio 2022, use LLVM 19 or later: its headers
+:: refuse an older clang.
+kenbi.exe --version
 ```
 
 ## Uso
@@ -992,7 +1015,7 @@ front-end, de modo que analisar C/C++ é uma peça substituível.
 ## Testes
 
 `tests/*.mc` acionam o motor diretamente (17 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
-esses cenários mais as verificações específicas de anotações em C e C++ reais (381 casos); o
+esses cenários mais as verificações específicas de anotações em C e C++ reais (383 casos); o
 runner rebaixa cada um via libclang e verifica os diagnósticos produzidos — **incluindo a sua
 linha de origem** — contra os marcadores `//EXPECT CODE` em cada arquivo (na própria linha, ou
 `//EXPECT CODE@LINE`). Uma linha errada ou um diagnóstico faltante / excedente faz a suíte

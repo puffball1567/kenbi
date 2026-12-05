@@ -145,8 +145,23 @@ libclang 前端将真实的 C / C++（读取 `compile_commands.json`）下降（
 
 ## 快速开始
 
+使用预编译的二进制文件 —— Linux (x86-64)、macOS (Apple 芯片) 或 Windows (x86-64)，可从
+[发布页面](https://github.com/puffball1567/kenbi/releases)获取：
+
 ```sh
 # Debian / Ubuntu; for other systems see "各操作系统安装 libclang" below.
+sudo apt-get install libclang1-14 libclang-common-14-dev
+tar xzf kenbi-<version>-linux-x86_64.tar.gz
+./kenbi-<version>-linux-x86_64/kenbi --version      # prints the libclang it found
+./kenbi-<version>-linux-x86_64/kenbi path/to/file.c
+```
+
+压缩包中包含 `kenbi` 可执行文件、C 库的契约包和许可证文件；可放在任意位置。
+其中不包含 libclang —— kenbi 使用系统中已安装的版本。
+
+从源码构建：
+
+```sh
 # Nim 2.2 or later: https://nim-lang.org/install.html
 sudo apt-get install libclang1-14 libclang-common-14-dev
 git clone https://github.com/puffball1567/kenbi
@@ -157,19 +172,27 @@ nimble build -d:release
 
 ## 依赖要求
 
-- **Nim** >= 2.2（[安装方法](https://nim-lang.org/install.html)）
-- **libclang**（共享库；*不需要* `clang-c` 头文件 —— 仅需运行时的
-  `.so` / `.dylib` / `.dll`，在启动时动态加载）。
+- **libclang** 14 至 20：只需要共享库（`.so` / `.dylib` / `.dll`），在 kenbi 启动时加载。
+  不需要 `clang-c` 头文件。
 - **clang 的内置头文件**（`stddef.h`、`stdarg.h` 等），libclang 解析包含它们的文件时需要。
   大多数 clang/LLVM 软件包会随库一起提供；在 Debian 和 Ubuntu 上它们是单独的软件包
   `libclang-common-N-dev`。
+- **Nim** >= 2.2（[安装方法](https://nim-lang.org/install.html)），仅在从源码构建时需要。
 
-libclang 在运行时按 soname 加载；默认搜索列表覆盖 `libclang.so`、
-`libclang-13..18.so` 等。若你的库名称或路径不同，可在编译时覆盖：
+### 加载哪个 libclang
+
+kenbi 按系统软件包使用的名称和位置查找 libclang：Linux 上是 `libclang.so` 和
+`libclang-13..20.so`；macOS 上是 Homebrew 的 LLVM、Xcode Command Line Tools 和 Xcode；
+Windows 上是 `PATH` 和 `C:\Program Files\LLVM\bin`。如需自行指定，请将环境变量
+`KENBI_LIBCLANG` 设为该库的路径：
 
 ```sh
-nimble build -d:release -d:kenbiLibclang=/full/path/to/libclang.so
+KENBI_LIBCLANG=/usr/lib/llvm-18/lib/libclang.so.1 kenbi file.c
 ```
+
+`kenbi --version` 会显示已加载的 libclang；若无法加载任何一个，kenbi 会列出尝试过的位置并退出。
+内置头文件取自已加载库旁边的 `lib/clang/<version>` 目录，除非编译命令行自带 `-resource-dir`。
+（构建时的 `-d:kenbiLibclang=...` 仍可设置该构建的默认值。）
 
 ## 构建与测试
 
@@ -192,11 +215,9 @@ nim c -d:release -o:kenbi src/kenbi.nim
 **Ubuntu / Debian**
 ```sh
 sudo apt-get install libclang1-14 libclang-common-14-dev
-# libclang1-14 is the library (/usr/lib/x86_64-linux-gnu/libclang-14.so.1, found by default);
-# libclang-common-14-dev holds clang's builtin headers (stddef.h, stdarg.h, ...). Without
-# them every file that includes one fails to parse, and kenbi reports it unanalysed (exit 2).
-# If unresolved, point at it explicitly:
-nimble build -d:release -d:kenbiLibclang=/usr/lib/llvm-14/lib/libclang.so
+# libclang1-14 is the library; libclang-common-14-dev holds clang's builtin headers
+# (stddef.h, stdarg.h, ...). Without them every file that includes one fails to parse, and
+# kenbi reports it unanalysed (exit 2). Any version from 14 to 20 will do.
 ```
 
 **Fedora / RHEL**
@@ -211,16 +232,17 @@ sudo pacman -S clang                      # /usr/lib/libclang.so
 
 **macOS**（Homebrew 的 LLVM，或 Xcode Command Line Tools）
 ```sh
-brew install llvm
-nimble build -d:release -d:kenbiLibclang="$(brew --prefix llvm)/lib/libclang.dylib"
-# Apple's Command Line Tools also ship a libclang at
-#   /Library/Developer/CommandLineTools/usr/lib/libclang.dylib
+brew install llvm                         # found in its usual place
+# A binary downloaded with a browser is quarantined; clear the mark once:
+xattr -d com.apple.quarantine ./kenbi
 ```
 
-**Windows**（MSVC + LLVM 发行版）
+**Windows**
 ```bat
-:: install LLVM from https://releases.llvm.org and ensure libclang.dll is on PATH
-nimble build -d:release -d:kenbiLibclang=libclang.dll
+:: Install LLVM from https://releases.llvm.org (C:\Program Files\LLVM is found by itself).
+:: With the C++ standard library of Visual Studio 2022, use LLVM 19 or later: its headers
+:: refuse an older clang.
+kenbi.exe --version
 ```
 
 ## 用法
@@ -893,7 +915,7 @@ kenbi 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOTO`�
 ## 测试
 
 `tests/*.mc` 直接驱动引擎（17 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
-C 和 C++ 承载这些场景外加注解专属的检查（381 个用例）；运行器通过 libclang 下降每个
+C 和 C++ 承载这些场景外加注解专属的检查（383 个用例）；运行器通过 libclang 下降每个
 文件，并将产生的诊断 —— **连同其源代码行号** —— 与各文件中的 `//EXPECT CODE` 标记进行
 核对（标记位于该行本身，或写作 `//EXPECT CODE@LINE`）。行号错误，或诊断缺失 / 多余，都会
 使测试集失败。`tests/run_tests_project.nim` 检查项目范围的覆盖率结果，`tests/run_tests_*.py`
