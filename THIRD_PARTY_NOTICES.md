@@ -1,7 +1,8 @@
 # Third-party material
 
-> **Read this first.** None of the projects listed below is a dependency of kenbi or part of what
-> kenbi does: kenbi does not link, load or bundle any of them. This file is kept as a precaution.
+> **Read this first.** Apart from the two components under "Compiled into the prebuilt binaries",
+> none of the projects listed below is a dependency of kenbi or part of what kenbi does: kenbi
+> does not link, load or bundle any of them. This file is kept as a precaution.
 > The repository contains a few test cases taken from a public-domain test suite, and short
 > quotations of other projects' code or identifiers in documentation and examples; most of the
 > attributions below are given although no license requires them. Why each entry is here, and what
@@ -10,6 +11,24 @@
 
 kenbi itself is licensed under the Apache License 2.0 ([LICENSE.md](LICENSE.md)). When third-party
 material is added, it is recorded here in the same commit.
+
+## Compiled into the prebuilt binaries
+
+The binaries attached to a release are built from kenbi's sources with the Nim compiler, and so
+contain code of the two components below. Their license texts are in each archive, under
+`licenses/`. (libclang is not in the archives: kenbi loads the one installed on the system.)
+
+### Nim runtime and standard library
+
+- Source: <https://github.com/nim-lang/Nim>
+- License: MIT. Copyright (C) 2006-2024 Andreas Rumpf. Text:
+  [licenses/Nim-copying.txt](licenses/Nim-copying.txt).
+
+### checksums
+
+- Source: <https://github.com/nim-lang/checksums> (the SHA-1 of input files)
+- License: MIT. Copyright (c) 2023 Nim Contributors. Text:
+  [licenses/checksums-LICENSE.txt](licenses/checksums-LICENSE.txt).
 
 ## Test cases taken from a public test suite
 

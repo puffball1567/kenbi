@@ -7,6 +7,41 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-05
+
+### Added
+
+- Prebuilt binaries for Linux (x86-64), macOS (Apple silicon) and Windows (x86-64) are attached
+  to each release, with their SHA-256 checksums. Every test suite is run on each of the three
+  before its archive is made. libclang is not in the archives.
+- kenbi runs on macOS and Windows, and the suites are run there in CI.
+- The libclang to load is chosen when kenbi runs: the environment variable `KENBI_LIBCLANG`
+  names it, and without it kenbi looks under the names and in the places each system's packages
+  use (Homebrew's LLVM, the Xcode Command Line Tools and Xcode on macOS; the `PATH` and
+  `C:\Program Files\LLVM\bin` on Windows). When none can be loaded kenbi lists what it tried.
+  `-d:kenbiLibclang=...` at build time still sets a build's default.
+- libclang 19 and 20 are supported, and are part of the CI matrix (14 to 20).
+
+### Fixed
+
+- A libclang that is not where it was built to be - Homebrew's, or one unpacked by hand - did
+  not find clang's builtin headers (`stddef.h`, `stdarg.h`, `stdatomic.h`), and every file
+  including one was refused. kenbi passes the resource directory beside the library it loaded,
+  unless the compile line names one.
+- With the headers of macOS, `memcpy`, `memset`, `strncpy`, `snprintf` and their relatives are
+  macros over the compiler's checked builtins (`__builtin___memcpy_chk`), and the size and
+  buffer checks (`UNVALIDATED_SIZE`, `INAPPROPRIATE_BOUND`) did not see them. Such a call is now
+  read as the call the source wrote.
+- A closure passed where a `std::function` is expected was not found inside the conversion
+  libc++ makes, so `UNSUPPORTED_CONSTRUCT` was not reported for it.
+- In C++, a call of a memory, string or conversion function of the C library is not a way out
+  by unwinding. glibc says so on each declaration; with the libraries of macOS and Windows such
+  calls drew `LEAK_ON_THROW`.
+- With libclang 19 and 20, a finding in code that comes from a macro was reported at the
+  macro's definition instead of where the macro is used, and `setjmp` and the atomic operations,
+  which are macros, were not recognised.
+- On Windows the console is set to UTF-8, which kenbi's messages are written in.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
@@ -271,7 +306,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/puffball1567/kenbi/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/puffball1567/kenbi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puffball1567/kenbi/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/puffball1567/kenbi/compare/v0.1.2...v0.1.3

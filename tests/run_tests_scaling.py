@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Scaling: functions with many branch joins and many forward gotos must be analysed in bounded
-memory and time. Each case runs under an address-space limit, so a regression to exponential
-growth fails here instead of exhausting the machine. Inputs are analysis-only C."""
+memory and time. Each case runs under a time limit and, where the system can set one, an
+address-space limit, so a regression to exponential growth fails here instead of exhausting
+the machine. Inputs are analysis-only C."""
 import argparse
 from pathlib import Path
-import resource
 import subprocess
+import sys
 
 repo = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
@@ -15,8 +16,14 @@ LIMIT = 2 * 1024 ** 3          # bytes of address space for one analysis
 count = 0
 
 
-def limited():
-    resource.setrlimit(resource.RLIMIT_AS, (LIMIT, LIMIT))
+# Linux limits the address space of a process; macOS does not enforce the limit and Windows
+# has no such call, so there the time limit alone bounds a run.
+limited = None
+if sys.platform.startswith('linux'):
+    import resource
+
+    def limited():
+        resource.setrlimit(resource.RLIMIT_AS, (LIMIT, LIMIT))
 
 
 for name in ['many_joins.c']:

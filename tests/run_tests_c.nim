@@ -21,7 +21,7 @@
 ## (e.g. `-fopenmp`, which changes the AST shape rather than just the warnings).
 
 import std/[os, strutils, algorithm]
-import "../src/frontend_c", "../src/analyze"
+import "../src/frontend_c", "../src/analyze", "../src/cfront_core", "../src/ir"
 
 type Expect = tuple[code: string, line: int]   ## line: -1 = any, N = exact line N
 
@@ -128,7 +128,15 @@ for path in names:
   let src = readFile(path)
   let exp = expectations(src)
   let covExp = covExpectations(src)
-  let full = analyzeFull(parseCFile(path, extraArgs(src)))
+  var full: tuple[diags: seq[Diag], cov: CoverageStats, unit: ProjectUnit]
+  try:
+    full = analyzeFull(parseCFile(path, extraArgs(src)))
+  except CFrontError as e:
+    # a file the front end refuses is a failed test, and the rest still run
+    inc failed
+    echo "FAIL  ", extractFilename(path)
+    echo "  not analysed: ", e.msg
+    continue
   var got: seq[string]
   for d in full.diags: got.add d.code & "@" & $d.line
   let (covOk, covDetail) = covMatches(covExp, full.cov)

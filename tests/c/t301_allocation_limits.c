@@ -1,6 +1,6 @@
 /* Independently authored inputs: live allocated storage against a profile's byte budget and an
    allocator's declared capacity of live objects. */
-typedef unsigned long size_t;
+typedef __SIZE_TYPE__ size_t;
 void *get(size_t n);           /* general allocator */
 void *slot(size_t n);          /* fixed pool: a declared number of live objects */
 void put(void *p);

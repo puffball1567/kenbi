@@ -6,14 +6,69 @@
 ## CXString, CXSourceLocation, CXToken) are laid out to match the C ABI exactly
 ## — see the struct comments. Verified against libclang-14.
 ##
-## Loaded dynamically so the binary needs no link-time libclang; override the
-## library name via `-d:kenbiLibclang=...` if your soname differs.
+## Loaded dynamically, at startup, so the binary needs no link-time libclang. Which library is
+## loaded is decided when kenbi runs (see `libclangPath`): the environment variable
+## `KENBI_LIBCLANG` names it, or it is looked for under the names and in the places the
+## platform's packages use. `-d:kenbiLibclang=...` at build time sets the default for a build.
 
-import std/os
+import std/[os, dynlib, strutils]
 
-const libclang {.strdefine: "kenbiLibclang".} =
-  "(libclang.so|libclang.so.1|libclang-18.so|libclang-17.so|libclang-16.so|" &
-  "libclang-15.so|libclang-14.so|libclang-14.so.1|libclang-13.so)"
+const libclangBuild {.strdefine: "kenbiLibclang".} = ""
+
+const libclangEnv* = "KENBI_LIBCLANG"
+
+proc libclangCandidates(): seq[string] =
+  ## The names and paths tried when nothing says which libclang to load, in order. A bare name
+  ## is looked up the way the platform's loader looks up any library.
+  when defined(windows):
+    result = @["libclang.dll"]
+    for v in ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]:
+      let base = getEnv(v)
+      if base.len > 0: result.add base / "LLVM" / "bin" / "libclang.dll"
+  elif defined(macosx):
+    result = @["libclang.dylib",
+               "/opt/homebrew/opt/llvm/lib/libclang.dylib",
+               "/usr/local/opt/llvm/lib/libclang.dylib",
+               "/Library/Developer/CommandLineTools/usr/lib/libclang.dylib",
+               "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain" &
+                 "/usr/lib/libclang.dylib"]
+  else:
+    result = @["libclang.so", "libclang.so.1"]
+    for v in ["20", "19", "18", "17", "16", "15", "14", "13"]:
+      result.add "libclang-" & v & ".so"
+      result.add "libclang-" & v & ".so.1"
+
+var libclangLoaded: string       ## what `libclangPath` settled on (empty until it has run)
+var libclangHandle: LibHandle    ## ... and the library itself
+
+proc libclangPath*(): string =
+  ## The libclang to load: `KENBI_LIBCLANG` if it is set, else the build's default if it has
+  ## one, else the first of the platform's candidates that loads. When none can be loaded
+  ## kenbi cannot read C or C++ at all, so it says what it tried and stops.
+  if libclangLoaded.len > 0: return libclangLoaded
+  var tried: seq[string]
+  let named = getEnv(libclangEnv)
+  if named.len > 0: tried = @[named]
+  elif libclangBuild.len > 0:
+    # a build default may be a list `(a|b|c)`, as the loader pattern of earlier releases was
+    for part in libclangBuild.strip(chars = {'(', ')'}).split('|'):
+      if part.len > 0: tried.add part
+  else: tried = libclangCandidates()
+  for cand in tried:
+    let h = loadLib(cand)
+    if h != nil:
+      # left loaded: the binding below opens the same library, and it stays for the whole run
+      libclangLoaded = cand
+      libclangHandle = h
+      return cand
+  stderr.writeLine "kenbi: could not load libclang. Tried: " & tried.join(", ")
+  if named.len > 0:
+    stderr.writeLine "  " & libclangEnv & " is set to '" & named & "': it must be the path of " &
+      "the libclang shared library itself."
+  else:
+    stderr.writeLine "  Install libclang (see the README, \"Installing libclang per OS\"), or set " &
+      libclangEnv & " to the path of the libclang shared library."
+  quit(2)
 
 type
   CXTargetInfo* = pointer
@@ -163,7 +218,7 @@ const
   tkLiteral*     = 3
   tkComment*     = 4
 
-{.push cdecl, dynlib: libclang, importc.}
+{.push cdecl, dynlib: libclangPath(), importc.}
 
 proc clang_createIndex*(excludeDeclarationsFromPCH, displayDiagnostics: cint): CXIndex
 proc clang_disposeIndex*(index: CXIndex)
@@ -189,8 +244,6 @@ proc clang_disposeDiagnostic*(diag: pointer)
 proc clang_visitChildren*(parent: CXCursor, visitor: CXCursorVisitor, client: CXClientData): cuint
 
 proc clang_Cursor_getVarDeclInitializer*(c: CXCursor): CXCursor
-proc clang_Cursor_getNumArguments*(c: CXCursor): cint
-proc clang_Cursor_getArgument*(c: CXCursor, index: cuint): CXCursor
 proc clang_getCursorKind*(c: CXCursor): cint
 proc clang_getCursorLinkage*(c: CXCursor): cint
 proc clang_getClangVersion*(): CXString
@@ -243,7 +296,11 @@ proc clang_getRangeEnd*(r: CXSourceRange): CXSourceLocation
 proc clang_equalLocations*(a, b: CXSourceLocation): cuint
 proc clang_getExpansionLocation*(loc: CXSourceLocation, file: ptr CXFile,
   line, column, offset: ptr cuint)
-proc clang_getSpellingLocation*(loc: CXSourceLocation, file: ptr CXFile,
+## Where a location is in a file: for one inside a macro expansion, where the macro was
+## used, or where the argument was written when it comes from a macro argument. (This is what
+## `clang_getSpellingLocation` answered up to libclang 18; from 19 on that function answers
+## with the place inside the macro's definition, which is not where the code under analysis is.)
+proc clang_getFileLocation*(loc: CXSourceLocation, file: ptr CXFile,
   line, column, offset: ptr cuint)
 
 proc clang_tokenize*(tu: CXTranslationUnit, r: CXSourceRange,
@@ -283,6 +340,11 @@ proc clang_Cursor_isBitField*(c: CXCursor): cuint
 
 {.pop.}
 
+proc rawNumArguments(c: CXCursor): cint
+  {.cdecl, dynlib: libclangPath(), importc: "clang_Cursor_getNumArguments".}
+proc rawArgument(c: CXCursor, index: cuint): CXCursor
+  {.cdecl, dynlib: libclangPath(), importc: "clang_Cursor_getArgument".}
+
 # --- Ergonomic Nim wrappers -------------------------------------------------
 
 proc `$`*(s: CXString): string =
@@ -291,8 +353,123 @@ proc `$`*(s: CXString): string =
   result = if c.isNil: "" else: $c
   clang_disposeString(s)
 
+# ---- clang's builtin headers ----------------------------------------------------------------
+# `stddef.h`, `stdarg.h`, `stdatomic.h` and the like are clang's own, kept in its resource
+# directory, `<prefix>/lib/clang/<version>`. A libclang that is not where it was built to be
+# does not find them by itself, so they are looked for next to the library that was loaded.
+
+when defined(windows):
+  proc GetModuleFileNameW(h: pointer, buf: WideCString, size: int32): int32
+    {.stdcall, dynlib: "kernel32", importc.}
+else:
+  {.passC: "-D_GNU_SOURCE".}                      # glibc declares dladdr only with it
+  type DlInfo {.importc: "Dl_info", header: "<dlfcn.h>".} = object
+    dli_fname: cstring
+  proc dladdr(address: pointer, info: ptr DlInfo): cint {.importc, header: "<dlfcn.h>".}
+
+proc libclangFile*(): string =
+  ## The path the loaded libclang was opened by, or "" when the system does not say.
+  if libclangHandle == nil: return ""
+  when defined(windows):
+    var buf = newWideCString(32768)
+    let n = GetModuleFileNameW(libclangHandle, buf, 32768)
+    if n <= 0: return ""
+    result = $buf
+  else:
+    let sym = symAddr(libclangHandle, "clang_createIndex")
+    var info: DlInfo
+    if sym == nil or dladdr(sym, addr info) == 0 or info.dli_fname == nil: return ""
+    result = $info.dli_fname
+  if not result.isAbsolute: return ""
+
+proc clangResourceDir*(): string =
+  ## The resource directory that belongs to the loaded libclang: the one directory under
+  ## `lib/clang` beside it that has the builtin headers. "" when there is none, or more than
+  ## one and no saying which (then libclang's own choice stands).
+  let file = libclangFile()
+  if file.len == 0: return ""
+  # beside the name it was opened by, then beside the file that name is a link to
+  var dirs = @[file.parentDir]
+  try:
+    let real = expandFilename(file).parentDir
+    if real notin dirs: dirs.add real
+  except CatchableError: discard
+  for dir in dirs:
+    var found: seq[string]
+    for base in [dir / "clang", dir.parentDir / "lib" / "clang", dir.parentDir / "lib64" / "clang"]:
+      if not dirExists(base): continue
+      for kind, path in walkDir(base):
+        if kind in {pcDir, pcLinkToDir} and fileExists(path / "include" / "stddef.h") and
+           path notin found:
+          found.add path
+      if found.len > 0: break
+    if found.len == 1: return found[0]
+    if found.len > 1: return ""
+  ""
+
+# ---- Fortified library calls --------------------------------------------------------------
+# A C library may spell its string and memory functions as macros over the compiler's checked
+# builtins: with the headers of macOS, `memcpy(d, s, n)` is
+# `__builtin___memcpy_chk(d, s, n, __builtin_object_size(d, 0))`. The checked builtin does what
+# the function does and stops the program when the object is too small, so such a call is read
+# as the call the source wrote: the function's own name, and its own arguments.
+
+const fortifiedLast = ["memcpy", "memmove", "mempcpy", "memset", "memccpy", "strcpy", "stpcpy",
+                       "strncpy", "stpncpy", "strcat", "strncat", "strlcpy", "strlcat"]
+  ## checked builtins whose one added argument, the object's size, is the last
+
+proc fortifiedPlain(name: string): string =
+  ## The library function a checked builtin stands for (`__builtin___memcpy_chk` -> `memcpy`),
+  ## or "" when the name is not one of the checked builtins read this way.
+  const pre = "__builtin___"
+  const post = "_chk"
+  if name.len <= pre.len + post.len or not name.startsWith(pre) or not name.endsWith(post):
+    return ""
+  let plain = name[pre.len ..< name.len - post.len]
+  if plain in fortifiedLast or
+     plain in ["sprintf", "vsprintf", "snprintf", "vsnprintf", "fprintf", "vfprintf", "printf",
+               "vprintf"]: plain
+  else: ""
+
+proc fortifiedAdded(plain: string, written: int): seq[int] =
+  ## The positions, among the arguments of the checked builtin, that the function itself does
+  ## not have: the object's size, and for the formatted-output functions a flag before it.
+  case plain
+  of "sprintf", "vsprintf": @[1, 2]
+  of "snprintf", "vsnprintf": @[2, 3]
+  of "fprintf", "vfprintf": @[1]
+  of "printf", "vprintf": @[0]
+  else: @[written - 1]
+
+proc fortifiedCall*(c: CXCursor): seq[int] =
+  ## For a call of a checked builtin: the argument positions the function itself does not
+  ## have. Empty for every other cursor.
+  if clang_getCursorKind(c) != 103: return @[]                   # a call expression
+  let plain = fortifiedPlain($clang_getCursorSpelling(c))
+  if plain.len == 0: return @[]
+  let n = int(rawNumArguments(c))
+  for i in fortifiedAdded(plain, n):
+    if i >= 0 and i < n: result.add i
+
+proc clang_Cursor_getNumArguments*(c: CXCursor): cint =
+  let n = rawNumArguments(c)
+  if n <= 0: return n
+  cint(int(n) - fortifiedCall(c).len)
+
+proc clang_Cursor_getArgument*(c: CXCursor, index: cuint): CXCursor =
+  let added = fortifiedCall(c)
+  if added.len == 0: return rawArgument(c, index)
+  var at = -1
+  for i in 0 ..< int(rawNumArguments(c)):
+    if i in added: continue
+    inc at
+    if at == int(index): return rawArgument(c, cuint(i))
+  rawArgument(c, cuint(rawNumArguments(c)))                      # past the end: the null cursor
+
 proc spelling*(c: CXCursor): string =
-  $clang_getCursorSpelling(c)
+  result = $clang_getCursorSpelling(c)
+  let plain = fortifiedPlain(result)
+  if plain.len > 0: result = plain
 
 import std/tables
 
@@ -305,8 +482,12 @@ proc usr*(c: CXCursor): string =
   ## Unified Symbol Resolution: a stable, declaration-unique identifier. Unlike
   ## the spelling, it distinguishes shadowed / same-named decls in different
   ## scopes (it embeds the decl's location). Verified non-empty for locals on
-  ## libclang-14.
-  $clang_getCursorUSR(c)
+  ## libclang-14. A checked builtin has the identity of the function it stands for.
+  result = $clang_getCursorUSR(c)
+  const pre = "c:@F@"
+  if result.startsWith(pre & "__builtin___"):
+    let plain = fortifiedPlain(result[pre.len .. ^1])
+    if plain.len > 0: result = pre & plain
 
 proc referencedUsr*(c: CXCursor): string =
   ## USR of the declaration a reference (e.g. DeclRefExpr) resolves to — through a C++
@@ -374,7 +555,7 @@ proc constIntValue*(c: CXCursor): tuple[known: bool, value: int64] =
 
 proc lineOf*(loc: CXSourceLocation): int =
   var line, col, off: cuint
-  clang_getSpellingLocation(loc, nil, addr line, addr col, addr off)
+  clang_getFileLocation(loc, nil, addr line, addr col, addr off)
   int(line)
 
 var workingDirectory*: string
@@ -395,7 +576,7 @@ proc fileOf*(loc: CXSourceLocation): string =
   ## The file path a location belongs to (so cross-file contract binding doesn't
   ## confuse same line numbers in different files).
   var f: CXFile
-  clang_getSpellingLocation(loc, addr f, nil, nil, nil)
+  clang_getFileLocation(loc, addr f, nil, nil, nil)
   fileName(f)
 
 proc startLine*(c: CXCursor): int =
@@ -409,7 +590,7 @@ proc endLine*(c: CXCursor): int =
 
 proc offsetOf*(loc: CXSourceLocation): int =
   var line, col, off: cuint
-  clang_getSpellingLocation(loc, nil, addr line, addr col, addr off)
+  clang_getFileLocation(loc, nil, addr line, addr col, addr off)
   int(off)
 
 proc startOffset*(c: CXCursor): int =

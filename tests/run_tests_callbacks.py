@@ -14,7 +14,7 @@ binary = str(Path(parser.parse_args().kenbi).resolve())
 
 SOURCE = '''#include <stddef.h>
 #include <string.h>
-void *malloc(unsigned long);
+void *malloc(__SIZE_TYPE__);
 
 struct device { int (*read)(void *buffer); int (*write)(void *buffer); };
 
@@ -137,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix='callbacks-', dir=repo/'tmp') as directo
     check('matches no declaration' in result['findings'][0]['message'], result['findings'])
 
 STORES = '''#include <stddef.h>
-void *malloc(unsigned long);
+void *malloc(__SIZE_TYPE__);
 struct device { int (*read)(void *buffer); int (*write)(void *buffer); };
 struct frame { int tag; int (*cb)(void *); };
 

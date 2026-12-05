@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        llvm: ['15', '16', '17', '18']
+        llvm: ['15', '16', '17', '18', '19', '20']
     name: libclang ${{ matrix.llvm }}
     steps:
       - uses: actions/checkout@v4
@@ -68,12 +68,68 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libclang1-${{ matrix.llvm }} libclang-common-${{ matrix.llvm }}-dev
 
       - name: Select libclang ${{ matrix.llvm }}
-        # Several versions can be present on the runner; name the one under test explicitly, for
-        # every compile the suites make (config.nims at the root applies to all of them).
-        run: echo 'switch("define", "kenbiLibclang=/usr/lib/llvm-${{ matrix.llvm }}/lib/libclang.so.1")' > config.nims
+        # Several versions can be present on the runner; name the one under test explicitly.
+        run: echo "KENBI_LIBCLANG=$(ls /usr/lib/llvm-${{ matrix.llvm }}/lib/libclang*.so.* | head -1)" >> "$GITHUB_ENV"
 
       - name: Build
         run: nimble build -d:release -y && ./kenbi --version
 
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall
+
+  # The same suites on macOS and Windows, with a libclang from the range the expectations were
+  # measured with.
+  platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    name: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'   # the test scripts read kenbi's UTF-8 output; Windows would assume a code page
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nim
+        uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: 'stable'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install libclang (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm@18
+          echo "KENBI_LIBCLANG=$(brew --prefix llvm@18)/lib/libclang.dylib" >> "$GITHUB_ENV"
+
+      - name: Install libclang (Windows)
+        if: runner.os == 'Windows'
+        # The C++ standard library of Visual Studio needs a recent clang, so this is the LLVM
+        # the runner has; kenbi finds it in its default place, C:\Program Files\LLVM\bin.
+        run: |
+          "/c/Program Files/LLVM/bin/clang.exe" --version
+          command -v python3 || cp "$(command -v python)" "$(dirname "$(command -v python)")/python3.exe"
+
+      - name: Build
+        run: nimble build -d:release -y && ./kenbi --version
+
+      - name: Test (engine, C/C++ and --safety suites)
+        run: nimble testall
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test (MCP server)
+        working-directory: mcp
+        run: npm ci && npm run build && npm test

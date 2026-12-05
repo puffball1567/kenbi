@@ -6,7 +6,7 @@
 
 **AI エージェントと C/C++ を書くために作りました。** [MCP サーバ](#ai-コーディングエージェントと使う-mcp)を通して、エージェントは書いたばかりの C/C++ を検査し、指摘が出た理由と直し方を確かめ、検査が何も報告しなくなるまで繰り返します。メモリ安全性は、書いた後のレビューではなく、エージェントが書く流れの一部になります。エージェントが書いた注釈は、kenbi が検査し続ける規則としてコードに残ります。
 
-> ステータス: **v0.3.0**、開発初期段階です。インタフェース、注釈の語彙、
+> ステータス: **v0.3.1**、開発初期段階です。インタフェース、注釈の語彙、
 > JSON 出力は今後も変わる可能性があります。
 
 ## 最初の例
@@ -148,8 +148,23 @@ libclang フロントエンドが実際の C / C++ を（`compile_commands.json`
 
 ## クイックスタート
 
+ビルド済みバイナリを使う場合 —— Linux (x86-64)、macOS (Apple シリコン)、Windows (x86-64) 用を
+[リリースページ](https://github.com/puffball1567/kenbi/releases)から入手できます:
+
 ```sh
 # Debian / Ubuntu; for other systems see "OS 別 libclang インストール" below.
+sudo apt-get install libclang1-14 libclang-common-14-dev
+tar xzf kenbi-<version>-linux-x86_64.tar.gz
+./kenbi-<version>-linux-x86_64/kenbi --version      # prints the libclang it found
+./kenbi-<version>-linux-x86_64/kenbi path/to/file.c
+```
+
+アーカイブには `kenbi` の実行ファイル、C ライブラリ用の契約パッケージ、ライセンス文書が入っています。
+置き場所は自由です。libclang は含まれません —— kenbi はシステムにあるものを使います。
+
+ソースからビルドする場合:
+
+```sh
 # Nim 2.2 or later: https://nim-lang.org/install.html
 sudo apt-get install libclang1-14 libclang-common-14-dev
 git clone https://github.com/puffball1567/kenbi
@@ -160,20 +175,29 @@ nimble build -d:release
 
 ## 必要環境
 
-- **Nim** >= 2.2（[インストール方法](https://nim-lang.org/install.html)）
-- **libclang**（共有ライブラリ。`clang-c` ヘッダは *不要* です —— 起動時に動的ロードする
-  ランタイムの `.so` / `.dylib` / `.dll` のみ必要です）。
+- **libclang** 14〜20: 共有ライブラリ（`.so` / `.dylib` / `.dll`）だけが必要で、kenbi の起動時に
+  読み込みます。`clang-c` ヘッダは不要です。
 - **clang の組み込みヘッダ**（`stddef.h`、`stdarg.h` など）。これらを include するファイルを
   libclang が解析するのに必要です。多くの clang/LLVM パッケージではライブラリと一緒に入りますが、
   Debian と Ubuntu では別パッケージ `libclang-common-N-dev` です。
+- **Nim** >= 2.2（[インストール方法](https://nim-lang.org/install.html)）。ソースからビルドする
+  場合のみ必要です。
 
-libclang は実行時に soname でロードします。デフォルトの探索リストは
-`libclang.so`、`libclang-13..18.so` などをカバーします。ライブラリ名やパスが
-異なる場合は、コンパイル時に上書きしてください:
+### どの libclang が読み込まれるか
+
+kenbi は、各システムのパッケージが使う名前と場所で libclang を探します。Linux では `libclang.so` と
+`libclang-13..20.so`、macOS では Homebrew の LLVM・Xcode Command Line Tools・Xcode、Windows では
+`PATH` と `C:\Program Files\LLVM\bin` です。自分で指定するには、環境変数 `KENBI_LIBCLANG` に
+ライブラリのパスを設定します:
 
 ```sh
-nimble build -d:release -d:kenbiLibclang=/full/path/to/libclang.so
+KENBI_LIBCLANG=/usr/lib/llvm-18/lib/libclang.so.1 kenbi file.c
 ```
+
+`kenbi --version` は読み込んだ libclang を表示します。読み込めるものがない場合は、試した場所を
+表示して終了します。組み込みヘッダは、読み込んだライブラリの隣の `lib/clang/<version>` から
+取ります（コンパイル行に `-resource-dir` がある場合はそちらが優先されます）。ビルド時の
+`-d:kenbiLibclang=...` は、そのビルドの既定値として引き続き使えます。
 
 ## ビルドとテスト
 
@@ -196,11 +220,9 @@ nim c -d:release -o:kenbi src/kenbi.nim
 **Ubuntu / Debian**
 ```sh
 sudo apt-get install libclang1-14 libclang-common-14-dev
-# libclang1-14 is the library (/usr/lib/x86_64-linux-gnu/libclang-14.so.1, found by default);
-# libclang-common-14-dev holds clang's builtin headers (stddef.h, stdarg.h, ...). Without
-# them every file that includes one fails to parse, and kenbi reports it unanalysed (exit 2).
-# If unresolved, point at it explicitly:
-nimble build -d:release -d:kenbiLibclang=/usr/lib/llvm-14/lib/libclang.so
+# libclang1-14 is the library; libclang-common-14-dev holds clang's builtin headers
+# (stddef.h, stdarg.h, ...). Without them every file that includes one fails to parse, and
+# kenbi reports it unanalysed (exit 2). Any version from 14 to 20 will do.
 ```
 
 **Fedora / RHEL**
@@ -215,16 +237,17 @@ sudo pacman -S clang                      # /usr/lib/libclang.so
 
 **macOS**（Homebrew LLVM、または Xcode Command Line Tools）
 ```sh
-brew install llvm
-nimble build -d:release -d:kenbiLibclang="$(brew --prefix llvm)/lib/libclang.dylib"
-# Apple's Command Line Tools also ship a libclang at
-#   /Library/Developer/CommandLineTools/usr/lib/libclang.dylib
+brew install llvm                         # found in its usual place
+# A binary downloaded with a browser is quarantined; clear the mark once:
+xattr -d com.apple.quarantine ./kenbi
 ```
 
-**Windows**（MSVC + LLVM リリース）
+**Windows**
 ```bat
-:: install LLVM from https://releases.llvm.org and ensure libclang.dll is on PATH
-nimble build -d:release -d:kenbiLibclang=libclang.dll
+:: Install LLVM from https://releases.llvm.org (C:\Program Files\LLVM is found by itself).
+:: With the C++ standard library of Visual Studio 2022, use LLVM 19 or later: its headers
+:: refuse an older clang.
+kenbi.exe --version
 ```
 
 ## 使い方
@@ -951,7 +974,7 @@ C/C++ のパースは差し替え可能な部品です。
 ## テスト
 
 `tests/*.mc` はエンジンを直接駆動します（17 ケース）。`tests/c/*.c` と `tests/cpp/*.cpp` は、
-それらのシナリオに加えて注釈固有のチェックを実際の C / C++ で書いたものです（381 ケース）。ランナーは
+それらのシナリオに加えて注釈固有のチェックを実際の C / C++ で書いたものです（383 ケース）。ランナーは
 各ファイルを libclang で lowering し、生成された診断を —— **その発生行も含めて** —— 各ファイルの
 `//EXPECT CODE` マーカー（その行自体に書くか、`//EXPECT CODE@LINE`）と突き合わせて検証します。
 行が違っても、診断の過不足があっても suite は失敗します。`tests/run_tests_project.nim` は

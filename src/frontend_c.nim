@@ -833,15 +833,46 @@ proc thrownType(c: CXCursor): string =
   if kids.len == 0: return ""
   normExcType($clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(unwrap(kids[0])))))
 
+const cLibraryNothrow = [
+  ## Functions of the C standard library that call nothing of the program's: memory, strings,
+  ## characters and conversions. C++ requires that they do not throw ([res.on.exception.handling]);
+  ## glibc says so on each declaration, the libraries of macOS and Windows do not. The functions
+  ## that take a callback (`qsort`, `bsearch`) and those that do input or output are not here.
+  "malloc", "calloc", "realloc", "free", "aligned_alloc", "abort", "_Exit", "getenv",
+  "abs", "labs", "llabs", "div", "ldiv", "lldiv", "rand", "srand",
+  "atoi", "atol", "atoll", "atof", "strtol", "strtoul", "strtoll", "strtoull", "strtod",
+  "strtof", "strtold",
+  "memcpy", "memmove", "memset", "memcmp", "memchr",
+  "strlen", "strcmp", "strncmp", "strcoll", "strxfrm", "strcpy", "strncpy", "strcat", "strncat",
+  "strchr", "strrchr", "strstr", "strspn", "strcspn", "strpbrk", "strtok", "strerror",
+  "wcslen", "wcscmp", "wcsncmp", "wcscpy", "wcsncpy", "wcscat", "wcsncat", "wcschr", "wcsrchr",
+  "wcsstr", "wcsspn", "wcscspn", "wcspbrk", "wcstok", "wcstol", "wcstoul", "wcstoll",
+  "wcstoull", "wcstod", "wcstof", "wmemcpy", "wmemmove", "wmemset", "wmemcmp", "wmemchr",
+  "isalnum", "isalpha", "isblank", "iscntrl", "isdigit", "isgraph", "islower", "isprint",
+  "ispunct", "isspace", "isupper", "isxdigit", "tolower", "toupper",
+  "sprintf", "snprintf", "vsprintf", "vsnprintf", "sscanf", "vsscanf",
+]
+
+proc isCLibraryNothrow(decl: CXCursor): bool =
+  ## Is this the C library's own declaration of one of the functions above? It is declared in
+  ## a system header, outside any namespace or class, under that name.
+  if clang_getCursorKind(decl) != ckFunctionDecl: return false
+  if clang_Location_isInSystemHeader(clang_getCursorLocation(decl)) == 0: return false
+  if clang_getCursorKind(clang_getCursorSemanticParent(decl)) in
+     [ckNamespace, ckClassDecl, ckStructDecl]: return false
+  spelling(decl) in cLibraryNothrow
+
 proc mayThrow(ctx: Ctx, call: CXCursor): bool =
   ## Can control leave the caller through this call by unwinding? C++ with exceptions on
   ## only. The proof is the callee's DECLARED exception specification, read from the
   ## referenced declaration (`noexcept`, `throw()`, `__attribute__((nothrow))`, a literally
-  ## true computed form) or the `@nothrow` vouch on its name. No specification = may throw:
+  ## true computed form) or the `@nothrow` vouch on its name, or that the callee is a function
+  ## of the C library the language says does not throw. No specification = may throw:
   ## declared, not inferred from the callee's body.
   if not ctx.exceptionsOn: return false
   let r = clang_getCursorReferenced(call)
   if spelling(call) in ctx.nothrowFuncs or spelling(r) in ctx.nothrowFuncs: return false
+  if isCLibraryNothrow(r): return false
   case int(clang_getCursorExceptionSpecificationType(r))
   of 1, 4, 9: false                       # throw() / noexcept / nothrow attribute
   of 5: not ctx.declSaysNothrow(r)        # noexcept(expr): only a literally-true form counts
@@ -3597,6 +3628,20 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
   for ai in 1 ..< kids.len:
     var a = unwrap(kids[ai])
     if ctx.rcSkipsArgument(kids[ai]): continue    # a share of a `@refcounted` object
+    if clang_getCursorKind(a) != ckDeclRefExpr and ctx.lambdaMemOp.len > 0:
+      # A closure converted on its way in - to a `std::function` parameter, say. How the
+      # conversion is spelled in the AST is the standard library's business; what matters is
+      # that the closure is inside it.
+      proc namesClosure(ctx: Ctx, c: CXCursor): bool =
+        if clang_getCursorKind(c) == ckLambdaExpr: return false
+        if clang_getCursorKind(c) == ckDeclRefExpr and referencedUsr(c) in ctx.lambdaMemOp:
+          return true
+        for k in collectChildren(c):
+          if ctx.namesClosure(k): return true
+        false
+      if ctx.namesClosure(kids[ai]):
+        outp.add emit(ikUnsupportedConstruct, line, a = "lambda handed to '" & callee & "'")
+        continue
     # declared arg effect, if any — through a function pointer, the effect its declared
     # `@calls` targets unanimously give (the pointer's own name has no contract)
     let ci = (if ind.isIndirect: ctx.indirectArgContract(ind.usr, ai - 1)
@@ -7624,6 +7669,16 @@ proc parseCFile*(path: string, extraArgs: seq[string] = @[], collectEffects = fa
   let isCpp = lower.endsWith(".cpp") or lower.endsWith(".cc") or
               lower.endsWith(".cxx") or lower.endsWith(".hpp") or lower.endsWith(".hh")
   var args = (if isCpp: @["-x", "c++", "-std=c++17"] else: @["-std=c11"]) & extraArgs
+  let compileLine = args                          # what the project compiles with
+  # clang's builtin headers, when the compile line does not say where they are: where they
+  # are is a matter of this libclang's installation, not of the project
+  var namesResources = false
+  for a in args:
+    if a == "-resource-dir" or a.startsWith("-resource-dir=") or a == "-nobuiltininc" or
+       a == "-nostdinc": namesResources = true
+  if not namesResources:
+    let resources = clangResourceDir()
+    if resources.len > 0: args.add ["-resource-dir", resources]
   workingDirectory = ""
   for i, a in args:
     if a.startsWith("-working-directory="): workingDirectory = a["-working-directory=".len .. ^1]
@@ -7777,6 +7832,6 @@ proc parseCFile*(path: string, extraArgs: seq[string] = @[], collectEffects = fa
     var effectsCpp = isCpp
     for arg in args:
       if "c++" in arg: effectsCpp = true
-    ctx.prog.effects = collectEffectFacts(tu, effectsCpp, args, nUnsaved > 0,
+    ctx.prog.effects = collectEffectFacts(tu, effectsCpp, compileLine, nUnsaved > 0,
       ctx.prog.effectMarkers, (path, originalText))
   result = ctx.prog

@@ -182,7 +182,10 @@ with tempfile.TemporaryDirectory(prefix='stack-usage-', dir=repo / 'tmp') as dir
     run('top', 'unverified', 'SAFETY_INPUT_ERROR', limit=0, reason='maxStackBytes must be an integer')
 
     # a report produced by the installed GCC is read, whatever figures this compiler version reports
-    if shutil.which('gcc'):
+    # (a `gcc` that is another compiler under that name, as on macOS, writes another form)
+    is_gcc = bool(shutil.which('gcc')) and 'Free Software Foundation' in subprocess.run(
+        ['gcc', '--version'], capture_output=True, text=True).stdout
+    if is_gcc:
         # GCC names the report after the object file
         subprocess.run(['gcc', '-c', '-O0', '-fstack-usage', fixture.name, '-o', 'by_gcc.o'], cwd=work, check=True)
         produced = (work / 'by_gcc.su').read_text()
@@ -192,6 +195,6 @@ with tempfile.TemporaryDirectory(prefix='stack-usage-', dir=repo / 'tmp') as dir
         assert r['obligations'][0]['stackUsage']['upperBound'] == sizes['top'] + sizes['mid'] + sizes['leaf'], (r, sizes)
         assert frames == {k: sizes[k] for k in ['top', 'mid', 'leaf']}, (frames, sizes)
     else:
-        print('SKIP gcc-produced report: gcc is not installed')
+        print('SKIP gcc-produced report: GCC is not installed')
 
 print(count, 'stack-usage CLI checks passed')
