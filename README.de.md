@@ -6,7 +6,7 @@
 
 **Gebaut, um C/C++ mit KI-Agenten zu schreiben.** Über seinen [MCP-Server](#mit-ki-coding-agenten-mcp) prüft ein Agent das C/C++, das er gerade geschrieben hat, fragt, warum ein Befund auftritt und wie die Korrektur aussieht, und wiederholt das, bis die Prüfungen nichts mehr melden. Speichersicherheit wird so Teil der Schreibschleife des Agenten statt einer nachträglichen Review, und die Annotationen, die er schreibt, bleiben als Regeln im Code, die kenbi weiter prüft.
 
-> Status: **v0.3.1**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
+> Status: **v0.3.2**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
 > die JSON-Ausgabe können sich noch ändern.
 
 ## Ein erster Blick
@@ -162,6 +162,12 @@ tar xzf kenbi-<version>-linux-x86_64.tar.gz
 
 Das Archiv enthält das Programm `kenbi`, das Vertragspaket für die C-Bibliothek und die Lizenzen;
 es kann an beliebiger Stelle liegen. libclang ist nicht enthalten — kenbi verwendet die des Systems.
+
+Das Linux-Binary benötigt glibc 2.35 oder neuer (Ubuntu 22.04, Debian 12). Für ältere Systeme, für
+macOS auf Intel und für Linux auf arm64 gibt es kein fertiges Binary: bitte aus dem Quelltext bauen.
+Die Binaries werden mit libclang 14 bis 20 unter Linux, Homebrews LLVM 18 unter macOS und LLVM 20
+unter Windows getestet; die libclang von Xcode und seinen Command Line Tools gehört zu den
+durchsuchten Orten, ist aber nicht Teil dieser Tests.
 
 Aus dem Quelltext:
 

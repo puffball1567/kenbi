@@ -13,7 +13,7 @@ looks like, and repeats until the checks report nothing. Memory safety becomes p
 agent's write loop rather than a review after the fact, and the annotations it writes stay in
 the code as rules kenbi keeps checking.
 
-> Status: **v0.3.1**, early development. The interfaces, the annotation vocabulary and the
+> Status: **v0.3.2**, early development. The interfaces, the annotation vocabulary and the
 > JSON output may still change.
 
 ## A first look
@@ -185,6 +185,12 @@ tar xzf kenbi-<version>-linux-x86_64.tar.gz
 
 The archive holds the `kenbi` executable, the contract package for the C library and the
 licenses; put it wherever you like. libclang is not in it — kenbi uses the one on the system.
+
+The Linux binary needs glibc 2.35 or later (Ubuntu 22.04, Debian 12). For an older system, for
+macOS on Intel and for Linux on arm64 there is no prebuilt binary: build from source. The
+binaries are tested with libclang 14 to 20 on Linux, Homebrew's LLVM 18 on macOS and LLVM 20 on
+Windows; the libclang of Xcode and of its Command Line Tools is among the places searched, but
+is not part of those tests.
 
 From source:
 
