@@ -44,13 +44,11 @@ jobs:
         working-directory: mcp
         run: npm ci && npm run build && npm test
 
-  # The expectations above were measured with libclang 14. This job runs the same suites against
-  # newer libclang releases to show whether any expectation depends on the version. It does not
-  # gate a change: a difference here is something to look into, not a failed build.
+  # The same suites against each newer libclang release kenbi supports. A difference from the
+  # expectations is a failed build, as it is with libclang 14.
   libclang-versions:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
