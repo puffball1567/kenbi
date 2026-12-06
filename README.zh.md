@@ -6,7 +6,7 @@
 
 **为与 AI agent 一起编写 C/C++ 而设计。** 通过它的 [MCP 服务器](#与-ai-编程-agent-一起使用-mcp)，agent 检查自己刚写的 C/C++，询问某个结果为何出现、修复应是什么样子，并反复进行，直到检查不再报告任何问题。内存安全由此成为 agent 编写循环的一部分，而不是事后的审查；agent 写下的注解留在代码中，作为 kenbi 持续检查的规则。
 
-> 状态：**v0.3.1**，早期开发阶段。接口、注解词汇以及 JSON 输出仍可能变化。
+> 状态：**v0.3.2**，早期开发阶段。接口、注解词汇以及 JSON 输出仍可能变化。
 
 ## 初次一览
 
@@ -158,6 +158,11 @@ tar xzf kenbi-<version>-linux-x86_64.tar.gz
 
 压缩包中包含 `kenbi` 可执行文件、C 库的契约包和许可证文件；可放在任意位置。
 其中不包含 libclang —— kenbi 使用系统中已安装的版本。
+
+Linux 版二进制文件需要 glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12）。更旧的系统、Intel 的 macOS
+以及 arm64 的 Linux 没有预编译的二进制文件，请从源码构建。二进制文件的测试环境为：Linux 上的
+libclang 14 至 20、macOS 上 Homebrew 的 LLVM 18、Windows 上的 LLVM 20；Xcode 及其 Command Line
+Tools 自带的 libclang 在搜索位置之内，但不在这些测试之内。
 
 从源码构建：
 

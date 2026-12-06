@@ -6,7 +6,7 @@
 
 **Pensado para escribir C/C++ con agentes de IA.** A través de su [servidor MCP](#con-agentes-de-programación-con-ia-mcp), un agente comprueba el C/C++ que acaba de escribir, pregunta por qué aparece un hallazgo y cómo es la corrección, y repite hasta que las comprobaciones no informan de nada. La seguridad de memoria pasa a formar parte del ciclo de escritura del agente en lugar de una revisión posterior, y las anotaciones que escribe quedan en el código como reglas que kenbi sigue comprobando.
 
-> Estado: **v0.3.1**, desarrollo temprano. Las interfaces, el vocabulario de anotaciones y la
+> Estado: **v0.3.2**, desarrollo temprano. Las interfaces, el vocabulario de anotaciones y la
 > salida JSON aún pueden cambiar.
 
 ## Un primer vistazo
@@ -161,6 +161,12 @@ tar xzf kenbi-<version>-linux-x86_64.tar.gz
 
 El archivo contiene el ejecutable `kenbi`, el paquete de contratos para la biblioteca de C y las
 licencias; colóquelo donde quiera. libclang no está incluida — kenbi usa la del sistema.
+
+El binario de Linux necesita glibc 2.35 o posterior (Ubuntu 22.04, Debian 12). Para un sistema más
+antiguo, para macOS en Intel y para Linux en arm64 no hay binario precompilado: compile desde el
+código fuente. Los binarios se prueban con libclang 14 a 20 en Linux, el LLVM 18 de Homebrew en
+macOS y LLVM 20 en Windows; la libclang de Xcode y de sus Command Line Tools está entre los lugares
+donde se busca, pero no forma parte de esas pruebas.
 
 Desde el código fuente:
 

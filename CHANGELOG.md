@@ -7,6 +7,16 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-06
+
+### Changed
+
+- The README states what the prebuilt binaries need and where they are tested: glibc 2.35 or
+  later for the Linux binary; no binary for macOS on Intel or Linux on arm64, which build from
+  source; tested with libclang 14 to 20 on Linux, Homebrew's LLVM 18 on macOS and LLVM 20 on
+  Windows, with the libclang of Xcode searched for but not part of those tests. The program
+  itself is the same as 0.3.1.
+
 ## [0.3.1] - 2026-12-05
 
 ### Added
@@ -306,7 +316,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/puffball1567/kenbi/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/puffball1567/kenbi/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/puffball1567/kenbi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puffball1567/kenbi/compare/v0.1.3...v0.2.0
