@@ -7,6 +7,15 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-07
+
+### Fixed
+
+- Reference counting: a share taken with the retain function on a parameter the function
+  borrows, and not given back on some path, was not reported. It is `COUNT_LEAK`, at the call
+  that took it, like a share of an object the function created. Code that 0.3.0 to 0.3.2
+  accepted with such a path will draw the finding.
+
 ## [0.3.2] - 2026-12-06
 
 ### Changed
@@ -316,7 +325,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/puffball1567/kenbi/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/puffball1567/kenbi/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/puffball1567/kenbi/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/puffball1567/kenbi/compare/v0.2.0...v0.3.0

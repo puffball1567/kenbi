@@ -225,7 +225,11 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
       r.rcDiag(s.line, "COUNT_UNPROVEN",
         "this function holds more shares of '" & s.a & "' than kenbi follows (" &
         $rcMaxShares & ")")
-    else: inc o.n
+    else:
+      # a share taken on a borrowed parameter is this function's own: where it was taken is
+      # what a finding about it names
+      if o.borrowed and o.n == 0: o.line = s.line
+      inc o.n
     st.objs[id] = o
   of rcRelease:
     if s.off2 == 0 and rcIsSlot(s.aKey):
@@ -475,7 +479,9 @@ proc rcExit(r: var RcRun, st: RcSt, line: int) =
   r.rcSettlePending(st)
   r.decl = r.fallback
   for id, o in st.objs:
-    if o.dead or o.borrowed or o.n == 0: continue
+    # A borrowed parameter with shares counted is one the function retained itself: those are
+    # its own to give back, whatever the caller holds.
+    if o.dead or o.n == 0: continue
     r.rcDiag(o.line, "COUNT_LEAK",
       "a share of '" & o.disp & "' is held from here and never given back on a path that " &
       "returns" & at & ": release it with '" & r.decl.release & "', store it, hand it to a " &
