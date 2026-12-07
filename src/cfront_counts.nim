@@ -350,11 +350,14 @@ proc rcCall(ctx: Ctx, rc: var RcFn, call: CXCursor, outp: var seq[Stmt]) =
   var names: seq[string]
   var freshAfter: seq[RcDesig]
   var freedBase = ""
+  var freedPath = ""   # `free(a->table)`: the tokens of the storage that is deallocated
   for i in 0 ..< nargs:
     let arg = clang_Cursor_getArgument(call, cuint(i))
     let u = refStrip(arg)
     for t in rcIdentTokens(ctx.cursorTokens(arg)): names.add t
     if isDealloc and i == 0 and clang_getCursorKind(u) == ckDeclRefExpr: freedBase = spelling(u)
+    if isDealloc and i == 0 and clang_getCursorKind(u) in [ckMemberRefExpr, ckArraySubscriptExpr]:
+      freedPath = ctx.cursorTokens(u).join(rcTokSep)
     if ctx.rcCountedExpr(arg).len > 0:
       let d = ctx.rcValue(rc, arg, outp)
       if d.kind in {rdVar, rdSlot}:
@@ -389,7 +392,7 @@ proc rcCall(ctx: Ctx, rc: var RcFn, call: CXCursor, outp: var seq[Stmt]) =
       if clang_getCursorKind(refStrip(ch)) == ckCallExpr: ctx.rcExpr(rc, ch, outp)
   if name notin knownBorrowFns:
     outp.add rc.rcEmit(rcCall, line, a = freedBase, b = (if name.len > 0: name else: "a call"),
-                       cKey = names.join(rcTokSep))
+                       bKey = freedPath, cKey = names.join(rcTokSep))
   for d in freshAfter:
     outp.add rc.rcEmit(rcBind, line, a = d.disp, aKey = d.key, b = name, off2 = 1)
 
