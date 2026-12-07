@@ -7,6 +7,13 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reference counting: freeing a table right after releasing the pointers it holds
+  (`buf_release(a->table[i]); … free(a->table);`) was reported as `COUNT_SLOT_DANGLING`. The
+  deallocated storage cannot be read again, as when the object itself is freed. A call before
+  the table is freed, or the deallocation of other storage, is still reported (#16).
+
 ## [0.3.3] - 2026-12-07
 
 ### Fixed

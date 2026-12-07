@@ -52,6 +52,9 @@ type
     fresh: HashSet[string]           ## variables whose storage holds no counted pointer yet
     dang: Table[string, int]         ## variable -> line: an element reached through it was
                                      ## released and can no longer be named
+    dangIn: Table[string, string]    ## ... and the tokens that led to that element, up to the
+                                     ## part that can no longer be named ("" when elements of
+                                     ## more than one place were released)
     pendKey: string                  ## a stored pointer was copied to another without a share:
     pendLine: int                    ## accepted if this one is set to NULL next (a move)
     pendMsg: string
@@ -90,7 +93,7 @@ proc rcKey(st: RcSt): string =
   for k, v in st.slots: parts.add "s" & k & "=" & $v
   for k, v in st.slotObj: parts.add "b" & k & "=" & v
   for k in st.fresh: parts.add "f" & k
-  for k, v in st.dang: parts.add "d" & k
+  for k, v in st.dang: parts.add "d" & k & "=" & st.dangIn.getOrDefault(k, "")
   parts.sort()
   parts.join("\x00") & "\x00" & $st.delta & "," & $st.zero & "," & st.pendKey
 
@@ -358,9 +361,13 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
     st.slotObj[s.aKey] = id
   of rcCall:
     var gone: seq[string]
+    # `free(a->table)`: the storage that is deallocated, named by its tokens. A pointer stored
+    # inside it cannot be read again, as with `free(a)` and everything reached through `a`.
+    let freed = s.bKey & rcTokSep
     for key, state in st.slots:
       if state != rcSlotDangling: continue
       if s.a.len > 0 and rcSlotRoot(key) == s.a: gone.add key
+      elif s.bKey.len > 0 and key[rcSlotMark.len .. ^1].startsWith(freed): gone.add key
       else:
         r.rcDiag(s.line, "COUNT_SLOT_DANGLING",
           "'" & key[rcSlotMark.len .. ^1].replace(rcTokSep, "") & "' still holds the pointer " &
@@ -368,7 +375,16 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
           s.b & "' is called: anything that reads it there uses a released object. Set it to " &
           "NULL or assign it right after the release.")
     for key in gone: st.slots.del key
-    if s.a.len > 0: st.dang.del s.a
+    if s.a.len > 0:
+      st.dang.del s.a
+      st.dangIn.del s.a
+    if s.bKey.len > 0:
+      var inside: seq[string]
+      for root, path in st.dangIn:
+        if path.len > 0 and (path & rcTokSep).startsWith(freed): inside.add root
+      for root in inside:
+        st.dang.del root
+        st.dangIn.del root
     for root, line in st.dang:
       r.rcDiag(s.line, "COUNT_SLOT_DANGLING",
         "'" & root & "' still holds a pointer whose share was released at line " & $line &
@@ -454,7 +470,15 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
             "'" & key[rcSlotMark.len .. ^1].replace(rcTokSep, "") & "' still holds the " &
             "pointer whose share was released at line " & $st.slotLine.getOrDefault(key, 0) &
             " when '" & s.a & "' is assigned: it can no longer be cleared through that name")
-        else: st.dang[root] = st.slotLine.getOrDefault(key, s.line)
+        else:
+          var lead: seq[string]
+          for t in key[rcSlotMark.len .. ^1].split(rcTokSep):
+            if t == s.a: break
+            lead.add t
+          let path = lead.join(rcTokSep)
+          st.dangIn[root] = (if root in st.dang and st.dangIn.getOrDefault(root, "") != path: ""
+                             else: path)
+          st.dang[root] = st.slotLine.getOrDefault(key, s.line)
     for key in gone: st.slots.del key
     gone = @[]
     for key, id in st.slotObj:
