@@ -7,6 +7,13 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reference counting: a share taken with the retain function on a parameter the function
+  borrows, and not given back on some path, was not reported. It is `COUNT_LEAK`, at the call
+  that took it, like a share of an object the function created. Code that 0.3.0 to 0.3.2
+  accepted with such a path will draw the finding.
+
 ## [0.3.2] - 2026-12-06
 
 ### Changed
