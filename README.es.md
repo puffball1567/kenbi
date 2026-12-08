@@ -621,6 +621,10 @@ función, las participaciones que esa función tiene:
   puntero es `COUNT_SLOT_OVERWRITTEN`, dejarlo ahí tras liberarlo es `COUNT_SLOT_DANGLING`.
   Leer el puntero antiguo en una variable local antes de reemplazarlo, y
   `dst = src; src = NULL;`, son movimientos y se siguen como tales.
+  Liberar el almacenamiento donde se guarda un puntero — `free(h)` con `h->buf` todavía en su
+  sitio — pierde la participación del mismo modo y es `COUNT_LEAK`: libere antes cada puntero.
+  Los elementos de un array o de una tabla cuentan como liberados cuando un bucle los liberó uno
+  a uno; kenbi no comprueba que el bucle alcance todos los elementos.
 - Las funciones de retención y de liberación se comprueban contra la declaración: exactamente
   un incremento (`COUNT_RETAIN_MISMATCH`), exactamente un decremento, y el objeto liberado
   exactamente donde la cuenta decrementada resulta ser cero (`COUNT_RELEASE_MISMATCH`). La

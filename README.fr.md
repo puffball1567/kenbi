@@ -627,6 +627,10 @@ fonction, les parts que cette fonction détient :
   contenir un pointeur est `COUNT_SLOT_OVERWRITTEN`, le laisser en place après l'avoir libéré
   est `COUNT_SLOT_DANGLING`. Lire l'ancien pointeur dans une variable locale avant de le
   remplacer, et `dst = src; src = NULL;`, sont des déplacements et sont suivis comme tels.
+  Libérer le stockage où un pointeur est conservé — `free(h)` avec `h->buf` encore en place —
+  perd la part de la même façon et donne `COUNT_LEAK` : libérez d'abord chaque pointeur. Les
+  éléments d'un tableau ou d'une table comptent comme libérés lorsqu'une boucle les a libérés un
+  par un ; kenbi ne vérifie pas que la boucle atteint chaque élément.
 - Les fonctions de rétention et de libération sont vérifiées par rapport à la déclaration :
   exactement une incrémentation (`COUNT_RETAIN_MISMATCH`), exactement une décrémentation, et
   l'objet libéré exactement là où le compteur décrémenté est constaté nul

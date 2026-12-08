@@ -617,6 +617,10 @@ função, as cotas que essa função detém:
   é `COUNT_SLOT_OVERWRITTEN`, deixá-lo no lugar depois de liberá-lo é `COUNT_SLOT_DANGLING`.
   Ler o ponteiro antigo em uma variável local antes de substituí-lo, e
   `dst = src; src = NULL;`, são movimentações e são acompanhadas como tal.
+  Desalocar o armazenamento onde um ponteiro é guardado — `free(h)` com `h->buf` ainda no
+  lugar — perde a participação do mesmo modo e é `COUNT_LEAK`: libere antes cada ponteiro. Os
+  elementos de um array ou de uma tabela contam como liberados quando um laço os liberou um a
+  um; o kenbi não verifica se o laço alcança todos os elementos.
 - As funções de retenção e de liberação são verificadas contra a declaração: exatamente um
   incremento (`COUNT_RETAIN_MISMATCH`), exatamente um decremento, e o objeto liberado
   exatamente onde a contagem decrementada é constatada como zero (`COUNT_RELEASE_MISMATCH`). A
