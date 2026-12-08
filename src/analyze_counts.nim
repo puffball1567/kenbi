@@ -55,6 +55,9 @@ type
     dangIn: Table[string, string]    ## ... and the tokens that led to that element, up to the
                                      ## part that can no longer be named ("" when elements of
                                      ## more than one place were released)
+    swept: HashSet[string]           ## places whose elements a loop this path came through
+                                     ## released one by one — also when the loop ran no
+                                     ## iteration, since then there was no element
     pendKey: string                  ## a stored pointer was copied to another without a share:
     pendLine: int                    ## accepted if this one is set to NULL next (a move)
     pendMsg: string
@@ -93,6 +96,7 @@ proc rcKey(st: RcSt): string =
   for k, v in st.slots: parts.add "s" & k & "=" & $v
   for k, v in st.slotObj: parts.add "b" & k & "=" & v
   for k in st.fresh: parts.add "f" & k
+  for k in st.swept: parts.add "w" & k
   for k, v in st.dang: parts.add "d" & k & "=" & st.dangIn.getOrDefault(k, "")
   parts.sort()
   parts.join("\x00") & "\x00" & $st.delta & "," & $st.zero & "," & st.pendKey
@@ -450,6 +454,28 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
     o.dead = true
     o.n = 0
     st.objs[id] = o
+  of rcHolderFreed:
+    for place in s.cKey.split(rcPathSep):
+      if place.len == 0: continue
+      let toks = place.split(rcTokSep)
+      let root = rcSlotRoot(rcSlotMark & place)
+      if root in st.fresh: continue          # nothing was ever stored there
+      if toks[^1] == "[":
+        # the elements: released one by one through an index that has since changed
+        var released = false
+        for lead in st.swept:
+          if lead == place or lead.startsWith(place & rcTokSep): released = true
+        if released: continue
+        r.rcDiag(s.line, "COUNT_LEAK",
+          "'" & s.a & "' is deallocated with '" & s.b & "' while the elements of '" &
+          toks[0 ..< toks.len - 1].join("") & "' may still hold pointers with their shares: " &
+          "those shares are never given back. Release each element with '" & r.decl.release &
+          "' in a loop first.")
+      elif st.rcSlotState(rcSlotMark & place) notin [rcSlotEmpty, rcSlotDangling]:
+        r.rcDiag(s.line, "COUNT_LEAK",
+          "'" & s.a & "' is deallocated with '" & s.b & "' while '" & toks.join("") &
+          "' may still hold a pointer with its share: that share is never given back. " &
+          "Release it with '" & r.decl.release & "' first.")
   of rcUnmodeled:
     r.rcDiag(s.line, "COUNT_UNPROVEN", s.a)
   of rcUnproven:
@@ -660,6 +686,14 @@ proc rcRunBody(r: var RcRun, body: seq[Stmt], inp: seq[RcSt]): seq[RcSt] =
         r.rcDiag(s.line, "COUNT_UNPROVEN",
           "the reference-count state of this loop does not settle: each iteration changes " &
           "how many shares are held, so kenbi cannot follow them to the exit")
+      # What the loop released element by element, it released on every way out of it: the
+      # way that ran no iteration had no element to release.
+      var swept = initHashSet[string]()
+      for st in exits:
+        for root, lead in st.dangIn:
+          if lead.len > 0 and root in st.dang: swept.incl lead
+      if swept.len > 0:
+        for st in exits: st.swept.incl swept
       cur = r.rcDedupe(exits, s.line)
     of stSwitch:
       r.breaks.add @[]
