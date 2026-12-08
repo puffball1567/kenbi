@@ -19,6 +19,11 @@ and the JSON output may change in any minor version.
   is known to be null; the elements of an array or table count as released when a loop
   released them one by one. Code that 0.3.0 to 0.3.3 accepted with such a deallocation will
   draw the finding (#17).
+- Reference counting: `memcpy` / `memmove` over a table of pointers to counted objects, and
+  `memset` over storage that holds such pointers, were not reported. They are
+  `COUNT_UNPROVEN`, as the copy of a struct holding such pointers already was: the copies hold
+  no shares, and an overwritten pointer loses its own. Clearing storage nothing was stored
+  into yet (`p = malloc(…); memset(p, 0, …)`) is accepted (#20).
 
 ## [0.3.3] - 2026-12-07
 
