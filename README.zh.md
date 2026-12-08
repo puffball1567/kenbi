@@ -559,6 +559,9 @@ void buf_release(Buf *b);       /* 归还一份；归零时释放 */
 - 被保存的指针持有其份额：对可能仍持有指针的位置赋值为 `COUNT_SLOT_OVERWRITTEN`，释放后仍
   留着指针为 `COUNT_SLOT_DANGLING`。替换前先把旧指针读入局部变量，以及
   `dst = src; src = NULL;`，都是移动，并按移动跟踪。
+  释放存放指针的存储本身（`h->buf` 仍在原处时执行 `free(h)`）同样会丢失该份额，为 `COUNT_LEAK`：
+  请先释放其中的每个指针。数组或表的元素，在循环中逐个释放后即视为已释放；kenbi 不检查循环是否
+  覆盖了每个元素。
 - retain 和 release 函数会对照声明检查：恰好一次递增（`COUNT_RETAIN_MISMATCH`）、恰好一次
   递减，并且只在递减后的计数被确认为零的地方释放对象（`COUNT_RELEASE_MISMATCH`）。分配对象
   的函数设置其初始计数；对计数器的任何其他写入为 `COUNT_DIRECT_WRITE`，直接释放共享对象为
@@ -920,7 +923,7 @@ kenbi 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOTO`�
 ## 测试
 
 `tests/*.mc` 直接驱动引擎（17 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
-C 和 C++ 承载这些场景外加注解专属的检查（385 个用例）；运行器通过 libclang 下降每个
+C 和 C++ 承载这些场景外加注解专属的检查（386 个用例）；运行器通过 libclang 下降每个
 文件，并将产生的诊断 —— **连同其源代码行号** —— 与各文件中的 `//EXPECT CODE` 标记进行
 核对（标记位于该行本身，或写作 `//EXPECT CODE@LINE`）。行号错误，或诊断缺失 / 多余，都会
 使测试集失败。`tests/run_tests_project.nim` 检查项目范围的覆盖率结果，`tests/run_tests_*.py`

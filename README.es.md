@@ -621,6 +621,10 @@ función, las participaciones que esa función tiene:
   puntero es `COUNT_SLOT_OVERWRITTEN`, dejarlo ahí tras liberarlo es `COUNT_SLOT_DANGLING`.
   Leer el puntero antiguo en una variable local antes de reemplazarlo, y
   `dst = src; src = NULL;`, son movimientos y se siguen como tales.
+  Liberar el almacenamiento donde se guarda un puntero — `free(h)` con `h->buf` todavía en su
+  sitio — pierde la participación del mismo modo y es `COUNT_LEAK`: libere antes cada puntero.
+  Los elementos de un array o de una tabla cuentan como liberados cuando un bucle los liberó uno
+  a uno; kenbi no comprueba que el bucle alcance todos los elementos.
 - Las funciones de retención y de liberación se comprueban contra la declaración: exactamente
   un incremento (`COUNT_RETAIN_MISMATCH`), exactamente un decremento, y el objeto liberado
   exactamente donde la cuenta decrementada resulta ser cero (`COUNT_RELEASE_MISMATCH`). La
@@ -1029,7 +1033,7 @@ front-end, de modo que analizar C/C++ es una pieza reemplazable.
 ## Pruebas
 
 `tests/*.mc` accionan el motor directamente (17 casos). `tests/c/*.c` y `tests/cpp/*.cpp` llevan
-esos escenarios más las comprobaciones específicas de anotaciones en C y C++ reales (385 casos); el
+esos escenarios más las comprobaciones específicas de anotaciones en C y C++ reales (386 casos); el
 runner baja cada uno vía libclang y verifica los diagnósticos producidos — **incluida su línea de
 origen** — frente a los marcadores `//EXPECT CODE` de cada archivo (en la propia línea, o
 `//EXPECT CODE@LINE`). Una línea incorrecta o un diagnóstico faltante / sobrante hace fallar la

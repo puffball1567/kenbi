@@ -476,6 +476,11 @@ const
 
   rcMovedOut* = 14   ## the automatic aggregate named `a` is returned or copied out whole:
                      ## what it holds leaves with it
+  rcHolderFreed* = 15 ## `a` is deallocated by `b`, and the storage holds pointers to counted
+                     ## objects. cKey: the places in it that hold one, separated by
+                     ## rcPathSep, each as the tokens that name it; a place that ends in `[`
+                     ## stands for the elements of an array or table
+  rcPathSep* = "\x1e"
 type
   StmtKind* = enum stInstr, stIf, stLoop, stSwitch, stLabel, stTry
 

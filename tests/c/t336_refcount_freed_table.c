@@ -31,15 +31,15 @@ void object_freed(Inline *h) {         // ok
     free(h);
 }
 // @frees(a.table)
-void one_element(Arr *a) {             // ok: the element is in the table that is freed
+void one_element(Arr *a) {             // one element released: the others may hold shares
     buf_release(a->table[0]);
-    free(a->table);
+    free(a->table);   //EXPECT COUNT_LEAK
 }
 // @frees(a.spare)
 void other_table_freed(Arr *a) {       // the released pointers are in `table`, not in `spare`
     for (int i = 0; i < a->entries; i++)
         buf_release(a->table[i]);   //EXPECT COUNT_SLOT_DANGLING
-    free(a->spare);   //EXPECT COUNT_SLOT_DANGLING
+    free(a->spare);   //EXPECT COUNT_SLOT_DANGLING COUNT_LEAK
 }
 // @frees(a.table)
 void call_in_between(Arr *a) {         // `other` may read the table before it is freed

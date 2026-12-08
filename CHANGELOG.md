@@ -13,6 +13,12 @@ and the JSON output may change in any minor version.
   (`buf_release(a->table[i]); … free(a->table);`) was reported as `COUNT_SLOT_DANGLING`. The
   deallocated storage cannot be read again, as when the object itself is freed. A call before
   the table is freed, or the deallocation of other storage, is still reported (#16).
+- Reference counting: storage that holds pointers to counted objects could be deallocated
+  (`free(h)` with `h->buf` never released, `free(a->table)` with the elements never released)
+  without a finding. It is `COUNT_LEAK` at the deallocation unless each pointer was released or
+  is known to be null; the elements of an array or table count as released when a loop
+  released them one by one. Code that 0.3.0 to 0.3.3 accepted with such a deallocation will
+  draw the finding (#17).
 
 ## [0.3.3] - 2026-12-07
 
