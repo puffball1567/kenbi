@@ -528,6 +528,7 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
 proc rcExit(r: var RcRun, st: RcSt, line: int) =
   let fn = r.fn
   let at = (if line > 0: " at line " & $line else: "")
+  let here = (if line > 0: line else: fn.countEnd)   # falling off the end of the body
   r.rcSettlePending(st)
   r.decl = r.fallback
   for id, o in st.objs:
@@ -545,12 +546,12 @@ proc rcExit(r: var RcRun, st: RcSt, line: int) =
     if state == rcSlotHolds and rcSlotRoot(key) in fn.countScoped:
       let id = st.slotObj.getOrDefault(key, "")
       if id.len == 0 or id in st.objs:
-        r.rcDiag(line, "COUNT_LEAK",
+        r.rcDiag(here, "COUNT_LEAK",
           "'" & key[rcSlotMark.len .. ^1].replace(rcTokSep, "") & "' holds a pointer with " &
           "its share when '" & rcSlotRoot(key) & "' goes out of scope" & at & ": that share " &
           "is never given back. Release it before the function returns.")
     if state != rcSlotDangling or rcSlotRoot(key) in fn.countScoped: continue
-    r.rcDiag(st.slotLine.getOrDefault(key, line), "COUNT_SLOT_DANGLING",
+    r.rcDiag(st.slotLine.getOrDefault(key, here), "COUNT_SLOT_DANGLING",
       "'" & key[rcSlotMark.len .. ^1].replace(rcTokSep, "") & "' gives up its share here " &
       "and still holds the pointer when the function returns" & at & ": the next reader " &
       "uses a released object. Set it to NULL or assign it.")

@@ -7,6 +7,12 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reference counting: the `COUNT_LEAK` for an automatic struct that goes out of scope holding a
+  pointer with its share was reported at line 0 when the function ends without a `return`
+  statement. It is reported at the line the function body ends (#23).
+
 ## [0.3.4] - 2026-12-09
 
 ### Fixed
