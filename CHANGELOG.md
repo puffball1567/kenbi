@@ -8,6 +8,8 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Changed
 
 - **The project is renamed from kenbi to koichiro.** Everything that carried the old name
@@ -370,7 +372,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/puffball1567/koichiro/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/puffball1567/koichiro/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/puffball1567/koichiro/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/puffball1567/koichiro/compare/v0.3.1...v0.3.2
