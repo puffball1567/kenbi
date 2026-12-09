@@ -789,6 +789,8 @@ type
                                  ## counted type; `takes`: declared to take over a share
                                  ## (`@frees` / `@moves` / `@adopts`), otherwise borrowed
     countScoped*: HashSet[string] ## names of its automatic aggregates
+    countEnd*: int               ## the line its body ends at: where it returns without a
+                                 ## `return` statement
     countTypes*: Table[string, string] ## designator key -> the counted type it points to
     selfAssignCls*: string       ## SELF-ASSIGNMENT: on an `@raii` class's `operator=` that
                                  ## releases a member and afterwards reads the source, with no

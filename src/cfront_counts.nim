@@ -1047,6 +1047,7 @@ proc rcLower(ctx: var Ctx, fnCur, body: CXCursor, fn: var Func) =
   if not rc.any and fn.countRole == 0 and fn.countParams.len == 0: return
   fn.countBody = events
   fn.countScoped = rc.scoped
+  fn.countEnd = endLine(body)
   fn.countTypes = rc.types
   for key, tn in rc.vars: fn.countTypes[key] = tn
   # the ownership view keeps the pointers it can describe: the object a constructor

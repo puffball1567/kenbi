@@ -71,3 +71,9 @@ int never_stored(void) {               // ok: nothing was stored in the new obje
     free(h);
     return 0;
 }
+void scope_ends(Buf *b) {              // an automatic holder ends with the function
+    Holder h;
+    buf_retain(b);
+    h.buf = b;
+    h.n = 1;
+}   //EXPECT COUNT_LEAK
