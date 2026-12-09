@@ -1,10 +1,10 @@
-// @kenbi
+// @koichiro
 #include <stdlib.h>
 // `q = realloc(p, n)` CONTINUES the buffer's obligation — the old block at `p` is extended in place
-// or freed-and-moved, so the result carries the SAME obligation, not a fresh one. kenbi cannot flatly
+// or freed-and-moved, so the result carries the SAME obligation, not a fresh one. koichiro cannot flatly
 // verify the OOM failure path is reconciled (that needs the success / null-check correlation across a
 // join), so a fresh-dest realloc is default-red (REALLOC_UNVERIFIED) unless the line carries a
-// `@realloc` vouch. WITH the vouch kenbi trusts the reconciliation and still verifies the block is
+// `@realloc` vouch. WITH the vouch koichiro trusts the reconciliation and still verifies the block is
 // freed exactly once: the safe idiom frees once (GREEN), an unfreed result still leaks (RED).
 struct box { char *data; };
 

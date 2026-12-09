@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated (the bug is still here).
    Same logic as the Juliet original; we add ONLY the honest intent: each buffer
    is a heap resource freed with free(), owned by `data`. The double free in

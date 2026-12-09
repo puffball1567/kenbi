@@ -140,4 +140,4 @@ int landing_no_fall(int c) {
   fail();
   return 0;
 }
-// @kenbi
+// @koichiro

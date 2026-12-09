@@ -8,8 +8,8 @@ import tempfile
 
 repo = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
-parser.add_argument('--kenbi', default=str(repo/'kenbi'))
-binary = str(Path(parser.parse_args().kenbi).resolve())
+parser.add_argument('--koichiro', default=str(repo/'koichiro'))
+binary = str(Path(parser.parse_args().koichiro).resolve())
 
 LEAK = '''#include <stdlib.h>
 void leak_one(void) {
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix='baseline-', dir=repo/'tmp') as director
     sarif = json.loads(out)
     run0 = sarif['runs'][0]
     check(code == 1 and sarif['version'] == '2.1.0' and len(sarif['runs']) == 1, sarif)
-    check(run0['tool']['driver']['name'] == 'kenbi' and
+    check(run0['tool']['driver']['name'] == 'koichiro' and
           [r['id'] for r in run0['tool']['driver']['rules']] == ['DOUBLE_FREE', 'LEAK'], run0['tool'])
     by_rule = {r['ruleId']: r for r in run0['results']}
     check(set(by_rule) == {'LEAK', 'DOUBLE_FREE'}, by_rule)
@@ -134,19 +134,19 @@ with tempfile.TemporaryDirectory(prefix='baseline-', dir=repo/'tmp') as director
               run0['tool']['driver']['rules'][r['ruleIndex']]['id'] == rule and
               'baselineState' not in r, r)
     check(run0['invocations'][0]['executionSuccessful'] is True, run0['invocations'])
-    moved = by_rule['LEAK']['partialFingerprints']['kenbiFinding/v1']
+    moved = by_rule['LEAK']['partialFingerprints']['koichiroFinding/v1']
 
     # the fingerprint of a finding does not change when it moves
     src.write_text(LEAK)
     code, out, err = run('--format=sarif')
     first = json.loads(out)['runs'][0]['results'][0]
     check(first['locations'][0]['physicalLocation']['region']['startLine'] == 4 and
-          first['partialFingerprints']['kenbiFinding/v1'] == moved, first)
+          first['partialFingerprints']['koichiroFinding/v1'] == moved, first)
 
     # two identical findings in one file have different fingerprints
     src.write_text(SAME_AGAIN)
     code, out, err = run('--format=sarif')
-    prints = [r['partialFingerprints']['kenbiFinding/v1'] for r in json.loads(out)['runs'][0]['results']]
+    prints = [r['partialFingerprints']['koichiroFinding/v1'] for r in json.loads(out)['runs'][0]['results']]
     check(len(prints) == 2 and len(set(prints)) == 2, prints)
 
     # with a baseline each result says whether it is new

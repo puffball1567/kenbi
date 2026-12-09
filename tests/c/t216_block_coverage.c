@@ -1,5 +1,5 @@
 #include <stdlib.h>
-// ADOPTION AT THE GRANULARITY THE CODE IS ACTUALLY CLEANED UP IN. `@kenbi` marks what is under
+// ADOPTION AT THE GRANULARITY THE CODE IS ACTUALLY CLEANED UP IN. `@koichiro` marks what is under
 // discipline, and a function was the smallest unit it could mark — which is no help inside the
 // thousand-line functions that most need it. The same marker now binds to a BLOCK when that is
 // what it sits above: the findings inside that block's lines are kept while the rest of the
@@ -17,7 +17,7 @@ static void bare_block(void) {
   char *before = (char *) malloc(8);   /* outside: neutral, as in any unadopted function */
   use(before);
 
-  // @kenbi
+  // @koichiro
   {
     /* @mem t::a { free: free, owner: p } */
     char *p = (char *) malloc(8);   //EXPECT LEAK
@@ -32,7 +32,7 @@ static void bare_block(void) {
 static void guarded(int n) {
   char *outside = (char *) malloc(8);
   use(outside);
-  // @kenbi
+  // @koichiro
   if (n > 0) {
     /* @mem t::b { free: free, owner: q } */
     char *q = (char *) malloc(8);   //EXPECT LEAK
@@ -42,7 +42,7 @@ static void guarded(int n) {
 
 // ...and a loop
 static void looped(int n) {
-  // @kenbi
+  // @koichiro
   for (int i = 0; i < n; i++) {
     /* @mem t::c { free: free, owner: r } */
     char *r = (char *) malloc(8);   //EXPECT LEAK
@@ -51,7 +51,7 @@ static void looped(int n) {
 }
 
 // a marker above a FUNCTION still adopts the whole function — the function binding wins
-// @kenbi
+// @koichiro
 static void whole_function(void) {
   /* @mem t::d { free: free, owner: s } */
   char *s = (char *) malloc(8);   //EXPECT LEAK

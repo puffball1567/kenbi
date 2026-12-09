@@ -1,19 +1,19 @@
-## Tests for `kenbi strip` (src/strip.nim): removing kenbi `@`-directive comments
+## Tests for `koichiro strip` (src/strip.nim): removing koichiro `@`-directive comments
 ## while leaving code, prose comments, string literals and test markers intact.
 ## Each case is (name, input, expected-output, expected-removed-count), checked
-## against the REAL directive vocabulary (allKenbiDirectives) so the test tracks
+## against the REAL directive vocabulary (allKoichiroDirectives) so the test tracks
 ## what the front-end actually recognises.
 
 import std/[strutils, sets]
 import "../src/strip", "../src/cfront_annotations"
 
-let dirs = allKenbiDirectives()
+let dirs = allKoichiroDirectives()
 
 type Case = tuple[name, input, want: string, removed: int]
 
 const cases: seq[Case] = @[
   ("whole-line //",
-   "int a;\n// @kenbi\nint b;\n",
+   "int a;\n// @koichiro\nint b;\n",
    "int a;\nint b;\n", 1),
   ("indented whole-line // dropped with indent",
    "  // @frees(p)\n  free(p);\n",
@@ -43,7 +43,7 @@ const cases: seq[Case] = @[
    "// this frees p\n// @frees(p)\nvoid rel(char*p);\n",
    "// this frees p\nvoid rel(char*p);\n", 1),
   ("test markers //EXPECT //COV kept (not @)",
-   "int a;   //EXPECT LEAK\n//COV green=1\n// @kenbi\n",
+   "int a;   //EXPECT LEAK\n//COV green=1\n// @koichiro\n",
    "int a;   //EXPECT LEAK\n//COV green=1\n", 1),
   ("prose that merely mentions @copy is not a directive",
    "// use @copy here when needed\nint a;\n",
@@ -55,7 +55,7 @@ const cases: seq[Case] = @[
    "/* @arena R {\n   create: c, alloc: a, free: fr\n} */\nint main();\n",
    "int main();\n", 1),
   ("no trailing newline, whole-line directive at EOF",
-   "int a;\n// @kenbi",
+   "int a;\n// @koichiro",
    "int a;\n", 1),
   ("no directives -> unchanged, zero removed",
    "int a; // plain\n/* block */\n",
@@ -82,7 +82,7 @@ for c in cases:
       echo "  not idempotent: 2nd pass removed ", removed2
 
 # Spot-check the vocabulary covers all five axes + ownership contracts.
-for kw in ["@kenbi", "@spatial", "@threadsafe", "@initcheck", "@typecheck",
+for kw in ["@koichiro", "@spatial", "@threadsafe", "@initcheck", "@typecheck",
            "@frees", "@owns", "@borrows", "@arena", "@counted_by", "@invariant",
            "@variant", "@guarded_by", "@lock_class", "@calls", "@nullable",
            "@must_use", "@unsafe", "@lock_order", "@drains", "@list", "@contract"]:

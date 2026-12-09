@@ -8,7 +8,7 @@ static char *g;
 static void badSink(void);   // reads g and frees it (the double-free channel)
 static void badSink(void) { char *d = g; free(d); }
 
-// @kenbi
+// @koichiro
 void double_free(void) {
   /* @mem j::b { free: free, owner: data } */
   char *data = (char *)malloc(100);
@@ -17,7 +17,7 @@ void double_free(void) {
   badSink();   // frees g (== data) again -> double free through the global   //EXPECT DOUBLE_FREE
 }
 
-// @kenbi
+// @koichiro
 void transfer_ok(void) {
   /* @mem j::b { free: free, owner: data } */
   char *data = (char *)malloc(100);

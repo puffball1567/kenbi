@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — a function-pointer slot declared @calls(safe_cb) is ASSIGNED a function NOT in its
-   declared target set (other_fn) — an annotation-vs-implementation mismatch kenbi refuses:
+   declared target set (other_fn) — an annotation-vs-implementation mismatch koichiro refuses:
    UNDECLARED_FN_TARGET. Progression: wrong-target -> branch-wrong -> only-declared. Long header
    for file-level binding. */
 /* CWE: 667 Improper Locking (function pointer assigned an undeclared target) */

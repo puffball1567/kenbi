@@ -3,7 +3,7 @@
 /* CWE: 475 Undefined Behavior for Input to API (an exclusive pointer kept past the call) */
 static char *last_written;
 
-// @kenbi
+// @koichiro
 // @unique(dst)
 void CWE475_Undefined_Behavior_for_Input_to_API__exclusive_kept_03_bad(char *dst, unsigned n)
 {

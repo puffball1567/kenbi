@@ -1,6 +1,6 @@
 // @spatial
 /* STATE B — a bound is present but OFF BY ONE: `i <= n` admits `i == n`, one past the last
-   valid index (n-1) of an n-element buffer. kenbi judges the check too loose:
+   valid index (n-1) of an n-element buffer. koichiro judges the check too loose:
    INAPPROPRIATE_BOUND. A present check is not a correct check. */
 /*
  * CWE: 125 Out-of-bounds Read (off-by-one flavour)

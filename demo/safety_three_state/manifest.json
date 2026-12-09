@@ -30,7 +30,7 @@
    "why": {
     "A": "the handler calls through `dev->on_rx`, a struct field. Nothing in the sources says which functions it may hold: UNRESOLVED_EFFECT_CALL.",
     "B": "a half-fix: the callback is now a parameter. But `rx_irq` is callable from outside the sources, so what is passed is still unknown: STILL UNRESOLVED_EFFECT_CALL.",
-    "C": "the callback is passed by name to a function only this file can call, so kenbi follows the call into `store_byte` and checks its body: verified, with no contract and no assumption."
+    "C": "the callback is passed by name to a function only this file can call, so koichiro follows the call into `store_byte` and checks its body: verified, with no contract and no assumption."
    }
   },
   {
@@ -39,7 +39,7 @@
    "intent": "allocate in code that must not block",
    "title": "An allocator is known to allocate, but not whether it blocks or waits",
    "why": {
-    "A": "the profile forbids `block` and `wait`, not allocation. kenbi knows `malloc` allocates; whether this platform's `malloc` can also block is not something it can read from the sources: INCOMPLETE_EFFECT_CONTRACT.",
+    "A": "the profile forbids `block` and `wait`, not allocation. koichiro knows `malloc` allocates; whether this platform's `malloc` can also block is not something it can read from the sources: INCOMPLETE_EFFECT_CONTRACT.",
     "B": "a half-fix: a contract for `malloc` is written, but the project file does not list the contracts file, so it is not read: STILL INCOMPLETE_EFFECT_CONTRACT.",
     "C": "the contract says what this platform's `malloc` does, the project lists it and accepts its assumption. The function is accepted on that assumption, which the result names."
    }
@@ -50,7 +50,7 @@
    "intent": "mask interrupts inside a checked function",
    "title": "Inline assembly in a checked call closure",
    "why": {
-    "A": "the handler contains inline assembly. kenbi does not read what assembly does, so the obligation is unverified rather than passed: UNSUPPORTED_EFFECT_MODEL.",
+    "A": "the handler contains inline assembly. koichiro does not read what assembly does, so the obligation is unverified rather than passed: UNSUPPORTED_EFFECT_MODEL.",
     "B": "a half-fix: the assembly is moved into a helper, but the handler still calls it, so it is still in the checked closure: STILL UNSUPPORTED_EFFECT_MODEL.",
     "C": "the assembly lives in a function with no body in the checked sources, declared by a contract a person has reviewed and the project accepts. What the handler does is then established on that assumption."
    }
@@ -83,7 +83,7 @@
    "intent": "register a device callback",
    "title": "Something that is not a named function is stored in a function pointer that has a contract",
    "why": {
-    "A": "the field has a contract, and the sources store the result of `pick_reader()` in it. That is not a function kenbi can name, so the contract cannot be checked against it: CONTRACT_STORE_UNKNOWN.",
+    "A": "the field has a contract, and the sources store the result of `pick_reader()` in it. That is not a function koichiro can name, so the contract cannot be checked against it: CONTRACT_STORE_UNKNOWN.",
     "B": "a half-fix: the default is now stored by name, but an override that arrives as a value is still stored as it comes: STILL CONTRACT_STORE_UNKNOWN.",
     "C": "every store in the sources names a function, and each is checked against the contract. Accepted; the contract remains an assumption for stores made by code outside the sources."
    }
@@ -94,7 +94,7 @@
    "intent": "rely on contracts for functions without source",
    "title": "A result rests on a contract whose assumption the project has not accepted",
    "why": {
-    "A": "the contracts for `board_ack` and `board_trace` are assumptions: kenbi cannot check them without the functions' bodies. The project file accepts none, so nobody has taken responsibility for them: UNACCEPTED_ASSUMPTION.",
+    "A": "the contracts for `board_ack` and `board_trace` are assumptions: koichiro cannot check them without the functions' bodies. The project file accepts none, so nobody has taken responsibility for them: UNACCEPTED_ASSUMPTION.",
     "B": "a half-fix: one of the two assumptions is accepted. The result still rests on the other: STILL UNACCEPTED_ASSUMPTION.",
     "C": "the project accepts exactly the assumptions the contracts name. The handler is accepted on them, and the result lists both."
    }

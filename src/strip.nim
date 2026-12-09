@@ -1,9 +1,9 @@
-## `kenbi strip` — remove kenbi annotation comments from C/C++ source.
+## `koichiro strip` — remove koichiro annotation comments from C/C++ source.
 ##
-## Purpose: before kenbi is public, ship an upstream fix WITHOUT leaking the
+## Purpose: before koichiro is public, ship an upstream fix WITHOUT leaking the
 ## annotation vocabulary — strip the `@`-directive comments and leave only the
 ## real code change. The stripper recognises exactly what the front-end does: a
-## comment whose FIRST body token is a known directive keyword (`allKenbiDirectives`),
+## comment whose FIRST body token is a known directive keyword (`allKoichiroDirectives`),
 ## reusing `commentBody` so recognition is identical to `scanCommentTokens` (the
 ## same `//`/`/* */`-only, `@`-first-token rule). Prose comments and test markers
 ## (`//EXPECT` / `//COV`) are untouched — they are never annotations.
@@ -15,7 +15,7 @@
 ##   * an INLINE block (`f(/* @borrows(p) */ x)`) -> only the comment span is cut.
 ## String and char literals are skipped so a `//` or `/*` inside `"..."` / `'...'`
 ## is never mistaken for a comment. (C++ raw strings `R"(...)"` are a documented
-## residual — not handled; kenbi corpora do not use them around annotations.)
+## residual — not handled; koichiro corpora do not use them around annotations.)
 
 import std/[sets, strutils]
 import cfront_core   # commentBody — identical body extraction to the front-end
@@ -99,7 +99,7 @@ proc removalRange(src: string, cm: Comment): tuple[a, b: int] =
     return (cm.s, b)
 
 proc stripAnnotations*(src: string, directives: HashSet[string]): tuple[output: string, removed: int] =
-  ## Return `src` with every kenbi-directive comment removed, and how many were
+  ## Return `src` with every koichiro-directive comment removed, and how many were
   ## removed. Pure and deterministic: same input -> same output.
   var edits: seq[tuple[a, b: int]]
   for cm in lexComments(src):

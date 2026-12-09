@@ -27,7 +27,7 @@ void fill(struct Parser *p, struct Tok *toks, unsigned int cap, unsigned int pos
 }
 
 // Without an @invariant relating `count` to the buffer's size, the same access cannot be
-// chained — kenbi cannot relate `count` to `cap`, so it stays red (no blanket pass).
+// chained — koichiro cannot relate `count` to `cap`, so it stays red (no blanket pass).
 struct Plain { unsigned int count; };
 // @counted_by(toks: cap)
 void fill_no_invariant(struct Plain *p, struct Tok *toks, unsigned int cap, unsigned int pos) {

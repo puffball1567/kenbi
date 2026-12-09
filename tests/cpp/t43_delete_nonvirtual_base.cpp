@@ -13,41 +13,41 @@ struct Leaf : Mid { ~Leaf() {} };
 
 struct Alone { ~Alone() {} };               // nothing derives from it
 
-// @kenbi
+// @koichiro
 void derived_through_plain_base() {
   /* @mem t::a { free: delete, owner: b } */
   Plain *b = new PlainDerived;
   delete b;                                 //EXPECT DELETE_NONVIRTUAL_BASE
 }
 
-// @kenbi
+// @koichiro
 void same_class_through_plain_base() {
   /* @mem t::b { free: delete, owner: p } */
   Plain *p = new Plain;
   delete p;
 }
 
-// @kenbi
+// @koichiro
 void derived_through_virtual_base() {
   /* @mem t::c { free: delete, owner: v } */
   Virt *v = new Leaf;
   delete v;
 }
 
-// @kenbi
+// @koichiro
 void derived_through_inherited_virtual() {
   /* @mem t::d { free: delete, owner: m } */
   Mid *m = new Leaf;
   delete m;
 }
 
-// @kenbi
+// @koichiro
 // @frees(q)
 void unknown_dynamic_type(Plain *q) {
   delete q;                                 //EXPECT DELETE_NONVIRTUAL_BASE
 }
 
-// @kenbi
+// @koichiro
 // @frees(r)
 void unknown_but_nothing_derives(Alone *r) {
   delete r;

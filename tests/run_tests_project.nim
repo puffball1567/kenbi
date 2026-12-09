@@ -1,6 +1,6 @@
 ## PROJECT-level coverage regression.
 ##
-## One file at a time, kenbi verifies each function against the contracts on the boundary and
+## One file at a time, koichiro verifies each function against the contracts on the boundary and
 ## reports what its GREEN rests on (the trusted frontier). Analysed TOGETHER, a contracted call
 ## into a function defined in another analysed file resolves to that file's verdict, so a GREEN
 ## whose whole closure is analysed and GREEN becomes VERIFIED and drops off the frontier. What
@@ -62,18 +62,18 @@ for fl in red.flows:
     echo "FAIL  red entry: flow ", fl.entry, " verified=", fl.verified, " blockers=", fl.blockers
     inc failed
 
-# --- the CLI path: `kenbi --project=<compile_commands.json>` analyses every unit the database
+# --- the CLI path: `koichiro --project=<compile_commands.json>` analyses every unit the database
 # lists, so one command reports the project-wide closure. The database is written here with
 # this checkout's absolute directory (a committed one would name someone else's machine).
 let repo = currentSourcePath().parentDir.parentDir
-if fileExists(repo / "kenbi"):
+if fileExists(repo / "koichiro"):
   createDir(repo / "tmp")
   let db = repo / "tmp" / "project_cc.json"
   writeFile(db, ("""[
   {"directory": "$1", "file": "app.c", "arguments": ["cc", "-c", "app.c", "-I", "."]},
   {"directory": "$1", "file": "lib.c", "arguments": ["cc", "-c", "lib.c", "-I", "."]}
 ]""") % [dir])
-  let (outp, code) = execCmdEx("./kenbi --format=json --project=" & db.quoteShell)
+  let (outp, code) = execCmdEx("./koichiro --format=json --project=" & db.quoteShell)
   if code notin [0, 1]:
     echo "FAIL  --project: exit ", code, "\n", outp
     inc failed
@@ -97,7 +97,7 @@ if fileExists(repo / "kenbi"):
   {"directory": "$1", "file": "lib.c", "arguments": ["cc", "-c", "lib.c", "-I", "."]},
   {"directory": "$1", "file": "ext.c", "arguments": ["cc", "-c", "ext.c", "-I", "."]}
 ]""") % [dir])
-  let (eOut, eCode) = execCmdEx("./kenbi --emit-contracts --project=" & db3.quoteShell)
+  let (eOut, eCode) = execCmdEx("./koichiro --emit-contracts --project=" & db3.quoteShell)
   # publishing is not a check: ext.c is RED and the exit code is still 0
   if eCode != 0:
     echo "FAIL  --emit-contracts: exit ", eCode, "\n", eOut
@@ -111,8 +111,8 @@ if fileExists(repo / "kenbi"):
       got.add c{"function"}.getStr & " " & c{"effect"}.getStr & "(" &
               c{"param"}.getStr & ")=" & c{"status"}.getStr
     let want = @[
-      "ext_bad @frees(p)=red",             # body under @kenbi contradicts the contract
-      "ext_take @frees(p)=unchecked",      # body present, not adopted: kenbi checked nothing
+      "ext_bad @frees(p)=red",             # body under @koichiro contradicts the contract
+      "ext_take @frees(p)=unchecked",      # body present, not adopted: koichiro checked nothing
       "ext_trusting @frees(p)=green",      # checked and clean, resting on vendor_release
       "lib_make @owns()=verified",         # whole closure covered — no trust residue
       "lib_release @frees(p)=verified",
@@ -128,7 +128,7 @@ if fileExists(repo / "kenbi"):
   removeFile(db3)
   removeFile(db)
 else:
-  echo "  (./kenbi not built — skipping the --project CLI check)"
+  echo "  (./koichiro not built — skipping the --project CLI check)"
 
 if failed == 0: echo "project coverage: all checks passed"
 else: quit(1)

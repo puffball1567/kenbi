@@ -1,6 +1,6 @@
 #include <stdlib.h>
 /* STATE A — `label_set` keeps the pointer it is given in a field, and its caller frees the
-   string afterwards. With no contract on `label_set`, kenbi cannot tell what it does with the
+   string afterwards. With no contract on `label_set`, koichiro cannot tell what it does with the
    owned pointer: UNCONTRACTED_ESCAPE. */
 /* CWE: 416 Use After Free (a borrowed pointer kept past the call) */
 struct Label { const char *text; };

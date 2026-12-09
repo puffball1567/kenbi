@@ -1,7 +1,7 @@
 // @spatial
 /* STATE A — adopted, but `payload` (a 16-bit length from the peer) bytes are copied from the
    record `pl`, which holds only `rrec_length` bytes, with NO bound relating payload to the record
-   length. kenbi flags the SOURCE over-read: UNVALIDATED_SIZE. This is Heartbleed (CVE-2014-0160):
+   length. koichiro flags the SOURCE over-read: UNVALIDATED_SIZE. This is Heartbleed (CVE-2014-0160):
    tls1_process_heartbeat copied `payload` bytes with no check, disclosing up to ~64KB. */
 /* CWE: 125 Out-of-bounds Read — OpenSSL Heartbleed (memcpy source over-read). */
 #include <string.h>

@@ -1,5 +1,5 @@
 // @typecheck
-/* STATE C — the matching discriminant is proven before the read (`tag == 0` guards `.i`). kenbi
+/* STATE C — the matching discriminant is proven before the read (`tag == 0` guards `.i`). koichiro
    confirms the active variant. GREEN. */
 /* CWE: 843 Type Confusion — fixed by checking the correct discriminant. */
 typedef struct { int tag; union { int i; char *p; } u; } Node;

@@ -3,7 +3,7 @@
 // @allocator t::heap { alloc: malloc, free: free }
 struct box { char *data; };
 
-// @kenbi
+// @koichiro
 struct box return_then_only(int take) {
   struct box b, empty = {0};
   b.data = malloc(8); //EXPECT LEAK
@@ -11,7 +11,7 @@ struct box return_then_only(int take) {
   return empty;
 }
 
-// @kenbi
+// @koichiro
 struct box return_else_only(int take) {
   struct box b, empty = {0};
   b.data = malloc(8); //EXPECT LEAK
@@ -19,14 +19,14 @@ struct box return_else_only(int take) {
   return empty;
 }
 
-// @kenbi
+// @koichiro
 struct box return_both(int take) {
   struct box b;
   b.data = malloc(8);
   if (take) return b; else return b;
 }
 
-// @kenbi
+// @koichiro
 struct box return_or_release(int take) {
   struct box b, empty = {0};
   b.data = malloc(8);

@@ -155,7 +155,7 @@ export const SAFETY_FINDINGS: Record<string, SafetyEntry> =
       ]
     },
     "C": {
-      "why": "the callback is passed by name to a function only this file can call, so kenbi follows the call into `store_byte` and checks its body: verified, with no contract and no assumption.",
+      "why": "the callback is passed by name to a function only this file can call, so koichiro follows the call into `store_byte` and checks its body: verified, with no contract and no assumption.",
       "verdict": "accepted (verified)",
       "files": [
         {
@@ -174,7 +174,7 @@ export const SAFETY_FINDINGS: Record<string, SafetyEntry> =
     "intent": "allocate in code that must not block",
     "title": "An allocator is known to allocate, but not whether it blocks or waits",
     "A": {
-      "why": "the profile forbids `block` and `wait`, not allocation. kenbi knows `malloc` allocates; whether this platform's `malloc` can also block is not something it can read from the sources: INCOMPLETE_EFFECT_CONTRACT.",
+      "why": "the profile forbids `block` and `wait`, not allocation. koichiro knows `malloc` allocates; whether this platform's `malloc` can also block is not something it can read from the sources: INCOMPLETE_EFFECT_CONTRACT.",
       "verdict": "not accepted (unverified): INCOMPLETE_EFFECT_CONTRACT",
       "files": [
         {
@@ -229,7 +229,7 @@ export const SAFETY_FINDINGS: Record<string, SafetyEntry> =
     "intent": "mask interrupts inside a checked function",
     "title": "Inline assembly in a checked call closure",
     "A": {
-      "why": "the handler contains inline assembly. kenbi does not read what assembly does, so the obligation is unverified rather than passed: UNSUPPORTED_EFFECT_MODEL.",
+      "why": "the handler contains inline assembly. koichiro does not read what assembly does, so the obligation is unverified rather than passed: UNSUPPORTED_EFFECT_MODEL.",
       "verdict": "not accepted (unverified): UNSUPPORTED_EFFECT_MODEL",
       "files": [
         {
@@ -414,7 +414,7 @@ export const SAFETY_FINDINGS: Record<string, SafetyEntry> =
     "intent": "register a device callback",
     "title": "Something that is not a named function is stored in a function pointer that has a contract",
     "A": {
-      "why": "the field has a contract, and the sources store the result of `pick_reader()` in it. That is not a function kenbi can name, so the contract cannot be checked against it: CONTRACT_STORE_UNKNOWN.",
+      "why": "the field has a contract, and the sources store the result of `pick_reader()` in it. That is not a function koichiro can name, so the contract cannot be checked against it: CONTRACT_STORE_UNKNOWN.",
       "verdict": "not accepted (unverified): CONTRACT_STORE_UNKNOWN",
       "files": [
         {
@@ -473,7 +473,7 @@ export const SAFETY_FINDINGS: Record<string, SafetyEntry> =
     "intent": "rely on contracts for functions without source",
     "title": "A result rests on a contract whose assumption the project has not accepted",
     "A": {
-      "why": "the contracts for `board_ack` and `board_trace` are assumptions: kenbi cannot check them without the functions' bodies. The project file accepts none, so nobody has taken responsibility for them: UNACCEPTED_ASSUMPTION.",
+      "why": "the contracts for `board_ack` and `board_trace` are assumptions: koichiro cannot check them without the functions' bodies. The project file accepts none, so nobody has taken responsibility for them: UNACCEPTED_ASSUMPTION.",
       "verdict": "not accepted (conditional): UNACCEPTED_ASSUMPTION",
       "files": [
         {

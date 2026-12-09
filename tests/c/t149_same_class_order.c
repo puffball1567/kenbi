@@ -4,7 +4,7 @@
 // `b->lock`, both class account_lock), acquiring them without a canonical order risks an AB-BA
 // deadlock: thread 1 does transfer(x,y), thread 2 does transfer(y,x), each grabs one and waits on
 // the other. The discipline that makes it safe is a canonical ADDRESS order — lock the lower-
-// addressed instance first, established by an `if (a < b)` guard. kenbi GATES it: holding two
+// addressed instance first, established by an `if (a < b)` guard. koichiro GATES it: holding two
 // same-class instances is RED unless the path proves `firstBase < secondBase`. This needs struct-
 // FIELD `@lock_class` (stage 3): the lock keys by INSTANCE (`<base>::lock`) but carries the class,
 // so two instances are recognised as a same-class pair rather than one conflated key.
@@ -44,7 +44,7 @@ void transfer_bad(account *a, account *b, int amt) {
 }
 
 // (3) RED: a guard is present but the order is BACKWARDS — in the `a < b` branch it locks the
-// HIGHER-addressed `b` first, defeating the discipline. kenbi checks the direction, not just the
+// HIGHER-addressed `b` first, defeating the discipline. koichiro checks the direction, not just the
 // presence of a comparison (both branches are wrong here).
 void transfer_wrongorder(account *a, account *b, int amt) {
   if (a < b) {

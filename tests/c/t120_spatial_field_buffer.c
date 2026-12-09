@@ -1,6 +1,6 @@
 // @spatial
 // SPATIAL field-direct buffer sink: a fixed-size array MEMBER `s->buf[N]` is a buffer
-// like any other — parsers and protocol code index through a struct constantly. kenbi
+// like any other — parsers and protocol code index through a struct constantly. koichiro
 // reads the member's array size and checks the index / length against it, for both the
 // subscript sink (`s->buf[i]`) and the libc length sink (`memcpy(s->buf, …)`).
 #include <string.h>

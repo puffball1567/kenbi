@@ -1,7 +1,7 @@
-// @kenbi
+// @koichiro
 /* STATE C — the caller USES the buffer while it is still live, THEN hands it to `release` (which
    @frees it). The buffer is never touched after it is freed. GREEN. This header is >6 lines so
-   @kenbi binds FILE-LEVEL and covers both functions.
+   @koichiro binds FILE-LEVEL and covers both functions.
    CWE: 416 Use After Free — fixed: use precedes the hand-off that frees.
    Padding line seven. */
 #include <stdlib.h>

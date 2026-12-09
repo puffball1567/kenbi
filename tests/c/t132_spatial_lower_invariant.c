@@ -2,7 +2,7 @@
 // SPATIAL lower-bound INVARIANTS (C2): a signed field used as a sentinel (-1 or a valid
 // index) is bounded BELOW by a DECLARED data-structure invariant `@invariant(field >= c)`,
 // symmetric to the upper `@invariant(field < size)`. A `!= -1` guard lifts the known
-// `>= -1` to `>= 0` at the access (a `!= c` guard raises a known `>= c` to `>= c+1`). kenbi
+// `>= -1` to `>= 0` at the access (a `!= c` guard raises a known `>= c` to `>= c+1`). koichiro
 // verifies every write preserves the lower invariant — a write it cannot show preserves it
 // is INVARIANT_NOT_MAINTAINED. A field may carry BOTH an upper and a lower invariant; one
 // `@maintains` checks every invariant on the field.

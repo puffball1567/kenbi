@@ -137,10 +137,10 @@ DMA 送信のような読み取り側を `read`、受信のような書き込み
 
 ```sh
 # read 借用: 転送中の CPU 読み取りが可能。両関数 conditional、終了コード 0
-kenbi --format=json --safety=demo/safety/async-transmit.project.json
+koichiro --format=json --safety=demo/safety/async-transmit.project.json
 
 # write 借用: 転送中の CPU 読み取りは競合。全体 violation、終了コード 1
-kenbi --format=json --safety=demo/safety/async-receive.project.json
+koichiro --format=json --safety=demo/safety/async-receive.project.json
 ```
 
 完了後にアクセスする `completed` はどちらでも成立する。

@@ -1,4 +1,4 @@
-## Core IR for the kenbi walking-skeleton.
+## Core IR for the koichiro walking-skeleton.
 ##
 ## This hand-built IR is a deliberate stand-in for what libclang will later
 ## produce from real C/C++ source. The analysis engine (analyze.nim) is
@@ -8,7 +8,7 @@
 import std/[tables, sets, json]
 
 const offsetUnknown* = high(int)
-  ## A pointer-offset step, or a running total, that kenbi cannot evaluate — an advance by a
+  ## A pointer-offset step, or a running total, that koichiro cannot evaluate — an advance by a
   ## non-constant amount, or two incoming paths that disagree. Carried in `Stmt.off` on an
   ## `ikInterior` step and absorbing into the engine's per-path total, which then never returns
   ## to 0: a later `p -= n` cannot be SHOWN to undo the `p += n` before it, and guessing that it
@@ -18,7 +18,7 @@ type
   InstrKind* = enum
     ikAlloc      ## <var> := alloc(<resource>)
     ikCopy       ## <dst> := <src>           (pointer copy / alias to same origin)
-    ikRealloc    ## a realloc assignment kenbi cannot model as a plain allocator. Two forms,
+    ikRealloc    ## a realloc assignment koichiro cannot model as a plain allocator. Two forms,
                  ## distinguished by whether `bKey` (the source) is present:
                  ##  * SELF-reassign `p = realloc(p, n)` (bKey empty, aKey = the var): on OOM the
                  ##    NULL result overwrites the ONLY handle to the original block, which then
@@ -29,7 +29,7 @@ type
                  ##    That model cannot see the failure path (q NULL, original retained via p),
                  ##    and flat analysis cannot verify the reconciliation without the success /
                  ##    null-check correlation across a join. So without a `@realloc` vouch on the
-                 ##    line it is REALLOC_UNVERIFIED (default-red); with the vouch kenbi trusts the
+                 ##    line it is REALLOC_UNVERIFIED (default-red); with the vouch koichiro trusts the
                  ##    reconciliation and still verifies the block is freed exactly once.
     ikInterior   ## <dst> := <src> + <off>   (interior pointer into the origin)
     ikLocalAddr  ## <dst> := &<local> / a local array — <dst> points into the
@@ -56,9 +56,9 @@ type
     ikObligation ## <var> (a `@frees` param) enters owning an obligation to free it
     ikBorrow     ## <var> (a `@borrows` param) enters as a borrowed (non-owning)
                  ## reference: it must not be freed (BORROW_FREED) and is never a leak
-    ikUnsupportedGoto ## a `goto` whose control flow kenbi cannot statically verify even
+    ikUnsupportedGoto ## a `goto` whose control flow koichiro cannot statically verify even
                  ## with the join-merge model: a *backward* jump (a goto-loop), a jump to a
-                 ## label kenbi does not model (nested inside an if/loop), or a *computed* /
+                 ## label koichiro does not model (nested inside an if/loop), or a *computed* /
                  ## indirect goto with no static target. The front-end emits this instead of
                  ## silently dropping the jump (which would be a soundness hole — a free
                  ## reached only via the jump becomes invisible). In covered scope the engine
@@ -74,23 +74,23 @@ type
                  ## to the loop's back edge (the fixpoint head). A `continue` inside a
                  ## switch targets the enclosing loop, not the switch.
     ikGoto       ## a *forward* `goto <label>` (operand `a` = the target label name) that
-                 ## kenbi CAN model: control transfers to a top-level label later in the
+                 ## koichiro CAN model: control transfers to a top-level label later in the
                  ## function. The engine deposits the current ownership state into the
                  ## target label's join bucket and ends this straight-line path; the label
                  ## merges every incoming goto state with the fall-through (join-merge), so
                  ## the C cleanup-ladder idiom (`if(!p) goto fail; ... fail: free(...)`) is
                  ## analysed soundly. A goto that is NOT a modelable forward jump is lowered
                  ## as ikUnsupportedGoto instead (the whole function falls back to refusal).
-    ikUnaccountedFree ## a deallocator is called on a pointer whose ownership kenbi cannot
+    ikUnaccountedFree ## a deallocator is called on a pointer whose ownership koichiro cannot
                  ## account for: it is not a tracked allocation / @owns result, not a
                  ## contracted parameter — e.g. a local assigned from `*dataPtr` (an
                  ## out-parameter) or from a factory call with no `@owns`. In covered
                  ## scope this is UNCONTRACTED_RELEASE (default-red): declare where the
                  ## pointer comes from (@mem / @owns / @frees / @borrows) or @unsafe.
                  ## Generalises ikIncomingPtr's param case to any untracked release, so a
-                 ## free kenbi can't see no longer slips (a soundness hole: an unseen
+                 ## free koichiro can't see no longer slips (a soundness hole: an unseen
                  ## free can't be caught as a double-free even once correctly annotated).
-    ikIncomingPtr ## <var> is a pointer PARAMETER with NO ownership contract. kenbi does
+    ikIncomingPtr ## <var> is a pointer PARAMETER with NO ownership contract. koichiro does
                  ## not know whether this function owns it, so: using / passing it is
                  ## fine and it is never a leak (the caller owns it), but FREEING it is
                  ## UNCONTRACTED_RELEASE (default-red, the intake-side boundary symmetric
@@ -104,7 +104,7 @@ type
                  ## exit. Owned origin — `std::move` moves it out (later use = USE_AFTER_MOVE,
                  ## second move = DOUBLE_MOVE) — but never a leak (the dtor frees). `b` = the
                  ## class name (the declared resource). The RAII release is the guarantee
-                 ## kenbi trusts, declared by `@raii`, not inferred from the class body.
+                 ## koichiro trusts, declared by `@raii`, not inferred from the class body.
     ikRaiiMove   ## <b> := std::move(<a>) between owners of the SAME class (`T y = std::move(x)`,
                  ## `y = std::move(x)`, field-wise for a struct of owners): the resource stays
                  ## in view — <b> now holds it (aliased to <a>'s origin, so a borrow taken from
@@ -140,11 +140,11 @@ type
                  ## into that site rather than an exit; the sites are listed in `bKey`, one
                  ## `id:line` per comma-separated entry, `line` bounding the locals the jump
                  ## leaves (those declared after it); 8 the jump's target is not declared, so
-                 ## kenbi cannot tell (UNKNOWN_LONGJMP_TARGET); 16 the jump leaves for a target
+                 ## koichiro cannot tell (UNKNOWN_LONGJMP_TARGET); 16 the jump leaves for a target
                  ## other than the function declares (`cKey` = "declared<TAB>actual"); 32 the
                  ## jump may ALSO leave the function — no landing site on its jmp_buf is
                  ## certain to have run before it.
-    ikSetjmp     ## a call to `setjmp` / `sigsetjmp` in a form kenbi does not model (anything
+    ikSetjmp     ## a call to `setjmp` / `sigsetjmp` in a form koichiro does not model (anything
                  ## but the whole condition of an `if` or `switch`, or inside a `try`): refused.
     ikUniqueCheck ## EXCLUSIVITY at a call: the callee declares parameter `cKey` (`callee|param`)
                  ## `@unique`, this call passes `a` (key `aKey`) for it and `b` (key `bKey`) as
@@ -205,13 +205,13 @@ type
                  ## is the standard defensive idiom: flagging the next release as a double free
                  ## would accuse correct code. Any later rebinding (an allocation, a copy) ends
                  ## it.
-    ikRebind     ## <var> is ASSIGNED something kenbi cannot place — a pointer read out of an
+    ikRebind     ## <var> is ASSIGNED something koichiro cannot place — a pointer read out of an
                  ## untracked field (`nxt = cur->next`, the intrusive-list step), the result of
                  ## an uncontracted call, any RHS none of the binding forms above recognised.
                  ## The handle stops naming whatever it named before. Without this the old
                  ## binding SURVIVED the assignment, so the variable kept the identity of a
                  ## resource it no longer points at: the next release read as a DOUBLE_FREE and
-                 ## every later dereference as a USE_AFTER_FREE — kenbi accusing correct code of
+                 ## every later dereference as a USE_AFTER_FREE — koichiro accusing correct code of
                  ## the very bug it exists to find (5 such claims on one 30-line linked-list
                  ## prune, 8 in ImageMagick's segment.c). Not silence: the origin it dropped is
                  ## still owed by someone (an orphaned one is a LEAK at exit) and the handle is
@@ -219,7 +219,7 @@ type
                  ## default-red question "where did this come from?", which a contract answers.
     ikLinkRead   ## <a> := <b>-><link>   — a walk step along the declared `link:` field of a
                  ## resource that is an intrusive collection. <a> becomes a CURSOR on the same
-                 ## collection: the same origin, so the walk is not a handle kenbi cannot place
+                 ## collection: the same origin, so the walk is not a handle koichiro cannot place
                  ## (ikRebind), and not a second object either. `cKey` carries the field name
                  ## the source wrote, so the engine can check it against what the base's
                  ## resource actually declares — a `next` field on some unrelated struct is a
@@ -237,7 +237,7 @@ type
                  ## every iteration is not a double free of one object — and the release does
                  ## discharge the element the container was holding. Emitted at the top of a
                  ## range-for body over a container that holds an owned element.
-    ikUnsupportedConstruct ## a statement kenbi does not model whose subtree CONTAINS an
+    ikUnsupportedConstruct ## a statement koichiro does not model whose subtree CONTAINS an
                  ## allocation or a release (a lambda body, a Windows `__try`, a statement
                  ## expression …). Dropping it silently would hide that free / alloc — the
                  ## false-GREEN failure — so the front-end emits this instead and the engine
@@ -269,7 +269,7 @@ type
                  ## do not leak at scope exit. Discharges a self-evident whole-struct transfer; an
                  ## UNrecognised container escape stays default-red (its owned field leaks — declare
                  ## the transfer). `aKey` = the base var key.
-    ikEscapeCallFrees ## like ikEscapeCall, but kenbi can SEE the callee's body
+    ikEscapeCallFrees ## like ikEscapeCall, but koichiro can SEE the callee's body
                  ## frees this argument (no @frees contract is declared, though).
                  ## Still UNCONTRACTED_ESCAPE (default-red — declare @frees), and the
                  ## engine additionally marks the pointer "maybe-freed" so a later
@@ -278,7 +278,7 @@ type
                  ## @frees is written, which makes it a confident DOUBLE_FREE).
     ikEscapeCall ## <var> is passed as an argument to an *uncontracted* callee <b>
                  ## (no @frees / @borrows / @moves contract, not a known-safe libc
-                 ## borrow). kenbi cannot verify whether the callee frees / borrows /
+                 ## borrow). koichiro cannot verify whether the callee frees / borrows /
                  ## stores it, so it must NOT silently infer a borrow (that would
                  ## bless a hidden free = a false-negative double-free). The engine
                  ## decides by ownership: an owned arg here is UNCONTRACTED_ESCAPE
@@ -292,7 +292,7 @@ type
                  ## spatial pass requires <a> to be VALIDATED (a runtime bound check is
                  ## present on the path: an if-guard / loop-cond / `%` / clamp / mask /
                  ## marked validator); an unvalidated value here is UNVALIDATED_INDEX
-                 ## (default-red). kenbi confirms a check EXISTS — it never proves a
+                 ## (default-red). koichiro confirms a check EXISTS — it never proves a
                  ## check unnecessary in order to remove it; what it establishes is that
                  ## the check physically exists.
     ikValidate   ## SPATIAL: value <a> becomes VALIDATED here (a bound check produced it:
@@ -321,13 +321,13 @@ type
                  ## for `<=`, 0 for `<`; +2 when the `q` argument is unsigned. Every call must
                  ## establish the relation: the same variable on both sides, a bound on the
                  ## path (followed through the caller's own invariants), or constants.
-                 ## `a` = "@opaque": an argument kenbi cannot read.
+                 ## `a` = "@opaque": an argument koichiro cannot read.
     ikArgLowCheck ## INVARIANT at a call: the callee <b> declares `@invariant(<bKey> >= off)` on
                  ## its parameter <bKey>, and this call passes <a> (+ `off2`) for it. The
                  ## declaration is the callee's assumption, so every call must establish it:
                  ## the argument is shown `>= off` by a check on the path, its own declared
                  ## invariant, or its unsigned type (`cKey` = "u"). `cKey` = "@const": a constant
-                 ## below the limit; "@opaque": an argument kenbi cannot read.
+                 ## below the limit; "@opaque": an argument koichiro cannot read.
     ikLowBound   ## SPATIAL (lower bound): scalar value <a> is known `>= off` on the path —
                  ## from a constant initializer (`i = 0`) or, inserted by the loop lowering,
                  ## a `>= 0` loop condition. Index sinks require a SIGNED index to have a
@@ -368,7 +368,7 @@ type
                  ## `field <= size` iff k <= 0). An unverifiable RHS is
                  ## INVARIANT_NOT_MAINTAINED (declare-don't-infer: never assumed). `a`/`aKey`
                  ## = field, `b`/`bKey` = size operand, `cKey` = the RHS term's key (""=a
-                 ## pure constant, "@opaque"=RHS kenbi cannot read as a linear form),
+                 ## pure constant, "@opaque"=RHS koichiro cannot read as a linear form),
                  ## `off` = the RHS constant offset (`rhs = cKey + off`), `off2` packs the
                  ## relation in bit0 (0=`<`, 1=`<=`) and size-is-unsigned in bit1.
     ikLowInvariantCheck ## INVARIANT (C2 — the LOWER bound, symmetric to ikMaintainsCheck /
@@ -400,7 +400,7 @@ type
     ikInitWrite  ## INIT (definite-assignment): the local `aKey` becomes DEFINITELY ASSIGNED
                  ## here — a plain `v = …`,
                  ## a compound `v += …` (after its read), `v++`, or `&v` (address taken; a
-                 ## callee may initialise it, so kenbi assumes assigned — conservative toward
+                 ## callee may initialise it, so koichiro assumes assigned — conservative toward
                  ## no false positive). Adds it to the assigned-set.
     ikVariantAccess ## TYPE-CONFUSION sink: a read/write of a tagged-union member declared
                  ## `@variant(member : tag == value)` — `aKey`/`a` = the member, `bKey`/`b` = the
@@ -417,7 +417,7 @@ type
                  ## `@guarded_by(field: lock)` — `aKey`/`a` = the accessed field, `bKey`/`b` =
                  ## the lock that must be HELD. In thread-safe-covered scope the concurrency
                  ## pass requires `bKey` to be in the held-set on this path; an access without
-                 ## the lock held is UNGUARDED_ACCESS (default-red — a data race). kenbi confirms
+                 ## the lock held is UNGUARDED_ACCESS (default-red — a data race). koichiro confirms
                  ## a lock is demonstrably held, never that one is unnecessary. No-op elsewhere.
     ikRequiredLockCall ## CONCURRENCY sink: a call to a callee declared `@requires_lock(m)` —
                  ## `a` = the callee name (for the message), `b` = the required lock's display.
@@ -717,7 +717,7 @@ type
     ownerId*: string
     linkId*: string      ## `link: <field>` — this resource is a NODE of an intrusive
                          ## collection whose elements are chained through that field
-                         ## (`cur->next`). Declaring it is what lets kenbi read a walk
+                         ## (`cur->next`). Declaring it is what lets koichiro read a walk
                          ## (`cur = cur->next`) as another element of the same collection
                          ## instead of an object it cannot place, and what makes a release
                          ## in the walk an ELEMENT removal rather than a release of "the"
@@ -814,9 +814,9 @@ type
     ## against. A contract overlay is useless to a consumer without this: contracts describe a
     ## particular version built a particular way, and "these contracts apply here" is a claim
     ## like any other — declared, then checked as far as it can be.
-    ##   * `version` is DECLARED only. kenbi cannot read a library's version out of the source,
+    ##   * `version` is DECLARED only. koichiro cannot read a library's version out of the source,
     ##     so it is reported as declared and never as verified.
-    ##   * `requires` IS checked, against the compile line kenbi was given: a requirement the
+    ##   * `requires` IS checked, against the compile line koichiro was given: a requirement the
     ##     build contradicts is an error (the contracts may not describe this build at all), one
     ##     the compile line does not mention is reported as unverified, never as satisfied.
     name*, version*, file*: string
@@ -826,9 +826,9 @@ type
     unverified*: seq[string]     ## requirement names the compile line does not settle
 
   ContractDecl* = object
-    ## ONE ownership contract kenbi resolved onto ONE function declaration, recorded so the
-    ## contract *surface* of a library can be published (`kenbi --emit-contracts`) next to
-    ## what kenbi was actually able to verify about the implementation behind it.
+    ## ONE ownership contract koichiro resolved onto ONE function declaration, recorded so the
+    ## contract *surface* of a library can be published (`koichiro --emit-contracts`) next to
+    ## what koichiro was actually able to verify about the implementation behind it.
     ##
     ## Both declaration forms land here — the inline `@frees(p)` above a prototype and the
     ## by-name `@contract F { frees: p }` from an overlay — because a consumer reading the
@@ -842,7 +842,7 @@ type
     file*: string      ## the declaration the contract binds to
     line*: int
     hasBody*: bool     ## this run saw an IMPLEMENTATION of the function, not just a prototype.
-                       ## A contract whose body kenbi never saw can only ever be published as
+                       ## A contract whose body koichiro never saw can only ever be published as
                        ## *declared* — there is nothing here to have verified it against.
     viaOverlay*: bool  ## declared by `@contract F { … }` in a comment-only overlay rather than
                        ## inline above the declaration. Recorded because it says who wrote the
@@ -936,14 +936,14 @@ type
                                  ## exists precisely to release the graph. Declared, not
                                  ## inferred from the name.
     escapesLines*: HashSet[int]  ## lines carrying `@escapes` — a declared ownership hand-off out
-                                 ## of kenbi's view (to external code / a system boundary): the
+                                 ## of koichiro's view (to external code / a system boundary): the
                                  ## store's ESCAPE_UNCHECKED is suppressed (narrow, unlike @unsafe)
     reallocLines*: HashSet[int]  ## lines carrying `@realloc` — the author declares this fresh-dest
                                  ## `q = realloc(p, n)` reconciles the result with the original handle
-                                 ## on the failure path (the `if (q) p = q;` idiom). kenbi cannot
+                                 ## on the failure path (the `if (q) p = q;` idiom). koichiro cannot
                                  ## verify that reconciliation flatly (it needs the realloc-success /
                                  ## null-check correlation across a join), so it is VOUCHED here; with
-                                 ## the vouch kenbi still verifies the block is freed exactly once
+                                 ## the vouch koichiro still verifies the block is freed exactly once
                                  ## (leak / double-free). Without it a fresh-dest realloc is
                                  ## REALLOC_UNVERIFIED (default-red). Self-reassign is never vouched
                                  ## by this — it is unconditionally broken (REALLOC_SELF_REASSIGN).
@@ -951,32 +951,32 @@ type
     contractPackages*: seq[ContractPackage] ## `@contracts_for` declarations seen in this TU
     contracts*: seq[ContractDecl] ## every ownership contract resolved onto a declaration in
                                  ## this TU — the publishable contract surface (see
-                                 ## `kenbi --emit-contracts`). Analysis does not read this;
+                                 ## `koichiro --emit-contracts`). Analysis does not read this;
                                  ## it is a record of what was declared, kept so the declared
                                  ## set can be shipped without re-deriving it from comments.
-    # --- coverage / opt-in (`@kenbi`)
-    coveredFuncs*: HashSet[string] ## function names opted into kenbi discipline
-                                 ## (a `@kenbi` marker above the function)
-    allCovered*: bool            ## a file-level `@kenbi` marker covers every function
+    # --- coverage / opt-in (`@koichiro`)
+    coveredFuncs*: HashSet[string] ## function names opted into koichiro discipline
+                                 ## (a `@koichiro` marker above the function)
+    allCovered*: bool            ## a file-level `@koichiro` marker covers every function
     coveredBlocks*: seq[tuple[file: string, first, last: int]]
-                                 ## `@kenbi` above a STATEMENT inside a function body covers
+                                 ## `@koichiro` above a STATEMENT inside a function body covers
                                  ## that block only: adoption at the granularity a large
                                  ## function actually gets cleaned up in. The findings inside
                                  ## the line range are kept even though the function around
                                  ## them is not adopted — and the function does NOT become
                                  ## `adopted`, because the rest of it is still unchecked and
                                  ## the coverage numbers must not say otherwise.
-    hasKenbiMarker*: bool        ## any `@kenbi` marker present. When false the file is
+    hasKoichiroMarker*: bool        ## any `@koichiro` marker present. When false the file is
                                  ## un-adopted: analyze treats it as all-covered (a
                                  ## single-file / fixture check), so opt-in is what a
                                  ## marker turns ON, not a global default flip.
     # --- spatial (bounds) coverage — a SEPARATE opt-in axis (`@spatial`). Independent
-    # of `@kenbi` so temporal-only files are never bounds-checked (no false positives on
+    # of `@koichiro` so temporal-only files are never bounds-checked (no false positives on
     # ubiquitous array indexing); a file/function opts in explicitly.
     spatialFuncs*: HashSet[string] ## functions with a `@spatial` marker
     spatialAll*: bool              ## a file-level `@spatial` marker covers every function
     # --- concurrency (lock discipline) coverage — a SEPARATE opt-in axis (`@threadsafe`).
-    # Independent of `@kenbi`/`@spatial` so non-concurrent files are never lock-checked; a
+    # Independent of `@koichiro`/`@spatial` so non-concurrent files are never lock-checked; a
     # `@guarded_by(field: lock)` access without the lock held gates only when opted in.
     concurrentFuncs*: HashSet[string] ## functions with a `@threadsafe` marker
     concurrentAll*: bool              ## a file-level `@threadsafe` marker covers every function
@@ -1050,7 +1050,7 @@ proc relined*(s: Stmt, ln: int): Stmt =
   else: discard
 
 # The instructions that give an assignment target a NEW identity. Lowering an assignment that
-# produced none of these for the target means the RHS was a shape kenbi cannot place, so the
+# produced none of these for the target means the RHS was a shape koichiro cannot place, so the
 # target is UNBOUND (ikRebind) rather than left naming what it named before; the engine uses
 # the same set to decide when a handle stops being of unknown provenance.
 const bindingInstrs* = {

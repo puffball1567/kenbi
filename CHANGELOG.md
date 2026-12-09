@@ -1,11 +1,30 @@
 # Changelog
 
-All notable changes to kenbi are recorded here. The format follows
+All notable changes to koichiro are recorded here. The project was named kenbi up to 0.3.4;
+entries up to that release use the name of their time. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/); before 1.0 the interfaces, the annotation vocabulary
 and the JSON output may change in any minor version.
 
 ## [Unreleased]
+
+### Changed
+
+- **The project is renamed from kenbi to koichiro.** Everything that carried the old name
+  carries the new one:
+  - the executable is `koichiro` (`koichiro.exe`), and the release archives are
+    `koichiro-<version>-<target>`;
+  - the opt-in marker is `// @koichiro` (`// @koichiro file`). A file that still has a `@kenbi`
+    marker is refused with a message that names the new spelling, rather than read as a file
+    without a marker;
+  - the environment variables are `KOICHIRO_LIBCLANG`, `KOICHIRO_BIN` and
+    `KOICHIRO_TIMEOUT_MS`;
+  - the MCP server is `koichiro-mcp`, and the nimble package is `koichiro`;
+  - the repository is `github.com/puffball1567/koichiro`. Links to the old address are
+    redirected.
+
+  To move a project over: replace `@kenbi` with `@koichiro` in its comments, and the command
+  and variable names in its scripts and CI.
 
 ### Fixed
 
@@ -351,14 +370,14 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.4...HEAD
-[0.3.4]: https://github.com/puffball1567/kenbi/compare/v0.3.3...v0.3.4
-[0.3.3]: https://github.com/puffball1567/kenbi/compare/v0.3.2...v0.3.3
-[0.3.2]: https://github.com/puffball1567/kenbi/compare/v0.3.1...v0.3.2
-[0.3.1]: https://github.com/puffball1567/kenbi/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/puffball1567/kenbi/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/puffball1567/kenbi/compare/v0.1.3...v0.2.0
-[0.1.3]: https://github.com/puffball1567/kenbi/compare/v0.1.2...v0.1.3
-[0.1.2]: https://github.com/puffball1567/kenbi/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/puffball1567/kenbi/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/puffball1567/kenbi/releases/tag/v0.1.0
+[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/puffball1567/koichiro/compare/v0.3.3...v0.3.4
+[0.3.3]: https://github.com/puffball1567/koichiro/compare/v0.3.2...v0.3.3
+[0.3.2]: https://github.com/puffball1567/koichiro/compare/v0.3.1...v0.3.2
+[0.3.1]: https://github.com/puffball1567/koichiro/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/puffball1567/koichiro/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/puffball1567/koichiro/compare/v0.1.3...v0.2.0
+[0.1.3]: https://github.com/puffball1567/koichiro/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/puffball1567/koichiro/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/puffball1567/koichiro/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/puffball1567/koichiro/releases/tag/v0.1.0

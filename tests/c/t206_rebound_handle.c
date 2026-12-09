@@ -1,10 +1,10 @@
 #include <stdlib.h>
-// A HANDLE ASSIGNED SOMETHING KENBI CANNOT PLACE STOPS NAMING WHAT IT NAMED BEFORE. Every
+// A HANDLE ASSIGNED SOMETHING KOICHIRO CANNOT PLACE STOPS NAMING WHAT IT NAMED BEFORE. Every
 // binding form recognises one shape of right-hand side; anything else — a pointer read out of
 // an untracked field (`cur = cur->next`), the result of an uncontracted call — used to emit
 // nothing at all, which silently left the variable naming a resource it no longer points at.
 // The next release then read as a DOUBLE_FREE and every later dereference as a USE_AFTER_FREE:
-// kenbi accusing correct code of the very bug it exists to find. Now the handle is unbound, and
+// koichiro accusing correct code of the very bug it exists to find. Now the handle is unbound, and
 // releasing it asks the default-red question instead.
 
 typedef struct S { char *buf; struct S *next; } S;
@@ -13,7 +13,7 @@ void use(char *s);
 static char *source(void);
 
 // a field read is a different object: the release that follows is not a second release of the
-// first allocation, it is a release kenbi cannot account for
+// first allocation, it is a release koichiro cannot account for
 static void rebound_from_field(S *s) {
   /* @mem t::a { free: free, owner: p } */
   char *p = malloc(8);
@@ -52,7 +52,7 @@ static void try_then_fallback(int n) {
 }
 
 // ...but a SECOND release through such a handle is still surfaced — as the possible double
-// free it is, not as a verdict kenbi cannot back
+// free it is, not as a verdict koichiro cannot back
 static void ambiguous_released_twice(int n) {
   /* @mem t::e { free: free, owner: t } */
   char *t = malloc(8);

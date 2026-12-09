@@ -1,6 +1,6 @@
 // @spatial
 /* STATE C — the guard leaves headroom: `count < cap` means count++ reaches at most cap, so
-   `count <= cap` is preserved. kenbi verifies the @maintains claim. GREEN. */
+   `count <= cap` is preserved. koichiro verifies the @maintains claim. GREEN. */
 /* CWE: 1284 Improper Validation of Specified Quantity — fixed with a strict `< cap` guard. */
 struct Pool { int count; };
 

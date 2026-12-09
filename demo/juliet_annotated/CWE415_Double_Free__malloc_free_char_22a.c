@@ -1,14 +1,14 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated (the bug is still here). CROSS-FILE (variant 22):
    the allocation and first free are here in 22a; the sink that frees again lives
-   in 22b. The honest contract is declared on the PROTOTYPE the caller sees (kenbi
+   in 22b. The honest contract is declared on the PROTOTYPE the caller sees (koichiro
    analyses each file independently, so the cross-file contract rides the
    declaration). With badSink declared @frees, bad()'s free(data) + badSink(data)
    is a DOUBLE_FREE proven across the file boundary.
      - badSink / goodG2BSink free their argument   -> @frees(data)
      - goodB2G1Sink / goodB2G2Sink never free it    -> @borrows(data)
    NOTE: goodB2G1/goodB2G2 free data and then pass that freed pointer to a borrowing
-   sink — kenbi flags USE_AFTER_FREE on the freed-pointer value (UB per C11 6.2.4),
+   sink — koichiro flags USE_AFTER_FREE on the freed-pointer value (UB per C11 6.2.4),
    stricter than Juliet but defensible. goodG2B (no local free, sink frees) is GREEN. */
 /* TEMPLATE GENERATED TESTCASE FILE  CWE415_Double_Free__malloc_free_char_22a.c */
 

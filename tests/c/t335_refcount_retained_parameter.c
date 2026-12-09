@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: a share a function takes on a parameter it borrows is its own. The
 // caller's share keeps the object alive for the call; it does not stand in for the one the
 // function took, which has to be given back on every path like any other.

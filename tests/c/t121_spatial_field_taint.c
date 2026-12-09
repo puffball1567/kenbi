@@ -1,6 +1,6 @@
 // @spatial
 // SPATIAL field taint: a field READ used as an index / length is an untrusted value,
-// like a parameter — a parser reads offsets and lengths straight out of a struct. kenbi
+// like a parameter — a parser reads offsets and lengths straight out of a struct. koichiro
 // now tracks the field by its path, so `buf[s->idx]` / `memcpy(dst, src, s->len)` are
 // real sinks (default-red) that a guard on the SAME field validates. This closes the
 // silent gap where a field-read value reached a sink unchecked.

@@ -2,7 +2,7 @@
 /* STATE B — a bound guard is now PRESENT, but it is OVERFLOW-UNSAFE (the everyday-looking
    parser check). `pos + 5 <= len` computes `pos + 5` on the untrusted `pos`, which WRAPS for
    an unsigned value near the maximum (pos = 0xFFFFFFFE => pos+5 == 3 <= len passes) while the
-   4-byte read at `buf + pos + 1` is ~4 GB out of range. kenbi judges the check ITSELF, not
+   4-byte read at `buf + pos + 1` is ~4 GB out of range. koichiro judges the check ITSELF, not
    its mere presence: INAPPROPRIATE_BOUND. You cannot guard your way out with a wrap-prone
    check — it must STILL be RED. */
 /*

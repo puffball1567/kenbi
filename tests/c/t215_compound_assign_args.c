@@ -2,7 +2,7 @@
 // A CALL ON THE RIGHT OF A COMPOUND ASSIGNMENT STILL PASSES ITS ARGUMENTS. C accumulates a
 // status flag while building a cache — `status &= AppendValueToLinkedList(cache, entry);` is how
 // ImageMagick's log, coder, colour and magic registries are all built — and the arguments of a
-// call in that position were not lowered at all. So the hand-off went unreported (kenbi never
+// call in that position were not lowered at all. So the hand-off went unreported (koichiro never
 // asked what the container does with the object) and the pointer looked abandoned: a false LEAK,
 // at the allocation, for memory that had just been given away. The plain-statement and
 // simple-assignment forms of the same call were handled; only this one was not.

@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE C — the buffer is held by a unique_ptr: the unwinding itself releases it, so `process`
    may throw freely (alternatively, prove it cannot: declare it `noexcept` or vouch `@nothrow`).
    GREEN. */

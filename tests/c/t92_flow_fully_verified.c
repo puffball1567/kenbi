@@ -1,6 +1,6 @@
-// @kenbi
+// @koichiro
 #include <stdlib.h>
-// Fully verified flow: a file-level @kenbi covers every function. `handler` hands
+// Fully verified flow: a file-level @koichiro covers every function. `handler` hands
 // its buffer to `consume`, which declares @borrows AND whose body is covered + clean
 // (it only reads, never frees -> honours the contract). The contracted closure is
 // fully covered, so there is no trusted residue: both functions are verified and the

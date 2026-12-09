@@ -1,10 +1,10 @@
 <!--
-  Copy this to .github/copilot-instructions.md in a repo that uses kenbi.
+  Copy this to .github/copilot-instructions.md in a repo that uses koichiro.
   Thin grounding for GitHub Copilot; the full guidance is integrations/agent/SKILL.md.
 -->
-# Copilot instructions — kenbi memory safety (C/C++)
+# Copilot instructions — koichiro memory safety (C/C++)
 
-This repository is checked by **kenbi**, an annotation-driven static
+This repository is checked by **koichiro**, an annotation-driven static
 memory-safety checker. When you generate or edit C/C++ that manages memory or
 acquire/release resources, follow its conventions:
 
@@ -22,10 +22,10 @@ acquire/release resources, follow its conventions:
   deallocator, nullability, guarding lock). The annotation is checked; a prose copy
   is not, and drifts from the code.
 
-The deterministic kenbi checker — not Copilot — decides what is safe. Generate
-code and annotations that will *pass* `kenbi`; do not assert safety in comments.
+The deterministic koichiro checker — not Copilot — decides what is safe. Generate
+code and annotations that will *pass* `koichiro`; do not assert safety in comments.
 
-**Advisory findings (severity `advisory`).** kenbi also surfaces intent it does
+**Advisory findings (severity `advisory`).** koichiro also surfaces intent it does
 *not* decide statically — concurrency and locking — for you to review:
 `@guarded_by(<lock>)`, `@requires_lock(<lock>)`, `@acquires(<lock>)`,
 `@releases(<lock>)`, `@lock_order(<a> < <b>)`, and `@llm <freeform>` for anything
@@ -36,7 +36,7 @@ is a declared deadlock). Report a concrete scenario if violated. Details in
 
 **Fixing a finding.** Fix the code, or declare intent that is true. Do not add
 `@unsafe`, remove a marker, or declare something that does not hold to make a
-finding disappear; re-run kenbi after every change. The per-code fix table and
-the kenbi MCP procedure are in `integrations/agent/SKILL.md` §2–§3.
+finding disappear; re-run koichiro after every change. The per-code fix table and
+the koichiro MCP procedure are in `integrations/agent/SKILL.md` §2–§3.
 
 Full guidance: `integrations/agent/SKILL.md`.

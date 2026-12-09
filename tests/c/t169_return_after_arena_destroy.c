@@ -4,7 +4,7 @@ typedef struct arena arena_t;
 arena_t *arena_create(void);
 void *arena_alloc(arena_t *a, int n);
 void arena_destroy(arena_t *a);
-// @kenbi
+// @koichiro
 char *f(void) {
   arena_t *R = arena_create();
   char *p = arena_alloc(R, 16);

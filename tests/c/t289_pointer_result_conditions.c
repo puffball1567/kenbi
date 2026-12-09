@@ -1,4 +1,4 @@
-/* Deliberate out-of-range accesses exercise Kenbi diagnostics. */
+/* Deliberate out-of-range accesses exercise Koichiro diagnostics. */
 #pragma clang diagnostic ignored "-Warray-bounds"
 /* Independently authored pointer-result condition regression inputs. */
 char*identity(char*p) { return p; }

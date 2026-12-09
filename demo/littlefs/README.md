@@ -1,7 +1,7 @@
 # Measuring `--safety` on littlefs
 
-`kenbi --safety` verifies that a function and everything it calls stay clear of the effects a
-profile forbids. This directory measures that on real code, against a ground truth kenbi has
+`koichiro --safety` verifies that a function and everything it calls stay clear of the effects a
+profile forbids. This directory measures that on real code, against a ground truth koichiro has
 no part in producing.
 
 [littlefs](https://github.com/littlefs-project/littlefs) (BSD-3-Clause) documents two
@@ -17,7 +17,7 @@ python3 demo/littlefs/evaluate.py --littlefs=../littlefs
 
 ## Method
 
-For every function littlefs exports, kenbi is asked to verify two profiles — no heap
+For every function littlefs exports, koichiro is asked to verify two profiles — no heap
 allocation, no recursion — over the function's whole call closure. Each verdict is compared
 with the compiler's call graph for the same source (`gcc -fcallgraph-info` at `-O0`),
 completed with the calls a compiler does not draw: a function that names another as a value,
@@ -36,12 +36,12 @@ The runs:
   callbacks have something to be checked against; then the same with an allocation seeded into
   the device's read function.
 
-A verdict is wrong when kenbi accepts a function whose closure violates the property, or
+A verdict is wrong when koichiro accepts a function whose closure violates the property, or
 reports a violation in one whose closure does not.
 
 ## Result
 
-littlefs v2.9.3, kenbi 0.3.0, libclang 14, gcc 11.4:
+littlefs v2.9.3, koichiro 0.3.0, libclang 14, gcc 11.4:
 
 | run | verdicts | violations found | accepted | undecided | wrong |
 |---|---:|---:|---:|---:|---:|
@@ -84,9 +84,9 @@ sources is all that remains an assumption. `lfs_dir_traverse` keeps its callback
 stack and reads it back; that needs no contract at all, because the stack is a local of the
 function that nothing else writes, and what the function put there is in the source.
 
-## What the measurement changed in kenbi
+## What the measurement changed in koichiro
 
-Run as it was before this measurement, kenbi gave no wrong verdict either — and decided 10 of
+Run as it was before this measurement, koichiro gave no wrong verdict either — and decided 10 of
 the 68 obligations of the default build. The other 58 were `unverified`, for three reasons
 that are now addressed:
 
@@ -116,7 +116,7 @@ followed, so twelve violations were accepted. It is fixed, and
   the FreeRTOS kernel in [`demo/freertos`](../freertos/README.md); protocols, stack usage and
   MMIO are not measured on real code.
 - The ground truth is static: it says a call path exists, not that it runs. That is the same
-  question kenbi answers, so the comparison is like for like, but neither shows what a given
+  question koichiro answers, so the comparison is like for like, but neither shows what a given
   execution does.
 - The callback edges of the ground truth are read from the source text by name. They were
   checked by hand for this version (nine edges); another version needs the same check.

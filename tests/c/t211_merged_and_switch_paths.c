@@ -1,5 +1,5 @@
 #include <stdlib.h>
-// TWO VERDICTS KENBI COULD NOT BACK, ON CODE WITH NOTHING WRONG WITH IT. Both came from a join
+// TWO VERDICTS KOICHIRO COULD NOT BACK, ON CODE WITH NOTHING WRONG WITH IT. Both came from a join
 // losing a fact that belonged to one path.
 
 // @allocator t::m { alloc: Acquire, free_returns_null: Relinquish }
@@ -11,10 +11,10 @@ void use(double *p);
 void useq(int *p);
 
 // (1) AN APPROXIMATION REPORTED AS A FACT. A variable that may name either of two allocations
-// makes kenbi merge them — one origin, so a release through the variable discharges "whatever it
+// makes koichiro merge them — one origin, so a release through the variable discharges "whatever it
 // is" and neither allocation becomes a phantom leak. That merge is invisible only while nothing
 // else tells the two apart. Here `x_vector` names the first buffer throughout, so freeing each
-// buffer exactly once read as a double free OF THE MERGE. The merge is kenbi's, not the
+// buffer exactly once read as a double free OF THE MERGE. The merge is koichiro's, not the
 // program's, so a second release through it is now a POSSIBLE_DOUBLE_FREE — still RED, still
 // asking for one handle per allocation, but no longer an accusation. (ImageMagick resize.c ×2.)
 static void two_buffers_one_handle(int rows, int scale_rows, int n) {

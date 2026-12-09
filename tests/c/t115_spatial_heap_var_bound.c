@@ -21,7 +21,7 @@ int read_at(int n, unsigned int idx) {
   return r;
 }
 
-// An UNguarded index into the same heap buffer — kenbi cannot confirm it is in range.
+// An UNguarded index into the same heap buffer — koichiro cannot confirm it is in range.
 int read_unguarded(int n, int idx) {
   /* @mem demo::buf { free: free, owner: buf } */
   int *buf = (int *)malloc(n * sizeof(int));

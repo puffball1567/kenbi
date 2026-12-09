@@ -10,7 +10,7 @@
 // @borrows(buf)
 void consume(char *buf);
 
-// @kenbi
+// @koichiro
 void handler(int n) {
   /* @mem demo::buf { free: free, owner: p } */
   char *p = malloc(n);

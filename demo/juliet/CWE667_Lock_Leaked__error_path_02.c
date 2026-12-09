@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — adopted; a lock is acquired but the function returns still HOLDING it (the canonical
-   error-path deadlock-on-next-acquire). kenbi flags LOCK_LEAKED. Progression: never-released ->
+   error-path deadlock-on-next-acquire). koichiro flags LOCK_LEAKED. Progression: never-released ->
    released-on-one-path -> released-on-all. This header is kept long enough for file-level binding. */
 /* CWE: 667 Improper Locking (lock held on an exit path) */
 typedef struct { int dummy; } pthread_mutex_t;

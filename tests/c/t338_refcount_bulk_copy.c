@@ -1,7 +1,7 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: bytes copied or written over storage that holds pointers to counted
 // objects. A copy holds its pointer without a share, and an overwritten pointer loses the one
-// it held; kenbi does not follow shares through such a call, so it is reported — for an object
+// it held; koichiro does not follow shares through such a call, so it is reported — for an object
 // with pointers inside it and for a table of pointers alike. Storage nothing was stored into
 // yet may be cleared.
 #include <stdlib.h>

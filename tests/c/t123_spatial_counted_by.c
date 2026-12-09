@@ -2,7 +2,7 @@
 // SPATIAL @counted_by: the `(ptr, len)` parameter pair — a pointer/array parameter sized
 // by another parameter — is the single most common buffer shape in C APIs (read(fd, buf,
 // n), every parser's parse(js, len), …). `@counted_by(buf: len)` declares the relation so
-// a bound naming the size parameter covers the buffer parameter. Without it kenbi cannot
+// a bound naming the size parameter covers the buffer parameter. Without it koichiro cannot
 // relate `buf` (a plain pointer of unknown size) to `len`. Found load-bearing by the jsmn
 // pilot (it resolved the bulk of jsmn's reds with one declaration per function).
 #include <string.h>

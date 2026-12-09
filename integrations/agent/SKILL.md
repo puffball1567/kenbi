@@ -1,20 +1,20 @@
 ---
-name: kenbi-memory-safety
+name: koichiro-memory-safety
 description: >
   Use when writing or reviewing C / C++ that manages memory or other
   acquire/release resources (malloc/free, new/delete, fd, lock, file, db),
-  indexes buffers, or is checked by kenbi (CLI or the kenbi MCP server).
-  Teaches you to (1) write kenbi annotations as you code so intent is
-  explicit, (2) run the deterministic kenbi checker — through the MCP tools
+  indexes buffers, or is checked by koichiro (CLI or the koichiro MCP server).
+  Teaches you to (1) write koichiro annotations as you code so intent is
+  explicit, (2) run the deterministic koichiro checker — through the MCP tools
   when they are available — and treat its verdict as ground truth, (3) fix
   each finding the way that actually resolves it, and (4) give grounded
-  advisory review on the residue kenbi cannot see. The deterministic tool —
+  advisory review on the residue koichiro cannot see. The deterministic tool —
   never the LLM — decides what is "safe".
 ---
 
-# kenbi — annotation-driven memory safety for C/C++
+# koichiro — annotation-driven memory safety for C/C++
 
-`kenbi` is a static, deterministic memory-safety checker. It is *not* a
+`koichiro` is a static, deterministic memory-safety checker. It is *not* a
 compiler. It reads ownership / lifetime intent written as **comment
 annotations** and checks — statically — that the code does what the annotations
 say. Model in one line: **don't guess; an unannotated resource carries no
@@ -23,7 +23,7 @@ verdict, and an annotated one is checked, not trusted.**
 You (the agent) have four jobs, in order: annotate (§1), run the checker (§2),
 fix what it reports (§3), and review what it cannot see (§4, §5). The split is
 non-negotiable: **you *author* annotations and safer code; the deterministic
-tool *judges*.** Never emit a "this is safe" verdict yourself — run kenbi.
+tool *judges*.** Never emit a "this is safe" verdict yourself — run koichiro.
 
 ---
 
@@ -61,7 +61,7 @@ Rules of thumb:
 - **`// @unsafe`** on a line *quarantines* it: findings on that line are
   suppressed and you take responsibility. Use it only for a region the checker
   genuinely can't model — never to silence a finding you should fix. If an
-  `@unsafe` covers nothing, kenbi reports `STALE_UNSAFE` (like an unused
+  `@unsafe` covers nothing, koichiro reports `STALE_UNSAFE` (like an unused
   lint-disable) so dead suppressions don't accumulate.
 
 - **`// @nullable`** / **`// @nonnull`** on a declaration mark whether a pointer
@@ -86,7 +86,7 @@ Rules of thumb:
 - **`// @unique(param)`** above a function declares the pointer exclusive for the
   call — no other argument reaches the same object (C's `restrict`, checked). Each
   call is verified: the same object passed twice is `UNIQUE_ALIASED`, and a pair
-  kenbi cannot show distinct is `UNIQUE_UNPROVEN`. The body may not store the
+  koichiro cannot show distinct is `UNIQUE_UNPROVEN`. The body may not store the
   pointer where it outlives the call, nor pass it to a function whose parameter is
   not `@borrows` / `@unique` (`UNIQUE_ESCAPES`; `BORROW_ESCAPES` for the same rule
   on an `@borrows` parameter). Declare it on functions
@@ -106,12 +106,12 @@ Rules of thumb:
 
 ### Opting in, and the other axes
 
-Nothing is checked until the code opts in. `// @kenbi` above a function (or at
+Nothing is checked until the code opts in. `// @koichiro` above a function (or at
 file level, or on a block) adopts it for the ownership checks; each further
 axis has its own marker and is off without it. A result always lists which
 checks ran on which functions — read that list before reporting. A marker
 covers the function just below it when one follows within a few lines, and the
-whole file only otherwise; write `// @kenbi file` (or `@spatial file`,
+whole file only otherwise; write `// @koichiro file` (or `@spatial file`,
 `@refcheck file`, …) when the whole file is meant.
 
 **Bounds — `// @spatial`.** An index or a length that comes from outside must
@@ -182,11 +182,11 @@ advisory: `// @guarded_by(<lock>)` on a field, `// @requires_lock(<lock>)`,
 **Rules that are not memory safety — `// @verify(profile)`.** An interrupt
 handler that must not allocate or block, a path that must not recurse: the
 profile is defined in a project file, and the check is a separate one
-(`kenbi --safety=project.json`, the `check_configured_safety` MCP tool). It
+(`koichiro --safety=project.json`, the `check_configured_safety` MCP tool). It
 follows every call, including calls through function pointers, and checks each
 contract against the code wherever the sources contain it. `unverified` is not a
 pass; `conditional` holds only under the assumptions the result lists, and
-accepting an assumption is a person's decision. See `kenbi://safety`.
+accepting an assumption is a person's decision. See `koichiro://safety`.
 
 **Non-local jumps.** A function that can reach a `longjmp` declares it:
 `// @longjmps`, or `// @longjmps_to(<jmp_buf>)` when the buffer is known. Write
@@ -202,19 +202,19 @@ a jump back must be `volatile`.
 > (`@variant`), `@refcheck` (`@invalidates` / `@preserves` / `@returns_into`) and `@threadsafe` (which turns the lock annotations below into verified
 > checks). Not available — don't write this expecting a check: in-source protocol
 > typestate (`@proto`; configured state machines exist under `--safety`). The complete,
-> current list is the MCP resource `kenbi://annotations`.
+> current list is the MCP resource `koichiro://annotations`.
 > Advisory outside `@threadsafe` (parsed and surfaced for *your* review, never gated — see
 > §5): `@guarded_by`, `@requires_lock`, `@acquires`, `@releases`, `@lock_order`, `@llm`.
 
 ## 2. Run the deterministic checker — this is the verdict
 
-### With the kenbi MCP server (preferred when it is connected)
+### With the koichiro MCP server (preferred when it is connected)
 
 The server gives you two tools and two resources. Use them in this order:
 
-1. **Before writing**, read the resource `kenbi://annotations` (the complete,
-   current annotation reference) and `kenbi://patterns` (the safe shape for each
-   kind of code, and the unsafe ones kenbi rejects). They are the source of
+1. **Before writing**, read the resource `koichiro://annotations` (the complete,
+   current annotation reference) and `koichiro://patterns` (the safe shape for each
+   kind of code, and the unsafe ones koichiro rejects). They are the source of
    truth; this file is a summary of them.
 2. **After every edit** to checked C/C++, call `check_memory_safety` with the
    files you changed (`files`; pass `cwd` so relative paths resolve, and
@@ -236,7 +236,7 @@ fix the cause — a run that did not complete is not a clean result.
 ### With the command line
 
 ```sh
-kenbi --format=json --compile-commands=build/compile_commands.json src/foo.c
+koichiro --format=json --compile-commands=build/compile_commands.json src/foo.c
 ```
 
 `--format=json` returns `{ "version", "tool", "findings": [ {file, line, code,
@@ -244,13 +244,13 @@ severity, message} ] }` with **stable codes** and deterministic order. Treat
 findings with `severity: "error"` as ground truth and fix them.
 
 **propose-then-verify**: when you propose a fix or a new annotation, re-run
-kenbi. If it still flags, you are not done. If kenbi is clean, the claims it
+koichiro. If it still flags, you are not done. If koichiro is clean, the claims it
 covers are discharged — say so plainly, scoped to what it checked. Do not
-re-litigate kenbi-clean code with hypothetical doubts.
+re-litigate koichiro-clean code with hypothetical doubts.
 
 ## 3. Fix a finding — what resolves it, and what does not
 
-A finding means kenbi could not show the code does what it declares. Either
+A finding means koichiro could not show the code does what it declares. Either
 the code is wrong, or the intent is not declared. Decide which by reading the
 code, then fix that. The message names the line and usually the fix.
 
@@ -280,7 +280,7 @@ code, then fix that. The message names the line and usually the fix.
 | `REF_UNPROVEN` | the same, but nothing shows the storage stays: the callee declares nothing, or what it reallocates may be the same object | take the pointer after the call; or declare the callee (`@invalidates(...)`, empty if nothing — its body is checked); or, when two objects are in fact different, `@distinct(a, b)` on the function |
 | `REF_RETURN_UNDECLARED` | a function returns a pointer into what a parameter holds without saying so | declare `@returns_into(param)` above it; its callers are then checked against reallocation of that object |
 | `REF_NOT_PRESERVED` | a `@preserves` function releases or reallocates what the parameter holds, or passes it to a function that does not promise the same | change the declaration to `@invalidates`, or declare the function it calls |
-| `UNVALIDATED_INDEX` / `UNVALIDATED_SIZE` | an index or length reaches a buffer with no bound check on the path, or in a form kenbi cannot read | add the check before the access; put a computed index in a variable and bound that |
+| `UNVALIDATED_INDEX` / `UNVALIDATED_SIZE` | an index or length reaches a buffer with no bound check on the path, or in a form koichiro cannot read | add the check before the access; put a computed index in a variable and bound that |
 | `INAPPROPRIATE_BOUND` | a check is present but does not cover the buffer | check against the buffer's real size |
 | `INDEX_MAYBE_NEGATIVE` | a signed index with no lower bound | add `i >= 0`, or use an unsigned type |
 | `INVARIANT_NOT_MAINTAINED` | a write breaks a declared invariant, or a call does not establish a parameter invariant | establish it before the write or the call (a check, or the caller's own `@invariant`) |
@@ -293,7 +293,7 @@ code, then fix that. The message names the line and usually the fix.
 | `LEAK_ON_THROW` / `LEAK_ON_LONGJMP` / `LONGJMP_SKIPS_DESTRUCTOR` | an owner is held where a call may unwind or jump | hold it in an RAII owner, release it before the call, or (longjmp) free it where the jump lands |
 | `UNDECLARED_LONGJMP` / `UNKNOWN_LONGJMP_TARGET` | a function can reach a longjmp without declaring it, or its target | declare `@longjmps` / `@longjmps_to(<jmp_buf>)` |
 | `SETJMP_CLOBBERED` | a local changed after the setjmp is read after a jump back | declare it `volatile`, or assign it again before the use |
-| `UNSTRUCTURED_GOTO` / `UNSUPPORTED_SETJMP` / `UNSUPPORTED_CONSTRUCT` / `LOOP_FIXPOINT_LIMIT` | a construct kenbi refuses rather than guesses at | rewrite it in the form the message names |
+| `UNSTRUCTURED_GOTO` / `UNSUPPORTED_SETJMP` / `UNSUPPORTED_CONSTRUCT` / `LOOP_FIXPOINT_LIMIT` | a construct koichiro refuses rather than guesses at | rewrite it in the form the message names |
 | `UNUSED_MUST_USE` | a `@must_use` result discarded | use or test the result |
 | `STALE_UNSAFE` / `UNKNOWN_VAR` / `UNKNOWN_RESOURCE` | an annotation that matches nothing | remove or correct the annotation |
 
@@ -303,11 +303,11 @@ short form.
 **These do not resolve a finding. Do not do them:**
 
 - **Adding `// @unsafe` to make it go away.** `@unsafe` is a statement that a
-  human takes responsibility for a line kenbi cannot model. It is listed in
+  human takes responsibility for a line koichiro cannot model. It is listed in
   every result as trust that was not checked. Propose it only when the code is
   right and cannot be written in a checkable form, say why, and leave the
   decision to the user.
-- **Removing the opt-in marker or the annotation** (`@kenbi`, `@spatial`,
+- **Removing the opt-in marker or the annotation** (`@koichiro`, `@spatial`,
   `@mem`, …) so the check no longer runs.
 - **Writing the baseline again to absorb a finding your change introduced.**
   `--baseline` exists so that findings which were already there do not block
@@ -329,12 +329,12 @@ short form.
 If a finding looks wrong after you have read the code, do not work around it:
 report it to the user with the smallest example that shows it.
 
-## 4. Advisory review — the residue kenbi cannot see (grounded, never a gate)
+## 4. Advisory review — the residue koichiro cannot see (grounded, never a gate)
 
-kenbi is deterministic and bounded. *You* add a second layer, **grounded by the
+koichiro is deterministic and bounded. *You* add a second layer, **grounded by the
 annotations** (this is why it beats ungrounded review: your task is "does the
 code match the declared intent?", not "guess the intent"). This layer is
-**advisory only** — it never overrides or replaces kenbi's verdict. For each
+**advisory only** — it never overrides or replaces koichiro's verdict. For each
 perspective, when you suspect a problem, write a **concrete, falsifiable
 scenario** (a specific call sequence that triggers it) plus a confidence; a
 concrete scenario is either reproducible or obviously wrong, which kills
@@ -356,13 +356,13 @@ Perspectives (the catalogue of residue):
   with no length, an outright **unnecessary pointer** (value/stack would do —
   "the safest pointer is the one that doesn't exist").
 
-Keep advisory output low-priority and clearly separate from kenbi's errors.
+Keep advisory output low-priority and clearly separate from koichiro's errors.
 Aesthetic preferences are out of scope; stay safety-relevant.
 
 ## 5. Advisory annotations — outside `@threadsafe`, intent you verify
 
-Inside a `@threadsafe` scope the lock annotations are verified by kenbi (§1,
-§3). Outside one — and for anything the author flags freeform — kenbi parses
+Inside a `@threadsafe` scope the lock annotations are verified by koichiro (§1,
+§3). Outside one — and for anything the author flags freeform — koichiro parses
 the annotations and emits them as findings with `severity: "advisory"`. **Advisory findings never gate the build (the exit code
 ignores them) — they are review directives for *you*.** For each one, read the
 surrounding code and verify the stated property; if it can be violated, report a
@@ -389,7 +389,7 @@ gate; the deterministic engine remains the only judge of `error` findings.
 ## Hard rules
 
 - **The deterministic tool judges; you author.** Never declare code safe on your
-  own authority — run kenbi.
+  own authority — run koichiro.
 - **Annotate boundaries, infer interiors.** Put intent at allocation / transfer
   / signatures; let the tool propagate.
 - **Don't silence — fix or take responsibility.** A finding is fixed by code or
@@ -397,7 +397,7 @@ gate; the deterministic engine remains the only judge of `error` findings.
   deleting a marker, or by declaring what does not hold (§3).
 - **Re-run after every change.** An edit is not a fix until the checker says so.
 - **Stale annotations are bugs.** If an annotation no longer matches the code,
-  update it; kenbi will flag inconsistencies (`WRONG_DEALLOCATOR`, etc.).
+  update it; koichiro will flag inconsistencies (`WRONG_DEALLOCATOR`, etc.).
 - **Don't restate an annotation in prose.** Who owns a resource, which function
   frees it, that a pointer may be null, which lock guards a field: once an
   annotation says it, an ordinary comment saying it again is never checked and

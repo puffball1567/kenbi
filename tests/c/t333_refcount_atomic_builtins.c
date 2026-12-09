@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING with the compiler's atomic builtins. A function that yields the value
 // AFTER the decrement (`__sync_sub_and_fetch`) finds the last share at 0; one that yields the
 // value BEFORE it (`__atomic_fetch_sub`) finds it at 1 — testing that one against 0 never

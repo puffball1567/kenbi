@@ -84,7 +84,7 @@ UNSUPPORTED_POINTER_ORDERとして未検証にする。修正前に別領域の�
 扱う専用の検証が未実装であるため、同一起源でも順序を保証しない。
 
 ==・!=には同じ拒否を適用しない。異なる領域の等値比較やnull確認は維持する。
-ただし、順序/等値のいずれも、既知の失効起源を使用する場合はKenbiの寿命規律に従い
+ただし、順序/等値のいずれも、既知の失効起源を使用する場合はKoichiroの寿命規律に従い
 EXPIRED_BORROW_ORIGINで拒否する。未知起源を有効と証明したり、比較結果を推論して
 分岐を取り除く機能を追加するものではない。
 
@@ -142,8 +142,8 @@ typedefによる別名、括弧、重ねた同型キャスト、配列から同�
 外部の返却借用契約やヒープ所有権移譲全体は未実装。
 
 回帰: `tests/c/t275_pointer_returns.c` と `tests/run_tests_pointer_returns.py`（16ケース）。
-フィクスチャのClang return-stack-address警告だけを無効化し、Kenbi自身の経路検査を
-確認する。Kenbiの検査抑制注釈は使用しない。
+フィクスチャのClang return-stack-address警告だけを無効化し、Koichiro自身の経路検査を
+確認する。Koichiroの検査抑制注釈は使用しない。
 
 ## 左右を入れ替えたポインタ演算（2026-09-21）
 
@@ -157,7 +157,7 @@ typedefによる別名、括弧、重ねた同型キャスト、配列から同�
 並べ替えて受理することはしない。動的な添字の値域証明は未対応のまま。
 
 回帰: `tests/c/t277_commuted_pointer.c` / `tests/run_tests_commuted_pointer.py`（25ケース）。
-不正な定数添字の例ではClangのarray-bounds警告だけを無効化して、Kenbi自身の検査を確認する。
+不正な定数添字の例ではClangのarray-bounds警告だけを無効化して、Koichiro自身の検査を確認する。
 
 ## 固定sizeof / _Alignof（2026-09-21）
 

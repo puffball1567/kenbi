@@ -19,31 +19,31 @@ void merge(struct Buf *a, struct Buf *b);
 void mark_first(struct Buf *b);
 
 // the same object for both
-// @kenbi
+// @koichiro
 void same_object(struct Buf *p) {
   merge(p, p);                                    //EXPECT DISTINCT_ALIASED
 }
 
 // two parameters nothing is declared about
-// @kenbi
+// @koichiro
 void two_parameters(struct Buf *p, struct Buf *q) {
   merge(p, q);                                    //EXPECT DISTINCT_UNPROVEN
 }
 
 // a parameter beside the object a global points to
-// @kenbi
+// @koichiro
 void parameter_and_global(struct Buf *p) {
   mark_first(p);                                  //EXPECT DISTINCT_UNPROVEN
 }
 
 // the global itself
-// @kenbi
+// @koichiro
 void the_global(void) {
   mark_first(current);                            //EXPECT DISTINCT_ALIASED
 }
 
 // a local whose address the global was given
-// @kenbi
+// @koichiro
 void local_made_global(void) {
   struct Buf buf = {0};
   current = &buf;
@@ -52,7 +52,7 @@ void local_made_global(void) {
 }
 
 // two locals, and two members of one struct
-// @kenbi
+// @koichiro
 void locals_and_members(struct Pair *pair) {
   struct Buf x = {0};
   struct Buf y = {0};
@@ -61,21 +61,21 @@ void locals_and_members(struct Pair *pair) {
 }
 
 // the caller declares the same of its own parameters
-// @kenbi
+// @koichiro
 // @distinct(p, q)
 void caller_declares(struct Buf *p, struct Buf *q) {
   merge(p, q);
 }
 
 // ... and of its parameter and the global
-// @kenbi
+// @koichiro
 // @distinct(p, current)
 void caller_declares_global(struct Buf *p) {
   mark_first(p);
 }
 
 // a local nothing else has the address of is not what the global points to
-// @kenbi
+// @koichiro
 void private_local(void) {
   struct Buf buf = {0};
   mark_first(&buf);

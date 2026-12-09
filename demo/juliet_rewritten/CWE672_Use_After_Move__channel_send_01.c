@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE C — the last use of `p` happens BEFORE the ownership handoff, so nothing touches the
    object after it is moved. GREEN. */
 /* CWE: 672 Operation on a Resource after Release — fixed by using before the move. */

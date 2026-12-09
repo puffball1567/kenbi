@@ -71,7 +71,7 @@ proc argsForFile*(dbPath, srcFile: string): seq[string] =
 
 proc filesIn*(dbPath: string): seq[string] =
   ## Every source file a compile database lists, absolute and deduplicated, in the order the
-  ## database gives them. This is what `kenbi --project <compile_commands.json>` analyses: the
+  ## database gives them. This is what `koichiro --project <compile_commands.json>` analyses: the
   ## whole translation-unit set, so the ownership closure can be computed across it rather
   ## than stopping at each file. Headers are not listed by a compile DB — they are analysed
   ## as part of the units that include them.

@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE B — a half-fix: the address is passed to a callee instead of a local alias, but it still
-   escapes — kenbi cannot verify the callee keeps it guarded. STILL GUARDED_ESCAPE. Long header for
+   escapes — koichiro cannot verify the callee keeps it guarded. STILL GUARDED_ESCAPE. Long header for
    file-level binding. padding line seven. */
 /* CWE: 362 Race Condition (address of a guarded field escapes) */
 typedef struct { int dummy; } pthread_mutex_t;

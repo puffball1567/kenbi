@@ -1,6 +1,6 @@
 // @spatial
 /* STATE C — both ends are bounded (`idx >= 0 && idx < n`), so the signed index is provably in
-   range. kenbi confirms the read is safe. GREEN. */
+   range. koichiro confirms the read is safe. GREEN. */
 /*
  * CWE: 129 Improper Validation of Array Index — fixed with a two-sided bound.
  */

@@ -1,9 +1,9 @@
 name: CI
 
-# kenbi's own continuous integration: build the checker and run every test
+# koichiro's own continuous integration: build the checker and run every test
 # suite (mini-format engine, the libclang C/C++ front-end, --safety, the MCP server). The C/C++ fixtures
-# deliberately contain bugs, so this validates kenbi, it does not gate kenbi on
-# its own fixtures — see integrations/ci/kenbi-review.yml for the workflow a
+# deliberately contain bugs, so this validates koichiro, it does not gate koichiro on
+# its own fixtures — see integrations/ci/koichiro-review.yml for the workflow a
 # consumer project uses to gate *their* code.
 
 on:
@@ -30,7 +30,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libclang1-14 libclang-common-14-dev
 
       - name: Build
-        run: nimble build -d:release -y && ./kenbi --version
+        run: nimble build -d:release -y && ./koichiro --version
 
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall
@@ -44,7 +44,7 @@ jobs:
         working-directory: mcp
         run: npm ci && npm run build && npm test
 
-  # The same suites against each newer libclang release kenbi supports. A difference from the
+  # The same suites against each newer libclang release koichiro supports. A difference from the
   # expectations is a failed build, as it is with libclang 14.
   libclang-versions:
     runs-on: ubuntu-24.04
@@ -67,10 +67,10 @@ jobs:
 
       - name: Select libclang ${{ matrix.llvm }}
         # Several versions can be present on the runner; name the one under test explicitly.
-        run: echo "KENBI_LIBCLANG=$(ls /usr/lib/llvm-${{ matrix.llvm }}/lib/libclang*.so.* | head -1)" >> "$GITHUB_ENV"
+        run: echo "KOICHIRO_LIBCLANG=$(ls /usr/lib/llvm-${{ matrix.llvm }}/lib/libclang*.so.* | head -1)" >> "$GITHUB_ENV"
 
       - name: Build
-        run: nimble build -d:release -y && ./kenbi --version
+        run: nimble build -d:release -y && ./koichiro --version
 
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall
@@ -89,7 +89,7 @@ jobs:
       run:
         shell: bash
     env:
-      PYTHONUTF8: '1'   # the test scripts read kenbi's UTF-8 output; Windows would assume a code page
+      PYTHONUTF8: '1'   # the test scripts read koichiro's UTF-8 output; Windows would assume a code page
     steps:
       - uses: actions/checkout@v4
 
@@ -107,18 +107,18 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install llvm@18
-          echo "KENBI_LIBCLANG=$(brew --prefix llvm@18)/lib/libclang.dylib" >> "$GITHUB_ENV"
+          echo "KOICHIRO_LIBCLANG=$(brew --prefix llvm@18)/lib/libclang.dylib" >> "$GITHUB_ENV"
 
       - name: Install libclang (Windows)
         if: runner.os == 'Windows'
         # The C++ standard library of Visual Studio needs a recent clang, so this is the LLVM
-        # the runner has; kenbi finds it in its default place, C:\Program Files\LLVM\bin.
+        # the runner has; koichiro finds it in its default place, C:\Program Files\LLVM\bin.
         run: |
           "/c/Program Files/LLVM/bin/clang.exe" --version
           command -v python3 || cp "$(command -v python)" "$(dirname "$(command -v python)")/python3.exe"
 
       - name: Build
-        run: nimble build -d:release -y && ./kenbi --version
+        run: nimble build -d:release -y && ./koichiro --version
 
       - name: Test (engine, C/C++ and --safety suites)
         run: nimble testall

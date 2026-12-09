@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated (the bug is still here).
    Cross-function flow (variant 41): the allocation and the first free are in
    bad(), the second free is in badSink(). We add ONLY the honest contracts:
@@ -9,7 +9,7 @@
    DOUBLE_FREE *across functions* — the honest contract makes the cross-function
    bug provable, it does not annotate it away.
    NOTE: goodB2G() frees data and then passes that freed pointer to a borrowing
-   sink; kenbi flags USE_AFTER_FREE on the freed-pointer *value* (UB per C11
+   sink; koichiro flags USE_AFTER_FREE on the freed-pointer *value* (UB per C11
    6.2.4/7.22.3) — stricter than Juliet, defensible. goodG2B() is the GREEN one. */
 /* TEMPLATE GENERATED TESTCASE FILE
 Filename: CWE415_Double_Free__malloc_free_char_41.c

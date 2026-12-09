@@ -1,6 +1,6 @@
 name: Release binaries
 
-# Builds kenbi for Linux, macOS and Windows from a release tag, runs every test suite on each,
+# Builds koichiro for Linux, macOS and Windows from a release tag, runs every test suite on each,
 # and attaches the three archives and their checksums to the release of that tag. On a pull
 # request that changes this file the archives are built and tested but not published.
 
@@ -54,7 +54,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install llvm@18
-          echo "KENBI_LIBCLANG=$(brew --prefix llvm@18)/lib/libclang.dylib" >> "$GITHUB_ENV"
+          echo "KOICHIRO_LIBCLANG=$(brew --prefix llvm@18)/lib/libclang.dylib" >> "$GITHUB_ENV"
 
       - name: Python under the name the suites use (Windows)
         if: runner.os == 'Windows'
@@ -63,8 +63,8 @@ jobs:
       - name: Build
         run: |
           nimble build -d:release -y
-          ./kenbi --version
-          version=$(grep '^version' kenbi.nimble | cut -d'"' -f2)
+          ./koichiro --version
+          version=$(grep '^version' koichiro.nimble | cut -d'"' -f2)
           echo "VERSION=$version" >> "$GITHUB_ENV"
           # a tag must name the version the sources declare
           if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
@@ -76,15 +76,15 @@ jobs:
 
       - name: Package
         run: |
-          name="kenbi-$VERSION-${{ matrix.target }}"
+          name="koichiro-$VERSION-${{ matrix.target }}"
           mkdir -p "dist/$name/licenses" "dist/$name/contracts"
-          if [ "$RUNNER_OS" = Windows ]; then cp kenbi.exe "dist/$name/"; else cp kenbi "dist/$name/"; fi
+          if [ "$RUNNER_OS" = Windows ]; then cp koichiro.exe "dist/$name/"; else cp koichiro "dist/$name/"; fi
           cp LICENSE.md README.md CHANGELOG.md THIRD_PARTY_NOTICES.md "dist/$name/"
           cp licenses/Nim-copying.txt licenses/checksums-LICENSE.txt "dist/$name/licenses/"
           cp contracts/*.json "dist/$name/contracts/"
           cd dist
           if [ "$RUNNER_OS" = Windows ]; then
-            objdump -p "$name/kenbi.exe" | grep "DLL Name" || true   # what the binary needs at run time
+            objdump -p "$name/koichiro.exe" | grep "DLL Name" || true   # what the binary needs at run time
             7z a -bso0 "$name.zip" "$name"
           else
             tar czf "$name.tar.gz" "$name"
@@ -96,8 +96,8 @@ jobs:
         run: |
           mkdir -p unpack && cd unpack
           if [ "$RUNNER_OS" = Windows ]; then 7z x -bso0 ../dist/*.zip; else tar xzf ../dist/*.tar.gz; fi
-          ./kenbi-*/kenbi --version
-          ./kenbi-*/kenbi ../tests/c/t329_refcount_clean.c
+          ./koichiro-*/koichiro --version
+          ./koichiro-*/koichiro ../tests/c/t329_refcount_clean.c
 
       - uses: actions/upload-artifact@v4
         with:
@@ -120,11 +120,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd dist
-          sha256sum kenbi-* > SHA256SUMS
+          sha256sum koichiro-* > SHA256SUMS
           cat SHA256SUMS
           # the release is made with its notes when the tag is published; wait for it
           for i in $(seq 1 30); do
             gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
             sleep 20
           done
-          gh release upload "$GITHUB_REF_NAME" kenbi-* SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$GITHUB_REF_NAME" koichiro-* SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber

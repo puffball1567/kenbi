@@ -1,19 +1,21 @@
-# kenbi
+# koichiro
 
 [English](README.md) · **简体中文** · [日本語](README.ja.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Deutsch](README.de.md)
 
-**kenbi 检查 C/C++ 代码是否遵守它所声明的内存安全规则。** 你在代码旁用注释写明谁拥有缓冲区、谁释放它、借用持续多久；kenbi 静态地、在每条路径上检查代码是否符合这些注释。它不是编译器，也不改变你的构建。
+**koichiro 检查 C/C++ 代码是否遵守它所声明的内存安全规则。** 你在代码旁用注释写明谁拥有缓冲区、谁释放它、借用持续多久；koichiro 静态地、在每条路径上检查代码是否符合这些注释。它不是编译器，也不改变你的构建。
 
-**为与 AI agent 一起编写 C/C++ 而设计。** 通过它的 [MCP 服务器](#与-ai-编程-agent-一起使用-mcp)，agent 检查自己刚写的 C/C++，询问某个结果为何出现、修复应是什么样子，并反复进行，直到检查不再报告任何问题。内存安全由此成为 agent 编写循环的一部分，而不是事后的审查；agent 写下的注解留在代码中，作为 kenbi 持续检查的规则。
+**为与 AI agent 一起编写 C/C++ 而设计。** 通过它的 [MCP 服务器](#与-ai-编程-agent-一起使用-mcp)，agent 检查自己刚写的 C/C++，询问某个结果为何出现、修复应是什么样子，并反复进行，直到检查不再报告任何问题。内存安全由此成为 agent 编写循环的一部分，而不是事后的审查；agent 写下的注解留在代码中，作为 koichiro 持续检查的规则。
 
 > 状态：**v0.3.4**，早期开发阶段。接口、注解词汇以及 JSON 输出仍可能变化。
+>
+> 0.3.4 及之前的版本名为 **kenbi**。
 
 ## 初次一览
 
 [`demo/quickstart.c`](demo/quickstart.c):
 
 ```c
-// @kenbi
+// @koichiro
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,24 +31,24 @@ char *dup_name(const char *s) {
 ```
 
 ```console
-$ ./kenbi demo/quickstart.c
+$ ./koichiro demo/quickstart.c
 demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or moved [LEAK]
   checked: ownership; not checked: bounds, locks, initialisation, tagged unions
-── kenbi coverage ───────────────────────────
+── koichiro coverage ───────────────────────────
   memory-relevant functions : 1
   GREEN (contracted)        : 0  (0%)  ← boundaries declared, modular-trust
   verified (no trust residue): 0  (0%)  ← whole closure covered
-  adopted (@kenbi)          : 1  (100%)
+  adopted (@koichiro)       : 1  (100%)
   RED (needs fixing)        : 1  (separate from coverage — fix these)
 ```
 
-`@kenbi` 让该文件接受所有权检查，`@mem` 声明一种资源及其分配与释放方式。把提前返回改为 `{ free(p); return NULL; }`，文件就会报告 `ok — no findings from the checks that ran`，退出码为 0。`checked:` 行出现在每个结果中：没有结果只针对它所列出的检查。
+`@koichiro` 让该文件接受所有权检查，`@mem` 声明一种资源及其分配与释放方式。把提前返回改为 `{ free(p); return NULL; }`，文件就会报告 `ok — no findings from the checks that ran`，退出码为 0。`checked:` 行出现在每个结果中：没有结果只针对它所列出的检查。
 
 ## 有何不同
 
-- **声明而非推断。** kenbi 不猜测代码的含义，而是对照注解所声明的内容来检查代码，因此一条结果是代码偏离既定规则之处，而不是看起来可疑的模式。
-- **未证明的不会是 GREEN。** 凡是 kenbi 无法证明每条路径都遵守规则的地方，它都会报告；它无法建模的结构（例如向后的 `goto`）也会报告，而不是跳过。没有结果的结论，是 kenbi 为之负责的结论。
-- **不运行代码，覆盖每条路径。** sanitizer 和测试只看到实际运行的路径；kenbi 沿着循环、提前返回、`goto` 清理链和 C++ 异常走遍每条路径。
+- **声明而非推断。** koichiro 不猜测代码的含义，而是对照注解所声明的内容来检查代码，因此一条结果是代码偏离既定规则之处，而不是看起来可疑的模式。
+- **未证明的不会是 GREEN。** 凡是 koichiro 无法证明每条路径都遵守规则的地方，它都会报告；它无法建模的结构（例如向后的 `goto`）也会报告，而不是跳过。没有结果的结论，是 koichiro 为之负责的结论。
+- **不运行代码，覆盖每条路径。** sanitizer 和测试只看到实际运行的路径；koichiro 沿着循环、提前返回、`goto` 清理链和 C++ 异常走遍每条路径。
 - **确定性，并说明范围。** 相同输入得到相同输出，每个结果都列出运行了哪些检查、依赖哪些契约，以及每个压制了结果的 `@unsafe`。
 - **可逐步采用。** 每项检查都单独启用，可按文件、函数或代码块进行，现有代码不会变成一片红。
 
@@ -56,24 +58,24 @@ demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or mo
 
 | | agent 得到什么 |
 |---|---|
-| `check_memory_safety` | kenbi 的结果，以及说明对哪些函数运行了哪些检查的摘要，因此“没有结果”不会被读成“安全” |
+| `check_memory_safety` | koichiro 的结果，以及说明对哪些函数运行了哪些检查的摘要，因此“没有结果”不会被读成“安全” |
 | `explain_finding` | 对于一个结果代码或 CWE 编号：触发原因、为什么半吊子的修复仍然失败，以及连同所声明契约的修复 |
 | `check_configured_safety` | 针对不属于内存安全的规则（`// @verify(profile)`、`--safety`）：函数及其调用的一切是否避开了其配置档所禁止的操作——堆分配、递归、阻塞——以及每个结果所依赖的前提 |
-| `kenbi://annotations` | 注解参考 |
-| `kenbi://patterns` | kenbi 接受的安全 C/C++ 写法，与它拒绝的不安全写法并列 |
+| `koichiro://annotations` | 注解参考 |
+| `koichiro://patterns` | koichiro 接受的安全 C/C++ 写法，与它拒绝的不安全写法并列 |
 
-循环是 编写 → 检查 → 解释 → 修复 → 再检查，何时结束由 kenbi 而不是模型决定。服务器还会告诉 agent 不要在注释中重复注解已经说明的内容：注解会被检查，注释不会。
+循环是 编写 → 检查 → 解释 → 修复 → 再检查，何时结束由 koichiro 而不是模型决定。服务器还会告诉 agent 不要在注释中重复注解已经说明的内容：注解会被检查，注释不会。
 
-在 [`demo/quickstart.c`](demo/quickstart.c) 上的循环，以及服务器的实际回复（每个摘要之后都跟着 kenbi 的完整 JSON 文档，这里省略）：
+在 [`demo/quickstart.c`](demo/quickstart.c) 上的循环，以及服务器的实际回复（每个摘要之后都跟着 koichiro 的完整 JSON 文档，这里省略）：
 
 1. agent 编写 `dup_name` 并调用 `check_memory_safety`：
 
    ```text
-   kenbi: 1 error(s), 0 warning(s) across 1 file(s):
+   koichiro: 1 error(s), 0 warning(s) across 1 file(s):
      demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or moved [LEAK]
 
    Scope — the result covers only this:
-     - ownership, lifetime and null (`@kenbi`, or a file with no marker): checked in every function
+     - ownership, lifetime and null (`@koichiro`, or a file with no marker): checked in every function
      - NOT checked anywhere: bounds (`@spatial`); locks (`@threadsafe`); initialisation (`@initcheck`); tagged unions (`@typecheck`); references into managed storage (`@refcheck`)
      - verified (nothing taken on trust): 0 of 1 adopted memory-relevant functions
      - code the preprocessor excluded under these flags was not analysed
@@ -89,7 +91,7 @@ demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or mo
    ## B — why a half-fix stays RED           …
    ## C — the fix (GREEN)
    ```c
-   // @kenbi
+   // @koichiro
    #include <stdlib.h>
 
    void CWE401_Memory_Leak__branch_early_return_02_fixed(int c)
@@ -107,10 +109,10 @@ demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or mo
 3. 它在提前返回时释放 `p`（`if (p[0] == '\0') { free(p); return NULL; }`），然后再次检查：
 
    ```text
-   kenbi: no findings in 1 file(s) from the checks that ran. This is not a statement about anything outside the scope below.
+   koichiro: no findings in 1 file(s) from the checks that ran. This is not a statement about anything outside the scope below.
 
    Scope — the result covers only this:
-     - ownership, lifetime and null (`@kenbi`, or a file with no marker): checked in every function
+     - ownership, lifetime and null (`@koichiro`, or a file with no marker): checked in every function
      - NOT checked anywhere: bounds (`@spatial`); locks (`@threadsafe`); initialisation (`@initcheck`); tagged unions (`@typecheck`); references into managed storage (`@refcheck`)
      - verified (nothing taken on trust): 1 of 1 adopted memory-relevant functions
      - code the preprocessor excluded under these flags was not analysed
@@ -126,7 +128,7 @@ demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or mo
 
 | 轴 | 选择加入方式 | 检查内容 |
 |---|---|---|
-| 所有权 / 生命周期 | `@kenbi`（或不带任何标记的文件） | use-after-free、double free、每个出口处的泄漏、use-after-move、错误的 deallocator、悬垂返回、借用与 arena 生命周期、声明契约 vs 函数体、C++ RAII 所有者、智能指针以及异常路径 |
+| 所有权 / 生命周期 | `@koichiro`（或不带任何标记的文件） | use-after-free、double free、每个出口处的泄漏、use-after-move、错误的 deallocator、悬垂返回、借用与 arena 生命周期、声明契约 vs 函数体、C++ RAII 所有者、智能指针以及异常路径 |
 | null | 始终启用，配合 `@nullable` / `@nonnull` | 对可能为 null 或已知为 null 的指针的解引用，流敏感并带收窄 |
 | 边界 | `@spatial` | 到达缓冲区的不可信索引或大小，需要一个存在的、充分的、不会溢出的边界检查；`@counted_by` 以及声明的数据结构不变式（`@invariant` / `@maintains`） |
 | 初始化 | `@initcheck` | 局部变量在尚未于每条路径上都被赋值之前就被读取 |
@@ -137,27 +139,27 @@ demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or mo
 | 底层性质 | `--safety=project.json` | 调用闭包中被禁止的效应、资源状态机、栈与调用深度、内存区域、MMIO 等——见[配置驱动的底层验证](#配置驱动的底层验证--safety) |
 
 写在函数上方的标记作用于该函数；其下数行内没有函数的标记作用于整个文件。若要无论写在何处都覆盖整个
-文件，请加上 `file`：`// @kenbi file`、`// @spatial file`、`// @refcheck file`。
+文件，请加上 `file`：`// @koichiro file`、`// @spatial file`、`// @refcheck file`。
 
 libclang 前端将真实的 C / C++（读取 `compile_commands.json`）下降（lowering）到 typestate
 引擎。循环被分析到有界不动点；前向 `goto` 清理阶梯、`break` / `continue` 以及 `try` / `catch`
-都被建模；kenbi 无法建模的内容会被报告，而不是被跳过。输出为文本或 `--format=json`。
+都被建模；koichiro 无法建模的内容会被报告，而不是被跳过。输出为文本或 `--format=json`。
 
 ## 快速开始
 
 使用预编译的二进制文件 —— Linux (x86-64)、macOS (Apple 芯片) 或 Windows (x86-64)，可从
-[发布页面](https://github.com/puffball1567/kenbi/releases)获取：
+[发布页面](https://github.com/puffball1567/koichiro/releases)获取：
 
 ```sh
 # Debian / Ubuntu; for other systems see "各操作系统安装 libclang" below.
 sudo apt-get install libclang1-14 libclang-common-14-dev
-tar xzf kenbi-<version>-linux-x86_64.tar.gz
-./kenbi-<version>-linux-x86_64/kenbi --version      # prints the libclang it found
-./kenbi-<version>-linux-x86_64/kenbi path/to/file.c
+tar xzf koichiro-<version>-linux-x86_64.tar.gz
+./koichiro-<version>-linux-x86_64/koichiro --version      # prints the libclang it found
+./koichiro-<version>-linux-x86_64/koichiro path/to/file.c
 ```
 
-压缩包中包含 `kenbi` 可执行文件、C 库的契约包和许可证文件；可放在任意位置。
-其中不包含 libclang —— kenbi 使用系统中已安装的版本。
+压缩包中包含 `koichiro` 可执行文件、C 库的契约包和许可证文件；可放在任意位置。
+其中不包含 libclang —— koichiro 使用系统中已安装的版本。
 
 Linux 版二进制文件需要 glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12）。更旧的系统、Intel 的 macOS
 以及 arm64 的 Linux 没有预编译的二进制文件，请从源码构建。二进制文件的测试环境为：Linux 上的
@@ -169,15 +171,15 @@ Tools 自带的 libclang 在搜索位置之内，但不在这些测试之内。
 ```sh
 # Nim 2.2 or later: https://nim-lang.org/install.html
 sudo apt-get install libclang1-14 libclang-common-14-dev
-git clone https://github.com/puffball1567/kenbi
-cd kenbi
+git clone https://github.com/puffball1567/koichiro
+cd koichiro
 nimble build -d:release
-./kenbi demo/quickstart.c
+./koichiro demo/quickstart.c
 ```
 
 ## 依赖要求
 
-- **libclang** 14 至 20：只需要共享库（`.so` / `.dylib` / `.dll`），在 kenbi 启动时加载。
+- **libclang** 14 至 20：只需要共享库（`.so` / `.dylib` / `.dll`），在 koichiro 启动时加载。
   不需要 `clang-c` 头文件。
 - **clang 的内置头文件**（`stddef.h`、`stdarg.h` 等），libclang 解析包含它们的文件时需要。
   大多数 clang/LLVM 软件包会随库一起提供；在 Debian 和 Ubuntu 上它们是单独的软件包
@@ -186,33 +188,33 @@ nimble build -d:release
 
 ### 加载哪个 libclang
 
-kenbi 按系统软件包使用的名称和位置查找 libclang：Linux 上是 `libclang.so` 和
+koichiro 按系统软件包使用的名称和位置查找 libclang：Linux 上是 `libclang.so` 和
 `libclang-13..20.so`；macOS 上是 Homebrew 的 LLVM、Xcode Command Line Tools 和 Xcode；
 Windows 上是 `PATH` 和 `C:\Program Files\LLVM\bin`。如需自行指定，请将环境变量
-`KENBI_LIBCLANG` 设为该库的路径：
+`KOICHIRO_LIBCLANG` 设为该库的路径：
 
 ```sh
-KENBI_LIBCLANG=/usr/lib/llvm-18/lib/libclang.so.1 kenbi file.c
+KOICHIRO_LIBCLANG=/usr/lib/llvm-18/lib/libclang.so.1 koichiro file.c
 ```
 
-`kenbi --version` 会显示已加载的 libclang；若无法加载任何一个，kenbi 会列出尝试过的位置并退出。
+`koichiro --version` 会显示已加载的 libclang；若无法加载任何一个，koichiro 会列出尝试过的位置并退出。
 内置头文件取自已加载库旁边的 `lib/clang/<version>` 目录，除非编译命令行自带 `-resource-dir`。
-（构建时的 `-d:kenbiLibclang=...` 仍可设置该构建的默认值。）
+（构建时的 `-d:koichiroLibclang=...` 仍可设置该构建的默认值。）
 
 ## 构建与测试
 
 ```sh
-nimble build          # produces ./kenbi
+nimble build          # produces ./koichiro
 nimble test           # mini-format engine suite (no libclang needed)
 nimble testc          # libclang suite on real C / C++  (needs libclang)
 nimble testsafety     # --safety suites (needs libclang and python3)
 nimble testall        # everything
 
 # or directly:
-nim c -d:release -o:kenbi src/kenbi.nim
-./kenbi path/to/file.c
-./kenbi path/to/file.cpp
-./kenbi tests/t01_double_free.mc       # mini-format
+nim c -d:release -o:koichiro src/koichiro.nim
+./koichiro path/to/file.c
+./koichiro path/to/file.cpp
+./koichiro tests/t01_double_free.mc       # mini-format
 ```
 
 ### 各操作系统安装 libclang
@@ -222,7 +224,7 @@ nim c -d:release -o:kenbi src/kenbi.nim
 sudo apt-get install libclang1-14 libclang-common-14-dev
 # libclang1-14 is the library; libclang-common-14-dev holds clang's builtin headers
 # (stddef.h, stdarg.h, ...). Without them every file that includes one fails to parse, and
-# kenbi reports it unanalysed (exit 2). Any version from 14 to 20 will do.
+# koichiro reports it unanalysed (exit 2). Any version from 14 to 20 will do.
 ```
 
 **Fedora / RHEL**
@@ -239,7 +241,7 @@ sudo pacman -S clang                      # /usr/lib/libclang.so
 ```sh
 brew install llvm                         # found in its usual place
 # A binary downloaded with a browser is quarantined; clear the mark once:
-xattr -d com.apple.quarantine ./kenbi
+xattr -d com.apple.quarantine ./koichiro
 ```
 
 **Windows**
@@ -247,20 +249,20 @@ xattr -d com.apple.quarantine ./kenbi
 :: Install LLVM from https://releases.llvm.org (C:\Program Files\LLVM is found by itself).
 :: With the C++ standard library of Visual Studio 2022, use LLVM 19 or later: its headers
 :: refuse an older clang.
-kenbi.exe --version
+koichiro.exe --version
 ```
 
 ## 用法
 
 ```
-kenbi [--format=text|json|sarif] [--compile-commands=PATH] [--project[=PATH]]
+koichiro [--format=text|json|sarif] [--compile-commands=PATH] [--project[=PATH]]
       [--baseline=PATH | --write-baseline=PATH] [--emit-contracts]
       <file> [more...] [-- <extra clang args>]
-kenbi [--format=text|json] --safety=project.json
-kenbi --version
+koichiro [--format=text|json] --safety=project.json
+koichiro --version
 ```
 
-- `kenbi --version` 输出 kenbi 的版本以及所加载的 libclang。
+- `koichiro --version` 输出 koichiro 的版本以及所加载的 libclang。
 - `*.c *.cc *.cpp *.cxx` → libclang 前端（按扩展名判定 C 或 C++）。
 - `*.mc` → 迷你格式。
 - 对 C/C++，解析标志来自 `compile_commands.json`：用 `--compile-commands=PATH`
@@ -277,7 +279,7 @@ kenbi --version
   带有不依赖行号的指纹，因此周围代码移动时，警报仍会被持续跟踪。
 - `--write-baseline=PATH` 记录一次运行的发现（并以 `0` 退出）；此后 `--baseline=PATH` 只报告不在该
   记录中的发现，也只有它们决定退出码。已记录的发现仍然是发现——输出会统计并说明——但在已有发现的
-  代码中引入 kenbi 或开启新检查时，它们不会碍事。匹配依据是文件、代码和消息，而非行号。JSON 中
+  代码中引入 koichiro 或开启新检查时，它们不会碍事。匹配依据是文件、代码和消息，而非行号。JSON 中
   每条发现带 `baseline: "new" | "known"`；SARIF 中为 `baselineState`。
 - `--safety=project.json` 运行[配置驱动的底层验证](#配置驱动的底层验证--safety)中所述的
   配置驱动的底层检查。
@@ -288,29 +290,29 @@ kenbi --version
 先记录一次起点并提交，此后每次运行只因新增的发现而失败：
 
 ```yaml
-- run: kenbi --format=sarif --baseline=kenbi-baseline.json --project > kenbi.sarif
+- run: koichiro --format=sarif --baseline=koichiro-baseline.json --project > koichiro.sarif
 - uses: github/codeql-action/upload-sarif@v3
   if: always()
   with:
-    sarif_file: kenbi.sarif
+    sarif_file: koichiro.sarif
 ```
 
-每当修复了发现，就重新运行 `kenbi --write-baseline=kenbi-baseline.json --project`，让记录随之缩小。
+每当修复了发现，就重新运行 `koichiro --write-baseline=koichiro-baseline.json --project`，让记录随之缩小。
 
 
 ## 选择加入：文件、函数或代码块
 
-`@kenbi` 标记处于纪律之下的范围 —— 其外的结果会被丢弃，因此可以逐步采用，绝不会出现
+`@koichiro` 标记处于纪律之下的范围 —— 其外的结果会被丢弃，因此可以逐步采用，绝不会出现
 满屏红色。该标记绑定到它所在位置下方的对象：
 
 ```c
-// @kenbi                    ← at the top of a file: every function in it
-// @kenbi
+// @koichiro                    ← at the top of a file: every function in it
+// @koichiro
 void f(void) { … }           ← above a function: that function
 
 void huge(void) {            ← a function too large to clean up at once
   …                          ← neutral, as in any unadopted function
-  // @kenbi
+  // @koichiro
   {                          ← above a block or an if/for/while/switch: that statement
     char *p = malloc(8);     ← checked
   }
@@ -324,8 +326,8 @@ void huge(void) {            ← a function too large to clean up at once
 ## 为库提供契约
 
 契约覆盖层（overlay）是一个由注释组成的文件 —— 它可以随库一起发布，也可以由使用方为一个
-从未听说过 kenbi 的库编写。无论哪种情况，接收方都必须知道它描述的是什么，因此覆盖层会
-写明这一点，而 kenbi 检查它能检查的部分：
+从未听说过 koichiro 的库编写。无论哪种情况，接收方都必须知道它描述的是什么，因此覆盖层会
+写明这一点，而 koichiro 检查它能检查的部分：
 
 ```c
 // @contracts_for ImageMagick { version: 7.1.2-27, requires: MAGICKCORE_QUANTUM_DEPTH=16 }
@@ -336,7 +338,7 @@ void huge(void) {            ← a function too large to clean up at once
 - `requires:` 会对照编译命令行进行**检查**。与之相矛盾的构建是一个错误
   （`CONTRACT_PACKAGE_MISMATCH`）—— 这些契约是为另一种构建编写的，因此它们所承诺的可能
   并不成立。编译命令行无法确定的条件会被报告为 *unverified*，绝不会被视为已满足。
-- `version:` 作为**声明值**携带。kenbi 无法从源代码中读出库的版本，也不假装能够做到；
+- `version:` 作为**声明值**携带。koichiro 无法从源代码中读出库的版本，也不假装能够做到；
   报告会写明 "version declared, not verified"。
 
 `--format=json` 携带全部信息（`contractPackages`，含 `versionDeclared`、`requires`、
@@ -350,7 +352,7 @@ void huge(void) {            ← a function too large to clean up at once
 调用方遵守该库的契约：
 
 ```sh
-kenbi --emit-contracts --project=build/compile_commands.json > imagemagick.contracts.json
+koichiro --emit-contracts --project=build/compile_commands.json > imagemagick.contracts.json
 ```
 
 ```json
@@ -369,13 +371,13 @@ kenbi --emit-contracts --project=build/compile_commands.json > imagemagick.contr
 | `status` | 本次运行确立了什么 |
 |---|---|
 | `declared` | 这里没有实现（只有原型，或是从外部编写的契约）—— **没有任何内容被验证** |
-| `unchecked` | 函数体存在但不在 `@kenbi` 之下：kenbi 没有检查它 |
-| `red` | 函数体在 `@kenbi` 之下，且与其契约相矛盾 —— 不要依赖它 |
+| `unchecked` | 函数体存在但不在 `@koichiro` 之下：koichiro 没有检查它 |
+| `red` | 函数体在 `@koichiro` 之下，且与其契约相矛盾 —— 不要依赖它 |
 | `green` | 已检查且干净，但依赖于信任（一个未覆盖的契约化被调用者，或一个 `@unsafe`） |
 | `verified` | 已检查且干净，其整个契约化闭包也是如此：没有残留 |
 
 发布不是检查：即使代码存在问题，文档也会被打印出来，退出码为 0。要获取那些问题，请执行
-一次普通的 `kenbi` 运行。
+一次普通的 `koichiro` 运行。
 
 ## "GREEN" 与 "verified" 是不同的答案
 
@@ -386,20 +388,20 @@ kenbi --emit-contracts --project=build/compile_commands.json > imagemagick.contr
 | `GREEN (contracted)` | 边界已声明 —— 在其所依赖的契约*成立的前提下*是安全的 |
 | `verified` | 其整个契约化依赖闭包也被覆盖：没有任何内容是基于信任的 |
 | `trusted frontier` | 一个 GREEN 当前所依赖的未覆盖被调用者 —— 覆盖它们即可闭合 |
-| `@unsafe vouches` | 作者对 kenbi 无法检查的内容作出断言的位置 |
+| `@unsafe vouches` | 作者对 koichiro 无法检查的内容作出断言的位置 |
 
 `verified` 是 `GREEN` 的严格子集。在一个未覆盖的被调用者上声明契约，会使函数从 RED 变为
 GREEN，并把该被调用者放到可信前沿上；一个实际抑制了某条结果的 `@unsafe` 会使函数保持
-GREEN，且永远不会进入 `verified`，同时指明该位置。因此，一个 kenbi 无法验证的操作，绝不会
+GREEN，且永远不会进入 `verified`，同时指明该位置。因此，一个 koichiro 无法验证的操作，绝不会
 因为有人为它加了注解就显示为 verified。所有这些都包含在 `--format=json` 中（`green`、
 `verified`、`trustedFrontier`、`unsafeVouches`，以及每个入口点的 `flows` 及其 `blockers`）。
 
 ```sh
-kenbi --compile-commands=build/compile_commands.json src/img.c
-kenbi --project=build/compile_commands.json          # the whole project, one closure
-kenbi --emit-contracts src/*.c                       # publish the contract set instead
-kenbi --format=json src/*.c
-kenbi foo.cpp -- -Iinclude -DDEBUG
+koichiro --compile-commands=build/compile_commands.json src/img.c
+koichiro --project=build/compile_commands.json          # the whole project, one closure
+koichiro --emit-contracts src/*.c                       # publish the contract set instead
+koichiro --format=json src/*.c
+koichiro foo.cpp -- -Iinclude -DDEBUG
 ```
 
 JSON 文档为 `{ "version", "tool", "findings": [ { "file", "line",
@@ -407,7 +409,7 @@ JSON 文档为 `{ "version", "tool", "findings": [ { "file", "line",
 `PARSE_ERROR` 结果的形式出现。
 `scope` 按每个被分析的文件列出哪些检查在哪些函数上运行：对 `ownership`、`bounds`、`locks`、
 `initialisation` 和 `taggedUnions` 中的每一项，`mode` 为 `file`（所有函数）、`functions`（部分函数，其余函数的名字列在
-`unchecked` 中）或 `off`，另外还列出在其余未检查的函数内部由 `@kenbi` 采用的代码块。没有结果的文件只在这个范围内是干净的；
+`unchecked` 中）或 `off`，另外还列出在其余未检查的函数内部由 `@koichiro` 采用的代码块。没有结果的文件只在这个范围内是干净的；
 文本输出会在每个文件下方打印它。
 
 ## 注解
@@ -463,7 +465,7 @@ sink(p);  // @move demo::buf   — obligation transferred out; p is now moved-fr
 （`if(!p) goto fail; … fail: free()`）通过 join-merge 分析，从循环/switch 跳出到
 清理标签的前向 goto 也被接受。而*后向* goto 循环、跳转到嵌套标签，或计算型 goto
 则保持拒绝（`UNSTRUCTURED_GOTO`）—— 以拒绝换取健全。可选的词汇让你能声明一个 goto
-的结构化含义，使 kenbi 对其建模并交叉检查其形状：
+的结构化含义，使 koichiro 对其建模并交叉检查其形状：
 
 - 标签上的 `// @goto_noreturn` 标记一个不返回的终点（abort / exit / longjmp）：到达
   它的路径终止，因此其仍被持有的义务被履行 —— abort 路径不算泄漏（抑制 error-abort
@@ -481,10 +483,10 @@ sink(p);  // @move demo::buf   — obligation transferred out; p is now moved-fr
 `% n`、钳位（clamp）或掩码 —— 否则即为 `UNVALIDATED_INDEX` / `UNVALIDATED_SIZE`。该检查
 必须覆盖缓冲区（如果存在但过于宽松，则为 `INAPPROPRIATE_BOUND`），有符号索引还需要
 `i >= 0`（`INDEX_MAYBE_NEGATIVE`），并且守卫中的算术不得回绕：对无符号 `i` 的
-`i + 4 <= n` 不被认可；`n >= 4 && i <= n - 4` 则被认可。kenbi 在路径上寻找该检查；它从不
+`i + 4 <= n` 不被认可；`n >= 4 && i <= n - 4` 则被认可。koichiro 在路径上寻找该检查；它从不
 移除检查。
 
-kenbi 能读懂的索引或长度是：变量加减一个常量（`buf[i]`、`buf[i + 1]`、`buf[i++]`、`*(p + i)`）、
+koichiro 能读懂的索引或长度是：变量加减一个常量（`buf[i]`、`buf[i + 1]`、`buf[i++]`、`*(p + i)`）、
 常量，或 `x % K` / `x & K`。其他形式——乘积、函数调用、两个变量的运算、嵌套读取——无法与任何检查
 对应，会被报告：请把该值存入一个变量，再对这个变量做边界检查。常量索引或长度同样要与缓冲区大小
 比对：对于大小可变的缓冲区（`malloc(n * …)` 上的 `buf[0]`），必须通过路径上的检查
@@ -494,10 +496,10 @@ kenbi 能读懂的索引或长度是：变量加减一个常量（`buf[i]`、`bu
   （`b->buf: b->cap`）或环形缓冲区掩码（`b->mask + 1`）。
 - `// @invariant(<field> <rel> <size>)` 声明一个数据结构不变式（例如
   `parser->toknext <= num_tokens`）。该字段随后受到保护：对它的每次写入都需要
-  `// @maintains(...)`，kenbi 会对其进行验证（`UNGUARDED_INVARIANT_WRITE`、
+  `// @maintains(...)`，koichiro 会对其进行验证（`UNGUARDED_INVARIANT_WRITE`、
   `INVARIANT_NOT_MAINTAINED`），并且以该字段为界的索引通过该关系得到覆盖。
 - 函数上方的 `// @invariant(<param> >= <K>)` 或 `// @invariant(<param> <rel> <param>)` 声明函数体
-  对其参数的假设（`@invariant(n >= 2)`、`@invariant(next <= num)`）。kenbi 会在 `@spatial` 代码中的
+  对其参数的假设（`@invariant(n >= 2)`、`@invariant(next <= num)`）。koichiro 会在 `@spatial` 代码中的
   每一处调用验证它：必须通过路径上的检查、常量，或调用方自己声明的不变式表明实参满足该条件，否则
   该调用为 `INVARIANT_NOT_MAINTAINED`。
 
@@ -532,7 +534,7 @@ kenbi 能读懂的索引或长度是：变量加减一个常量（`buf[i]`、`bu
 
 ### 引用计数（`@refcounted`）
 
-内存如何管理由程序决定；kenbi 检查所选的纪律是否被遵守。通过引用计数共享的类型，在类型
+内存如何管理由程序决定；koichiro 检查所选的纪律是否被遵守。通过引用计数共享的类型，在类型
 定义旁声明一次：
 
 ```c
@@ -546,7 +548,7 @@ void buf_retain(Buf *b);        /* 再取一份 */
 void buf_release(Buf *b);       /* 归还一份；归零时释放 */
 ```
 
-每个持有指针的一方拥有一份*份额*。kenbi 沿着每个函数的每条路径，跟踪该函数持有的份额：
+每个持有指针的一方拥有一份*份额*。koichiro 沿着每个函数的每条路径，跟踪该函数持有的份额：
 
 - 份额通过以下方式取得：调用 retain 函数、接收 `@owns` 函数的返回值，或作为声明为
   `@frees` / `@moves` 的参数传入。通过以下方式放弃：调用 release 函数、保存指针（此后由该
@@ -560,7 +562,7 @@ void buf_release(Buf *b);       /* 归还一份；归零时释放 */
   留着指针为 `COUNT_SLOT_DANGLING`。替换前先把旧指针读入局部变量，以及
   `dst = src; src = NULL;`，都是移动，并按移动跟踪。
   释放存放指针的存储本身（`h->buf` 仍在原处时执行 `free(h)`）同样会丢失该份额，为 `COUNT_LEAK`：
-  请先释放其中的每个指针。数组或表的元素，在循环中逐个释放后即视为已释放；kenbi 不检查循环是否
+  请先释放其中的每个指针。数组或表的元素，在循环中逐个释放后即视为已释放；koichiro 不检查循环是否
   覆盖了每个元素。
 - retain 和 release 函数会对照声明检查：恰好一次递增（`COUNT_RETAIN_MISMATCH`）、恰好一次
   递减，并且只在递减后的计数被确认为零的地方释放对象（`COUNT_RELEASE_MISMATCH`）。分配对象
@@ -582,17 +584,17 @@ void buf_release(Buf *b);       /* 归还一份；归零时释放 */
 
 ### C++
 
-`// @raii`（或 `// @raii(Name)`）标记一个其析构函数会释放其所拥有之物的类，kenbi 会检查
+`// @raii`（或 `// @raii(Name)`）标记一个其析构函数会释放其所拥有之物的类，koichiro 会检查
 析构函数确实这样做。在没有自己的拷贝操作的情况下拷贝这样的类，即为 `MISSING_COPY_CONTROL`；
 在读取其源对象之前就进行释放的 `operator=` 即为 `SELF_ASSIGN_UNSAFE`。通过没有虚析构函数的基类
 `delete` 派生类对象，即为 `DELETE_NONVIRTUAL_BASE`。`std::unique_ptr` /
 `std::shared_ptr`、`std::move`、`.get()` / `.release()` / `.reset()`、lambda，以及异常路径
 （`LEAK_ON_THROW`、`try` / `catch`、`noexcept` / `// @nothrow`）均被建模。完整参考由 MCP
-服务器以 `kenbi://annotations` 提供（[源文件](mcp/src/annotations.ts)）。
+服务器以 `koichiro://annotations` 提供（[源文件](mcp/src/annotations.ts)）。
 
 ### 非局部跳转（`setjmp` / `longjmp`）
 
-`longjmp` 离开函数时不会执行其后的任何代码：没有清理代码，在 C++ 中也没有析构函数。kenbi 把对
+`longjmp` 离开函数时不会执行其后的任何代码：没有清理代码，在 C++ 中也没有析构函数。koichiro 把对
 `longjmp` / `siglongjmp` 的调用视为这样的出口，把对声明了 `// @longjmps` 的函数的调用视为可能的出口：
 
 - 此处仍持有的原始所有者是 `LEAK_ON_LONGJMP`；
@@ -608,7 +610,7 @@ void buf_release(Buf *b);       /* 归还一份；归零时释放 */
 条件整体为 setjmp 的 `if` 或 `switch` 是跳转到 `b` 的 longjmp 的落点：`if (setjmp(b))`、
 `!setjmp(b)`、`setjmp(b) == 0` / `!= 0` 或 `switch (setjmp(b))`（其中 case 0 是首次返回，其余
 case 是跳转的落点）。它可以位于函数的任意深度。每个可能跳转到 `b` 的调用都是进入其落点代码的一条
-路径，kenbi 从所有这些路径出发分析该代码及其后续：只要其中一条路径上的释放不匹配，就像在其他路径上
+路径，koichiro 从所有这些路径出发分析该代码及其后续：只要其中一条路径上的释放不匹配，就像在其他路径上
 一样报告，例如在内存已被释放之后发生跳转时报告 `DOUBLE_FREE`。跳转返回到在它之前执行过的 setjmp：
 源代码中位于其前面的，或位于同时包围二者的循环中其后面的。若没有这样的 setjmp 必定已执行（位于
 `if` 块中的 setjmp，或循环的第一次迭代），跳转也可能离开函数，因此也会作为出口进行检查。跳转是否
@@ -643,7 +645,7 @@ case 是跳转的落点）。它可以位于函数的任意深度。每个可能
 - 函数指针上的 `// @calls(<fn>, ...)`：其声明的目标；在持锁状态下进行的未声明间接调用即为
   `UNDECLARED_INDIRECT_CALL`，超出集合的赋值即为 `UNDECLARED_FN_TARGET`。
 
-在 `@threadsafe` 作用域之外，kenbi 解析这些注解并以 `severity: "advisory"` 输出
+在 `@threadsafe` 作用域之外，koichiro 解析这些注解并以 `severity: "advisory"` 输出
 （`GUARDED_BY`、`REQUIRES_LOCK`、`ACQUIRES`、`RELEASES`、`LOCK_ORDER`）；**建议性结果
 绝不门禁构建** —— 它们是给 AI/人类审查者的指令。`// @llm <freeform>` → `LLM_REVIEW`
 是一条自由格式的指令，告诉审查者要检查什么。
@@ -661,14 +663,14 @@ use <var> | free <var> | move <var> | if / else / endif
 确定性（`error` / `warning`）：`DOUBLE_FREE`、`USE_AFTER_FREE`、
 `USE_AFTER_MOVE`、`LEAK`、`FREE_INTERIOR`、`MOVE_INTERIOR`、`FREE_AFTER_MOVE`、
 `MOVE_AFTER_FREE`、`DOUBLE_MOVE`、`WRONG_DEALLOCATOR`、`NULL_DEREF`（对可能为 null 的
-指针的解引用，以及 —— 单独说明 —— 对 kenbi 已知必为 null 的指针的解引用：
+指针的解引用，以及 —— 单独说明 —— 对 koichiro 已知必为 null 的指针的解引用：
 `free(p); p = NULL; *p`，或在一个声明为返回 NULL 的释放之后进行读取）、
 `CONTRACT_NOT_HONORED`、`UNUSED_MUST_USE`、`DANGLING_RETURN`（返回指向局部变量
 的指针 / 已释放的指针）、`BORROW_FREED`（一个 `@borrows` / arena 对象被单独释放）、
 `BORROW_OUTLIVES_OWNER`（在所有者 / arena 已消失后使用）、
 `UNCONTRACTED_ESCAPE` / `UNCONTRACTED_RELEASE`（一个被持有的指针越过了未声明任何
 所有权契约的被调用者 / 释放边界 —— 即 default-red 纪律）、
-`UNSTRUCTURED_GOTO`（kenbi 拒绝建模的后向 / 嵌套 / 计算型 goto）、
+`UNSTRUCTURED_GOTO`（koichiro 拒绝建模的后向 / 嵌套 / 计算型 goto）、
 `LOOP_FIXPOINT_LIMIT`（分析在迭代上限内未收敛的循环：拒绝，而不是依据不完整的视图判定）、
 `LEAK_ON_THROW`（C++：在一个没有 nothrow 保证的被调用者 —— 或一个普通的 `new` —— 可能
 展开栈的位置，仍持有裸所有者；RAII 所有者豁免，`noexcept` / `@nothrow` / `-fno-exceptions`
@@ -676,7 +678,7 @@ use <var> | free <var> | move <var> | if / else / endif
 `LEAK_ON_LONGJMP` / `LONGJMP_SKIPS_DESTRUCTOR` / `UNDECLARED_LONGJMP`（在可能 `longjmp` 的调用处
 仍在作用域内的原始所有者，或 C++ 中带有非平凡析构函数的对象；能到达 longjmp 却未声明 `@longjmps`
 的函数）、`UNKNOWN_LONGJMP_TARGET` / `LONGJMP_TARGET_MISMATCH`（jmp_buf 未声明或与声明不符的跳转）、
-`SETJMP_CLOBBERED`（在 longjmp 落点读取的非 volatile 局部变量）、`UNSUPPORTED_SETJMP`（kenbi
+`SETJMP_CLOBBERED`（在 longjmp 落点读取的非 volatile 局部变量）、`UNSUPPORTED_SETJMP`（koichiro
 不建模的形式的 `setjmp`）、
 `FINALLY_BYPASSED`（一个持有资源的出口绕过了声明的 `@goto_finally` 漏斗）、
 `BORROW_ESCAPES`（函数体保存了 `@borrows` 指针，或把它传给可能保存它的函数）、
@@ -690,7 +692,7 @@ use <var> | free <var> | move <var> | if / else / endif
 `UNCONTRACTED_MOVE`（从借用中移出，或移入一个未声明接收的被调用者）、
 `REALLOC_UNVERIFIED` / `REALLOC_SELF_REASSIGN`（一个在使用前结果未被确定的 `realloc`，或其
 唯一句柄被覆盖的 `realloc`）、`MISSING_COPY_CONTROL` / `SELF_ASSIGN_UNSAFE` / `DELETE_NONVIRTUAL_BASE`（C++）、
-`UNSUPPORTED_CONSTRUCT`（位于 kenbi 不建模的构造中的分配或释放：拒绝，而不是丢弃），
+`UNSUPPORTED_CONSTRUCT`（位于 koichiro 不建模的构造中的分配或释放：拒绝，而不是丢弃），
 外加 `UNKNOWN_RESOURCE` / `STALE_UNSAFE` 卫生检查。在选择加入的轴下：`UNVALIDATED_INDEX`、
 `UNVALIDATED_SIZE`、`INAPPROPRIATE_BOUND`、`INDEX_MAYBE_NEGATIVE`、
 `UNGUARDED_INVARIANT_WRITE`、`INVARIANT_NOT_MAINTAINED`（`@spatial`）、`USE_OF_UNINITIALIZED`
@@ -704,37 +706,37 @@ use <var> | free <var> | move <var> | if / else / endif
 
 建议性（`advisory` 严重级，绝不门禁 —— 供审查层使用）：`GUARDED_BY`、
 `REQUIRES_LOCK`、`ACQUIRES`、`RELEASES`、`LOCK_ORDER`、`LOCK_ORDER_CONFLICT`、
-`LLM_REVIEW`、`ESCAPE_UNCHECKED`（所有权被存入 kenbi 不追踪的字段 —— 该边界被
+`LLM_REVIEW`、`ESCAPE_UNCHECKED`（所有权被存入 koichiro 不追踪的字段 —— 该边界被
 浮现出来，而非被悄然丢弃）、`POSSIBLE_DOUBLE_FREE` / `POSSIBLE_USE_AFTER_FREE`
 （一个未契约化的、其可见函数体会释放该实参的被调用者 —— 在声明 `@frees` 之前是一种提示，
 声明后即被确认）、`CONTRACT_UNBOUND`（契约指名了一个签名中不存在的参数），以及
-`UNKNOWN_VAR`（kenbi 在该处没有为某个句柄记录 origin，因此那里没有进行任何检查 —— 这是
-针对 kenbi 自身记账的绊线，绝不是关于代码的断言）。
+`UNKNOWN_VAR`（koichiro 在该处没有为某个句柄记录 origin，因此那里没有进行任何检查 —— 这是
+针对 koichiro 自身记账的绊线，绝不是关于代码的断言）。
 
-## 演示：Rust 中的 `unsafe` → 在 kenbi 中得到验证，无需 `@unsafe`
+## 演示：Rust 中的 `unsafe` → 在 koichiro 中得到验证，无需 `@unsafe`
 
 一个带回指（同时有 `prev` *和* `next`）的双向链表，在安全 Rust 中需要 `unsafe`
 裸指针（或 `Rc<RefCell<…>>`/`Weak`，那是*运行时*检查的）：借用检查器无法表达这些链接
 共享的、循环的所有权 —— 标准库的 `LinkedList` 本身就是用 `unsafe` 构建的。
 
-同样的结构在 kenbi 的 `@arena` 纪律下（[`demo/dll.c`](demo/dll.c)）验证为
+同样的结构在 koichiro 的 `@arena` 纪律下（[`demo/dll.c`](demo/dll.c)）验证为
 **内存安全且无需 `@unsafe`**：
 
 ```
-$ kenbi demo/dll.c
+$ koichiro demo/dll.c
 demo/dll.c: ok — no findings from the checks that ran
   checked: ownership; not checked: bounds, locks, initialisation, tagged unions
 ```
 
 每个节点都活在 arena 中，循环的 `prev`/`next` 指针共享 arena 的生命周期，没有节点被
 单独释放，并且在该区域被销毁后不再使用任何东西 —— 全部在所有路径上静态检查。在安全
-Rust 被迫使用 `unsafe` 才能*表达*这些循环引用之处，kenbi 在一套声明的、受检查的纪律
+Rust 被迫使用 `unsafe` 才能*表达*这些循环引用之处，koichiro 在一套声明的、受检查的纪律
 下*验证*它们。
 
 **诚实的范围。** 这是在*声明的* `@arena` 纪律下的内存安全（无 use-after-free /
 double-free / 泄漏 / use-after-region-free / 单独释放）—— 而**非** Rust 的完整保证：
 它不强制 aliasing-XOR-mutation（`&mut`）或数据竞争自由，并且 arena 以内存为代价
-（整个区域被一次性释放）换取简单性。这个主张是狭窄而真实的：kenbi 能*承载一套纪律*
+（整个区域被一次性释放）换取简单性。这个主张是狭窄而真实的：koichiro 能*承载一套纪律*
 （区域所有权），在该纪律下这一模式可被静态检查，而单一模型的语言必须降级到
 `unsafe`。对比 [`demo/vec.c`](demo/vec.c)（一个 `Vec<i32>` 等价物）：手动 `malloc`
 存入一个结构体字段，验证为干净，但会引发一条 `ESCAPE_UNCHECKED` **建议** —— 该字段的
@@ -758,13 +760,13 @@ double-free / 泄漏 / use-after-region-free / 单独释放）—— 而**非** 
 而未声明的释放仍为 RED。
 
 在 ImageMagick 上声明这些配对会使计数**上升**（95 个文件中从 689 增至 729），这是闭包向外
-延伸，而非退化：一个 `DestroyKernelInfo(kernel)` 调用之前是一个未契约化的边界 —— kenbi 看不
-到那里发生了释放，因此经由它的任何内容都未被检查 —— 现在它是一个 kenbi 会检查的释放，而这又
+延伸，而非退化：一个 `DestroyKernelInfo(kernel)` 调用之前是一个未契约化的边界 —— koichiro 看不
+到那里发生了释放，因此经由它的任何内容都未被检查 —— 现在它是一个 koichiro 会检查的释放，而这又
 引出了"谁拥有该对象"的问题。它还发现了一个真实的泄漏：`OrderedDitherImage`（threshold.c）
 在 `SetImageStorageClass` 失败时返回，却没有执行其他每个出口都会执行的
 `DestroyThresholdMap`。
 
-*以上数字是 2026 年 9 月使用 ImageMagick 7.1.2-27 和当时的 kenbi 测得的；之后版本的 kenbi 报告的总数会有所不同。*
+*以上数字是 2026 年 9 月使用 ImageMagick 7.1.2-27 和当时的 koichiro 测得的；之后版本的 koichiro 报告的总数会有所不同。*
 
 ## 为你可能无法编辑的代码添加契约
 
@@ -789,20 +791,20 @@ C 头文件经常以未命名形式声明参数，而需要该契约的调用点
 RED（安全的方向），并附带一条说明原因的 `CONTRACT_UNBOUND` 建议。
 
 在 ImageMagick 的 MagickCore 上（95 个文件，使用其自身的编译命令行），
-[`demo/imagemagick/kenbi_magick_api.h`](demo/imagemagick/kenbi_magick_api.h) 中的十条
+[`demo/imagemagick/koichiro_magick_api.h`](demo/imagemagick/koichiro_magick_api.h) 中的十条
 `borrows` 声明将结果从 657 条降至 626 条，`UNCONTRACTED_ESCAPE` 从 249 条降至 216 条 ——
 并浮现出两个新的 `LEAK`，这正是机制在起作用：一个声明了的边界就是一个可判定的边界。对于
 *工厂*函数，优先使用 `@allocator` —— 将其名称加入某个家族的 `alloc:` 列表，同时也指名了资源
 及其 deallocator，因此泄漏和 `WRONG_DEALLOCATOR` 也会得到检查（仅此一项就清除了 xml-tree.c
 的 26 个未契约化释放中的 16 个）。
 
-*以上数字是 2026 年 9 月使用 ImageMagick 7.1.2-27 和当时的 kenbi 测得的；之后版本的 kenbi 报告的总数会有所不同。*
+*以上数字是 2026 年 9 月使用 ImageMagick 7.1.2-27 和当时的 koichiro 测得的；之后版本的 koichiro 报告的总数会有所不同。*
 
 ## 侵入式链表：声明链接，声明清空
 
-另一种 C 链表 —— 节点位于堆上，通过一个字段串联，逐个释放 —— 不是 arena，而 kenbi 以分配点
+另一种 C 链表 —— 节点位于堆上，通过一个字段串联，逐个释放 —— 不是 arena，而 koichiro 以分配点
 为单位的资源模型正是在这里显露出来。每个节点都来自同一个 `malloc`，因此在程序拥有一串对象的
-地方，kenbi 只看到了一个资源：遍历中的一次释放被理解为对"该"资源的释放，而下一步则被理解为
+地方，koichiro 只看到了一个资源：遍历中的一次释放被理解为对"该"资源的释放，而下一步则被理解为
 释放后使用。
 
 两条声明使这条链变得可检查，并且两者都不是基于信任的：
@@ -816,8 +818,8 @@ for (cur = head; cur != NULL; cur = nxt) { nxt = cur->next; free(cur); }
 ```
 
 `link:` 表明该资源是一个通过该字段串联的集合中的**节点**，因此一次遍历得到的是另一个元素，
-而不是一个 kenbi 无法定位的指针，并且遍历中的一次释放移除的是一个**元素**。`@drains(head)`
-表明一个循环会释放每一个元素 —— 而 kenbi 会检查这一点：一个什么都不释放的循环即为
+而不是一个 koichiro 无法定位的指针，并且遍历中的一次释放移除的是一个**元素**。`@drains(head)`
+表明一个循环会释放每一个元素 —— 而 koichiro 会检查这一点：一个什么都不释放的循环即为
 `CONTRACT_NOT_HONORED`，一个没有任何循环清空的集合即为 `LEAK`，`free(cur); cur = cur->next;`
 即为 `USE_AFTER_FREE`，在游标前进之前将其释放两次即为 `DOUBLE_FREE`，并且一旦集合被清空，
 每个游标都成为悬垂指针。
@@ -826,20 +828,20 @@ for (cur = head; cur != NULL; cur = nxt) { nxt = cur->next; free(cur); }
 干净：
 
 ```
-$ kenbi demo/list.c
+$ koichiro demo/list.c
 demo/list.c: ok — no findings from the checks that ran
   checked: ownership; not checked: bounds, locks, initialisation, tagged unions
 ```
 
-**类型**形式可以触及 kenbi 无法编辑的代码。ImageMagick 的 cluster 链表在
+**类型**形式可以触及 koichiro 无法编辑的代码。ImageMagick 的 cluster 链表在
 `MagickCore/segment.c` 的九个函数中被遍历；在一个强制包含的覆盖层
-（[`demo/imagemagick/kenbi_magick_lists.h`](demo/imagemagick/kenbi_magick_lists.h)）中
+（[`demo/imagemagick/koichiro_magick_lists.h`](demo/imagemagick/koichiro_magick_lists.h)）中
 加入一行仅含注释的声明，就使该文件的结果从 83 条降至 14 条，全部 54 个 `USE_AFTER_FREE`
 和 4 个 `DOUBLE_FREE` 都消失了。头文件无法说明的是哪个循环清空了链表 —— 那是关于某条语句的
-事实 —— 因此这些集合在循环处声明清空之前仍保持 RED。这正是 kenbi 应当提出的问题，而不是一个
+事实 —— 因此这些集合在循环处声明清空之前仍保持 RED。这正是 koichiro 应当提出的问题，而不是一个
 它能够从文件之外回答的问题。
 
-*以上数字是 2026 年 9 月使用 ImageMagick 7.1.2-27 和当时的 kenbi 测得的；之后版本的 kenbi 报告的总数会有所不同。*
+*以上数字是 2026 年 9 月使用 ImageMagick 7.1.2-27 和当时的 koichiro 测得的；之后版本的 koichiro 报告的总数会有所不同。*
 
 ## 配置驱动的底层验证（`--safety`）
 
@@ -848,7 +850,7 @@ demo/list.c: ok — no findings from the checks that ran
 这些性质，并对照它们检查源代码：
 
 ```sh
-kenbi --format=json --safety=demo/safety/project.json
+koichiro --format=json --safety=demo/safety/project.json
 ```
 
 | 性质 | 文档 |
@@ -866,7 +868,7 @@ kenbi --format=json --safety=demo/safety/project.json
 | 将契约文件绑定到其编写时所针对的源代码、编译选项和目标 | [制品](docs/configured_contract_artifacts.md)、[编译](docs/configured_contract_compilation.md)、[目标](docs/configured_contract_target.md) |
 
 每项义务都会被报告为 `verified`、`conditional`（在外部契约下成立，结果会将这些契约列为
-假设）、`unverified` 或 `violation`。kenbi 无法解析的任何内容都为 `unverified`，并且只有当
+假设）、`unverified` 或 `violation`。koichiro 无法解析的任何内容都为 `unverified`，并且只有当
 每项义务都为 `verified`，或是在项目文件明确接受的假设下为 `conditional` 时，运行才会通过。
 上述文档以日语撰写，每份文档都说明了它不涵盖的内容。
 [`demo/safety/`](demo/safety/) 和 [`demo/dma/`](demo/dma/) 是基于虚构设备的完整示例。
@@ -878,22 +880,22 @@ kenbi --format=json --safety=demo/safety/project.json
 
 ## GREEN 承诺什么、不承诺什么
 
-GREEN 的含义是：在已运行的检查范围内，在 kenbi 分析过的代码上，每条路径都符合声明的契约。
+GREEN 的含义是：在已运行的检查范围内，在 koichiro 分析过的代码上，每条路径都符合声明的契约。
 它并不意味着：
 
 - **在已开启的轴之外也是安全的。** 没有 `@spatial` 的文件没有进行任何边界检查；
-  在 `@kenbi` 只标记了文件一部分的情况下，文件其余部分没有进行任何检查。
-- **在契约之外也是安全的。** 针对 kenbi 未见过的代码的契约是被信任的，并作为可信前沿列出；
+  在 `@koichiro` 只标记了文件一部分的情况下，文件其余部分没有进行任何检查。
+- **在契约之外也是安全的。** 针对 koichiro 未见过的代码的契约是被信任的，并作为可信前沿列出；
   `@unsafe` 是作者的保证，同样会被列出。`verified` 才是没有任何内容基于信任的答案。
 - **在构建所定义的范围之外也是安全的。** 被预处理器排除的代码、另一份
   `compile_commands.json`，或另一个目标平台，都没有被分析。
 
-kenbi 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOTO`（后向 goto、跳转到嵌套标签、
+koichiro 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOTO`（后向 goto、跳转到嵌套标签、
 计算型 goto）、`LOOP_FIXPOINT_LIMIT`、`UNSUPPORTED_CONSTRUCT`，以及 `--safety` 下的
 `unverified`。在大型真实代码上，这些拒绝是结果的一部分 —— 包含其中之一的函数会保持 RED，
 直到它被重构或被声明。
 
-如果你发现了一个本不应为 GREEN 的 GREEN，请附上最小复现进行报告：这是 kenbi 可能存在的
+如果你发现了一个本不应为 GREEN 的 GREEN，请附上最小复现进行报告：这是 koichiro 可能存在的
 最严重的一类缺陷。
 
 ## 架构
@@ -918,7 +920,7 @@ kenbi 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOTO`�
 | `src/safety_config.nim`、`src/safety_check.nim` | `--safety`：项目文件与契约文件、配置驱动的检查 |
 | `src/effect_facts.nim`、`src/protocol_*.nim` | `--safety`：调用闭包效应、状态机与借用 |
 | `src/parse.nim` | 迷你格式解析器（引擎夹具） |
-| `src/kenbi.nim` | CLI：按扩展名分派，打印诊断 |
+| `src/koichiro.nim` | CLI：按扩展名分派，打印诊断 |
 
 ## 测试
 
@@ -932,5 +934,5 @@ C 和 C++ 承载这些场景外加注解专属的检查（387 个用例）；运
 
 ## 许可证
 
-kenbi 采用 Apache License 2.0 授权（[LICENSE.md](LICENSE.md)）。来自其他项目的材料及其许可证记录在
+koichiro 采用 Apache License 2.0 授权（[LICENSE.md](LICENSE.md)）。来自其他项目的材料及其许可证记录在
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 中。

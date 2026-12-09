@@ -1,8 +1,8 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN).
    Cross-function ownership made explicit: bad()'s leak is fixed by handing the
    buffer to a sink that is declared to free it (@frees). Ownership transfers
-   across the call boundary and the buffer is freed exactly once. kenbi confirms
+   across the call boundary and the buffer is freed exactly once. koichiro confirms
    it is safe. */
 /*
  * CWE: 401 Memory Leak — fixed (cross-function, single owner).

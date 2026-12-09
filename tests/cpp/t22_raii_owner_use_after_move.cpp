@@ -2,7 +2,7 @@
 #include <memory>
 #include <new>
 // RAII OWNER (`@raii`): the exact shape KIR emits for hosted owned scalars — a move-only class
-// over std::unique_ptr, released by its destructor. Before `@raii` kenbi saw NO memory operation
+// over std::unique_ptr, released by its destructor. Before `@raii` koichiro saw NO memory operation
 // here (no malloc/free/new/delete on a tracked var): every function was "ok", including a
 // use-after-move that the KIR runtime only catches by trapping. With `@raii` a local of the
 // type is an owned origin: `std::move` moves it out, a later use is USE_AFTER_MOVE, a second

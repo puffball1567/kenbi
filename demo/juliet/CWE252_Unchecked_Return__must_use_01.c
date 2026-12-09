@@ -1,5 +1,5 @@
 /* STATE A — `check_status` is declared @must_use (its result must be inspected), but the caller
-   DROPS the return value. kenbi default-reds the discarded result: UNUSED_MUST_USE.
+   DROPS the return value. koichiro default-reds the discarded result: UNUSED_MUST_USE.
    Progression: dropped -> conditionally dropped -> checked. */
 /* CWE: 252 Unchecked Return Value */
 // @must_use

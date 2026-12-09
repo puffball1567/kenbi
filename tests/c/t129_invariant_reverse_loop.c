@@ -22,7 +22,7 @@ void rewind_ok(unsigned int p_toknext, struct Tok *tokens, unsigned int num_toke
 }
 
 // The SAME loop but `i` is UNSIGNED: `toknext - 1` can wrap to UINT_MAX, so the bound is NOT
-// derived and the access stays red (kenbi refuses the unsound green).
+// derived and the access stays red (koichiro refuses the unsound green).
 // @counted_by(tokens: num_tokens)
 // @invariant(p_toknext <= num_tokens)
 void rewind_unsigned_red(unsigned int p_toknext, struct Tok *tokens, unsigned int num_tokens) {

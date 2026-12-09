@@ -9,7 +9,7 @@
 //     is an error: the contracts were written for a different build, so what they promise may
 //     not hold. A condition the compile line does not settle is an advisory — reported as
 //     unverified, never as satisfied.
-//   * `version:` is carried as DECLARED. kenbi cannot read a library's version out of source,
+//   * `version:` is carried as DECLARED. koichiro cannot read a library's version out of source,
 //     and says so rather than implying it checked.
 //
 // This file is compiled with `-DDEMO_ABI=3` while the package declares 2 (see //ARGS above).
@@ -25,7 +25,7 @@ void use(char *p);
 
 // the contracts still apply — the mismatch is reported, not silently ignored, and the
 // finding it produces is the one the contracts describe
-// @kenbi
+// @koichiro
 static void leaks(void) {
   char *p = (char *) demo_alloc(8);   //EXPECT LEAK
   use(p);

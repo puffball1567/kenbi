@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — two mutexes with a declared order `@lock_order(A < B)`, but this function acquires
-   them B-then-A: the classic AB-BA deadlock. kenbi default-reds it: LOCK_ORDER_VIOLATION.
+   them B-then-A: the classic AB-BA deadlock. koichiro default-reds it: LOCK_ORDER_VIOLATION.
    Progression: always-reversed -> one-path-reversed -> consistent order. */
 /* CWE: 833 Deadlock (locks acquired in an order inconsistent with the declared @lock_order) */
 typedef struct { int dummy; } pthread_mutex_t;

@@ -15,7 +15,7 @@ char *strcpy(char *dst, const char *src);
 // @borrows(s)
 void show(char *s);                               // of the program, no specification: may throw
 
-// @kenbi
+// @koichiro
 void library_calls_only() {
   /* @mem t::a { free: free, owner: a } */
   char *a = (char *)malloc(8);
@@ -26,7 +26,7 @@ void library_calls_only() {
   free(a);
 }
 
-// @kenbi
+// @koichiro
 void program_call_between() {
   /* @mem t::c { free: free, owner: c } */
   char *c = (char *)malloc(8);

@@ -1,5 +1,5 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN). CROSS-FILE (variant 22).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN). CROSS-FILE (variant 22).
    Single owner across the file boundary: the caller allocates and HANDS the buffer
    to the sink (declared @frees in the prototype it sees); it does NOT also free.
    Ownership transfers once, across files, and the buffer is freed exactly once.

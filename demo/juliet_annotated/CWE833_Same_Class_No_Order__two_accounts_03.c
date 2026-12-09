@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE B — a half-fix: an ordering guard is present but BACKWARDS (in the a<b branch it locks the
-   HIGHER-addressed b first), defeating the discipline. kenbi checks the DIRECTION, so it is STILL
+   HIGHER-addressed b first), defeating the discipline. koichiro checks the DIRECTION, so it is STILL
    SAME_CLASS_NO_ORDER. Long header for file-level binding. padding line seven. */
 /* CWE: 833 Deadlock (two same-class locks with no canonical order) */
 typedef struct { int dummy; } pthread_mutex_t;

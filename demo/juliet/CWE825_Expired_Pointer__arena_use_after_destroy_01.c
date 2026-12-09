@@ -1,5 +1,5 @@
 /* STATE A — the arena `pool` is declared (@arena), and `p` is borrowed from it, but it is used
-   AFTER `arena_destroy(R)` frees the whole region. kenbi default-reds the expired-pointer use:
+   AFTER `arena_destroy(R)` frees the whole region. koichiro default-reds the expired-pointer use:
    BORROW_OUTLIVES_OWNER. (The bug is contract-relative — it exists once the arena is declared —
    so state A carries @arena; the progression is use-after-destroy -> null-checked-but-still-dead
    -> use-before-destroy.) */

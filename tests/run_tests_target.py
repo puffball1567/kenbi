@@ -8,8 +8,8 @@ import subprocess
 import tempfile
 repo=Path(__file__).resolve().parent.parent
 parser=argparse.ArgumentParser()
-parser.add_argument('--kenbi',default=str(repo/'kenbi'))
-binary=str(Path(parser.parse_args().kenbi).resolve())
+parser.add_argument('--koichiro',default=str(repo/'koichiro'))
+binary=str(Path(parser.parse_args().koichiro).resolve())
 count=0
 with tempfile.TemporaryDirectory(prefix='target-',dir=repo/'tmp') as directory:
     work=Path(directory)

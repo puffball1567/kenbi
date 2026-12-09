@@ -1,6 +1,6 @@
 #include <stdlib.h>
 /* STATE B — a half-fix: the source is passed through a second variable. It holds the same
-   pointer, and kenbi follows what each variable is bound to, so it is STILL
+   pointer, and koichiro follows what each variable is bound to, so it is STILL
    DISTINCT_ALIASED. */
 /* CWE: 475 Undefined Behavior for Input to API (one object where two are required) */
 // @distinct(dst, src)

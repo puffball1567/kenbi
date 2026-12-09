@@ -1,6 +1,6 @@
 #include <stdlib.h>
 /* STATE B — a half-fix: the source is given a name of its own. It is still a pointer into the
-   same block, and kenbi follows where it came from, so it is STILL UNIQUE_ALIASED. */
+   same block, and koichiro follows where it came from, so it is STILL UNIQUE_ALIASED. */
 /* CWE: 475 Undefined Behavior for Input to API (overlapping source and destination) */
 // @unique(dst)
 // @borrows(dst)

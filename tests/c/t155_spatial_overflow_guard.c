@@ -1,6 +1,6 @@
 // @spatial
 // SPATIAL overflow-safe bound guards. A guard whose OWN arithmetic can WRAP at runtime is
-// credited in ℤ but is not sound under wraparound — kenbi REDs the wrap-prone forms and only
+// credited in ℤ but is not sound under wraparound — koichiro REDs the wrap-prone forms and only
 // credits the overflow-safe rewrites (declare-don't-infer). Two hazards:
 //   (穴1) a positive offset on the UNTRUSTED variable, `i + k <REL> size`, wraps near the
 //         type max (i = 0xFFFFFFFE, `i + 4 == 2 <= size` passes yet buf[i] is ~4GB OOB) —

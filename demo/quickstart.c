@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 #include <stdlib.h>
 #include <string.h>
 

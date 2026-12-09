@@ -20,21 +20,21 @@ void takes(char *s);
 void undeclared(const char *s);
 
 // stored in a global
-// @kenbi
+// @koichiro
 // @borrows(s)
 void stores_in_global(const char *s) {
   g_name = s;                                     //EXPECT BORROW_ESCAPES
 }
 
 // ... in a field of an object the caller keeps
-// @kenbi
+// @koichiro
 // @borrows(s)
 void stores_in_field(struct Holder *h, const char *s) {
   h->name = s;                                    //EXPECT BORROW_ESCAPES
 }
 
 // ... or a copy of it, through another pointer
-// @kenbi
+// @koichiro
 // @borrows(s)
 void stores_a_copy(const char **out, const char *s) {
   const char *t = s + 1;
@@ -42,35 +42,35 @@ void stores_a_copy(const char **out, const char *s) {
 }
 
 // passed to a function that says nothing about keeping it
-// @kenbi
+// @koichiro
 // @borrows(s)
 void passes_to_undeclared(const char *s) {
   undeclared(s);                                  //EXPECT BORROW_ESCAPES
 }
 
 // ... the same for an exclusive pointer
-// @kenbi
+// @koichiro
 // @unique(p)
 void unique_to_undeclared(char *p) {
   undeclared(p);                                  //EXPECT UNIQUE_ESCAPES
 }
 
 // ... and for one handed to a function declared to take it
-// @kenbi
+// @koichiro
 // @unique(p)
 void unique_to_taker(char *p) {
   takes(p);                                       //EXPECT UNCONTRACTED_MOVE UNIQUE_ESCAPES
 }
 
 // through a function pointer nothing is declared about
-// @kenbi
+// @koichiro
 // @borrows(s)
 void passes_through_pointer(void (*cb)(const char *), const char *s) {
   cb(s);                                          //EXPECT BORROW_ESCAPES
 }
 
 // lent on to another borrower, a copy included
-// @kenbi
+// @koichiro
 // @borrows(s)
 void lends_on(const char *s) {
   const char *t = s;
@@ -79,7 +79,7 @@ void lends_on(const char *s) {
 }
 
 // an exclusive pointer lent to a borrower, and to another exclusive parameter
-// @kenbi
+// @koichiro
 // @unique(p)
 void unique_lends_on(char *p) {
   reads(p);
@@ -87,7 +87,7 @@ void unique_lends_on(char *p) {
 }
 
 // the C library's readers and writers give it back
-// @kenbi
+// @koichiro
 // @borrows(s)
 unsigned uses_libc(char *dst, const char *s) {
   memcpy(dst, s, 4);
@@ -95,7 +95,7 @@ unsigned uses_libc(char *dst, const char *s) {
 }
 
 // kept in locals only
-// @kenbi
+// @koichiro
 // @borrows(s)
 char reads_locally(const char *s) {
   const char *t = s;

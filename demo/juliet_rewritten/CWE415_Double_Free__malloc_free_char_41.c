@@ -1,9 +1,9 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN).
    Cross-function ownership made explicit and consistent: the buffer is allocated
    in the source, then HANDED to a sink that is declared to free it (@frees). The
    source does NOT also free it, so ownership transfers cleanly and the buffer is
-   freed exactly once, across the call boundary. kenbi confirms it is safe. */
+   freed exactly once, across the call boundary. koichiro confirms it is safe. */
 /*
  * CWE: 415 Double Free — fixed (cross-function, single owner).
  */

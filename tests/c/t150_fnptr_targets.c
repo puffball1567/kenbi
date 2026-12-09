@@ -1,6 +1,6 @@
 // @threadsafe
 // CONCURRENCY v3 STAGE 4 — function pointers are NOT an opaque residual. The implementer DECLARES
-// the callable target set with `@calls(f, g, ...)` (only they know it); kenbi then (a) refuses a
+// the callable target set with `@calls(f, g, ...)` (only they know it); koichiro then (a) refuses a
 // lock-holding indirect call through a pointer with NO declared targets (its lock behaviour is
 // unverifiable — a deadlock cannot be ruled out), (b) resolves a DECLARED indirect call to its
 // targets' `@acquires` locks and runs the same AB-BA order check as a direct acquire, and (c)

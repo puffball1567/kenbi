@@ -1,7 +1,7 @@
 // @spatial
 // SPATIAL `||` reject-guard — the other canonical defensive form. `if (i < 0 || i >= n)
 // return;` rejects out-of-range and falls through validated. By De Morgan the fall-
-// through holds `i >= 0 && i < n`, so kenbi validates `i < n` on the path after it
+// through holds `i >= 0 && i < n`, so koichiro validates `i < n` on the path after it
 // (the `i >= 0` lower bound is not tracked, consistent with the upper-bound-only model).
 #include <stdlib.h>
 

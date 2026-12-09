@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 #include <stdlib.h>
 // RED: the first fresh-dest residual — `q = realloc(p, n); free(q);` with no reconciliation. On OOM
 // q is NULL, free(q) is a no-op, and the original block (still held by p) leaks. The release is

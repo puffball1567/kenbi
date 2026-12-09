@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated: `chan_send` @moves its item (ownership passes to the receiver),
    and the buffer is owned by `p`. Using `p` after the handoff is a use-after-move — the reason
    converges to USE_AFTER_MOVE. You cannot annotate your way out. */

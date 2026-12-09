@@ -1,5 +1,5 @@
 #include <stdlib.h>
-// @kenbi
+// @koichiro
 // @allocator test::heap { alloc: malloc, free: free }
 // The configured-effect runner also checks this file through --safety. The
 // legacy ownership runner must remain unchanged by the independent effect axis.

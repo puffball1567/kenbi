@@ -1,7 +1,7 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN).
    The double free is gone: the heap buffer is declared as a resource owned by
-   `data` and freed EXACTLY ONCE. kenbi now confirms the function is safe.
+   `data` and freed EXACTLY ONCE. koichiro now confirms the function is safe.
    Annotations are identical to STATE B — only the code changed (one free, not
    two), which is the whole point: the fix is in the code, not the annotation. */
 /*

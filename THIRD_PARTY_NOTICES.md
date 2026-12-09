@@ -1,7 +1,7 @@
 # Third-party material
 
 > **Read this first.** Apart from the two components under "Compiled into the prebuilt binaries",
-> none of the projects listed below is a dependency of kenbi or part of what kenbi does: kenbi
+> none of the projects listed below is a dependency of koichiro or part of what koichiro does: koichiro
 > does not link, load or bundle any of them. This file is kept as a precaution.
 > The repository contains a few test cases taken from a public-domain test suite, and short
 > quotations of other projects' code or identifiers in documentation and examples; most of the
@@ -9,14 +9,14 @@
 > it does and does not imply, is explained in
 > [docs/third_party_material.md](docs/third_party_material.md).
 
-kenbi itself is licensed under the Apache License 2.0 ([LICENSE.md](LICENSE.md)). When third-party
+koichiro itself is licensed under the Apache License 2.0 ([LICENSE.md](LICENSE.md)). When third-party
 material is added, it is recorded here in the same commit.
 
 ## Compiled into the prebuilt binaries
 
-The binaries attached to a release are built from kenbi's sources with the Nim compiler, and so
+The binaries attached to a release are built from koichiro's sources with the Nim compiler, and so
 contain code of the two components below. Their license texts are in each archive, under
-`licenses/`. (libclang is not in the archives: kenbi loads the one installed on the system.)
+`licenses/`. (libclang is not in the archives: koichiro loads the one installed on the system.)
 
 ### Nim runtime and standard library
 
@@ -50,19 +50,19 @@ contain code of the two components below. Their license texts are in each archiv
   - `demo/juliet/CWE590_Free_Memory_Not_on_Heap__free_char_declare_01.c`
   - `demo/juliet/CWE761_Free_Pointer_Not_at_Start_of_Buffer__char_fixed_string_01.c`
 - Files copied from the suite and edited: the files of the same names in `demo/juliet_annotated/`
-  (all of the above except `..._22b.c`). kenbi annotations and an explanatory comment are added,
+  (all of the above except `..._22b.c`). koichiro annotations and an explanatory comment are added,
   some of the suite's comments are shortened or removed, a prototype of the suite's `printLine` is
   added, and the optional `main` (the `INCLUDEMAIN` block) is removed. The code is otherwise
   unchanged.
 - Derived from those files: the rewrites of the same names in `demo/juliet_rewritten/` (all of the
   above except `..._22b.c`), and the testcase text embedded in `mcp/src/generated/findings.ts`,
   which `demo/gen_mcp_from_corpus.py` generates from the `demo/juliet*` corpus.
-- The other files in `demo/juliet*` follow the suite's naming scheme but are written for kenbi.
+- The other files in `demo/juliet*` follow the suite's naming scheme but are written for koichiro.
 
 ## Projects quoted in documentation and examples
 
 Each entry below is a short quotation of another project's code, or of its identifiers, inside
-kenbi's documentation, comments, demonstrations or test inputs. kenbi is not affiliated with or
+koichiro's documentation, comments, demonstrations or test inputs. koichiro is not affiliated with or
 endorsed by any of these projects or their authors, and does not claim to have created them. The
 copies under [licenses/](licenses/) are unmodified and were taken from the source named in each
 entry.
@@ -81,14 +81,14 @@ entry.
   README in every language; and function names and short expressions naming the code shape a test
   or rule was made for, in comments in `src/`, `mcp/src/annotations.ts` and `tests/c/t197`,
   `t199`, `t202`, `t208`, `t211`–`t213`, `t215`, `t219`–`t223`, `t225` and `t230`. The test
-  inputs are written for kenbi; they reproduce the shape of the code under their own names.
+  inputs are written for koichiro; they reproduce the shape of the code under their own names.
 
 ### zlib
 
 - Copyright © 1995-2017 Jean-loup Gailly and Mark Adler. Licensed under the zlib License; copy:
   [licenses/zlib-LICENSE.txt](licenses/zlib-LICENSE.txt), from the notice in `zlib.h` of zlib 1.2.11.
 - Where quoted: the expansion of zlib's `ZALLOC` macro and the names of its allocator fields, in
-  the comments of `demo/zlib/README.md`, `demo/zlib/kenbi_zlib_mem.h`,
+  the comments of `demo/zlib/README.md`, `demo/zlib/koichiro_zlib_mem.h`,
   `tests/c/t204_injected_allocator.c` and `src/frontend_c.nim`. The annotation header names
   zlib's allocator fields; it is not an altered version of zlib.
 
@@ -130,7 +130,7 @@ entry.
   <https://github.com/AndersKaloer/Ring-Buffer> commit `8de8fff55a0baee4fef2a1c6a82d258a27c3c0ba`.
 - Where quoted: the project's name and its field names `buffer` and `buffer_mask`, naming the
   power-of-two mask idiom a rule was made for, in comments in `src/` and
-  `tests/c/t133_spatial_mask_ring_buffer.c`. The test input is written for kenbi.
+  `tests/c/t133_spatial_mask_ring_buffer.c`. The test input is written for koichiro.
 
 ### OpenSSL
 
@@ -146,12 +146,12 @@ entry.
   (`demo/juliet/manifest.json`, `mcp/src/generated/*.ts`), in comments in `src/frontend_c.nim` and
   `tests/c/t158_memcpy_source_read.c`, and as the CVE number in `mcp/test/e2e.test.mjs`.
 - Acknowledgment: the reproduced line and identifiers are software developed by the OpenSSL Project
-  for use in the OpenSSL Toolkit (<http://www.openssl.org/>). kenbi includes no other OpenSSL
+  for use in the OpenSSL Toolkit (<http://www.openssl.org/>). koichiro includes no other OpenSSL
   software, and no cryptographic software written by Eric Young or software written by Tim Hudson.
 
 ## Not included
 
-- The projects kenbi has been measured against (the Juliet suite as a whole, ImageMagick, QuickJS,
+- The projects koichiro has been measured against (the Juliet suite as a whole, ImageMagick, QuickJS,
   jsmn, Ring-Buffer) are obtained separately and analysed in place; their source is not part of this repository
   beyond the material listed above.
 - libclang (LLVM project, Apache License 2.0 with LLVM Exceptions) is loaded at run time from the

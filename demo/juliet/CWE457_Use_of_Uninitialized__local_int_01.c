@@ -1,6 +1,6 @@
 // @initcheck
 /* STATE A — adopted for init checking (@initcheck), but the local `v` is READ with NO
-   assignment on any path. kenbi default-reds the indeterminate read: USE_OF_UNINITIALIZED.
+   assignment on any path. koichiro default-reds the indeterminate read: USE_OF_UNINITIALIZED.
    (init is an opt-in axis, so state A carries the @initcheck adoption; the progression is
    no-init -> partial-init -> full-init.) */
 /* CWE: 457 Use of Uninitialized Variable */

@@ -5,7 +5,7 @@ int again(void);
 // @borrows(p)
 void use(const char *p);
 
-// @kenbi
+// @koichiro
 void release_previous(void) {
   char *p = malloc(8);
   while (again()) {
@@ -15,7 +15,7 @@ void release_previous(void) {
   free(p);
 }
 
-// @kenbi
+// @koichiro
 void continue_previous(void) {
   char *p = malloc(8);
   while (again()) {
@@ -26,7 +26,7 @@ void continue_previous(void) {
   free(p);
 }
 
-// @kenbi
+// @koichiro
 void break_keeps_obligation(void) {
   char *p = NULL;
   while (again()) {
@@ -35,7 +35,7 @@ void break_keeps_obligation(void) {
   }
 }
 
-// @kenbi
+// @koichiro
 void carried_use_after_release(void) {
   char *p = malloc(8);
   free(p);

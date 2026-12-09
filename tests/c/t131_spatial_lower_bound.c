@@ -1,7 +1,7 @@
 // @spatial
 // SPATIAL lower bound: an index/length is safe only when bounded BELOW as well as above.
 // A SIGNED value bounded only above (`if (i < n) arr[i]`) can still be negative — an index
-// below the buffer. kenbi requires the lower bound to be present on the path, the same
+// below the buffer. koichiro requires the lower bound to be present on the path, the same
 // default-red discipline as the upper bound: supply it by an UNSIGNED type (>= 0 by
 // construction), a `>= 0` guard, or a constant `= 0` init. Without one it is
 // INDEX_MAYBE_NEGATIVE. (A common idiom being red is a frequency fact, not a safety one —

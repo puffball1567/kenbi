@@ -1,5 +1,5 @@
 // @spatial
-// REGRESSION: an opt-in coverage marker (@spatial / @kenbi / @threadsafe / @initcheck /
+// REGRESSION: an opt-in coverage marker (@spatial / @koichiro / @threadsafe / @initcheck /
 // @typecheck) must NOT bind to a bare PROTOTYPE within its window — a prototype has no body to
 // analyze, so binding the marker to it leaves the REAL function below unchecked (a silent false
 // GREEN). Before the fix, `// @spatial` bound to the get_u32 prototype and read_bad was never
