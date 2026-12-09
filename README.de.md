@@ -6,7 +6,7 @@
 
 **Gebaut, um C/C++ mit KI-Agenten zu schreiben.** Über seinen [MCP-Server](#mit-ki-coding-agenten-mcp) prüft ein Agent das C/C++, das er gerade geschrieben hat, fragt, warum ein Befund auftritt und wie die Korrektur aussieht, und wiederholt das, bis die Prüfungen nichts mehr melden. Speichersicherheit wird so Teil der Schreibschleife des Agenten statt einer nachträglichen Review, und die Annotationen, die er schreibt, bleiben als Regeln im Code, die kenbi weiter prüft.
 
-> Status: **v0.3.3**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
+> Status: **v0.3.4**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
 > die JSON-Ausgabe können sich noch ändern.
 
 ## Ein erster Blick
@@ -639,6 +639,10 @@ die Anteile, die diese Funktion hält:
   enthalten kann, ist `COUNT_SLOT_OVERWRITTEN`, ihn nach der Freigabe stehen zu lassen ist
   `COUNT_SLOT_DANGLING`. Den alten Zeiger vor dem Ersetzen in eine lokale Variable zu lesen
   und `dst = src; src = NULL;` sind Verschiebungen und werden als solche verfolgt.
+  Den Speicher freizugeben, in dem ein Zeiger liegt — `free(h)`, während `h->buf` noch gesetzt
+  ist —, verliert den Anteil auf dieselbe Weise und ist `COUNT_LEAK`: zuerst jeden Zeiger
+  freigeben. Die Elemente eines Arrays oder einer Tabelle gelten als freigegeben, wenn eine
+  Schleife sie einzeln freigegeben hat; kenbi prüft nicht, ob die Schleife jedes Element erreicht.
 - Die Retain- und die Release-Funktion werden gegen die Deklaration geprüft: genau ein
   Inkrement (`COUNT_RETAIN_MISMATCH`), genau ein Dekrement, und das Objekt wird genau dort
   freigegeben, wo der dekrementierte Zähler als null erkannt ist (`COUNT_RELEASE_MISMATCH`).
@@ -1058,7 +1062,7 @@ IR, sodass das Parsen von C/C++ ein austauschbarer Teil ist.
 ## Tests
 
 `tests/*.mc` treiben die Engine direkt an (17 Fälle). `tests/c/*.c` und `tests/cpp/*.cpp` tragen
-diese Szenarien plus die annotationsspezifischen Prüfungen in echtem C und C++ (384 Fälle); der
+diese Szenarien plus die annotationsspezifischen Prüfungen in echtem C und C++ (387 Fälle); der
 Runner überführt jedes über libclang und prüft die erzeugten Diagnosen — **einschließlich ihrer
 Quellzeile** — gegen die `//EXPECT CODE`-Marker in jeder Datei (in der Zeile selbst oder
 `//EXPECT CODE@LINE`). Eine falsche Zeile oder eine fehlende / überzählige

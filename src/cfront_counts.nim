@@ -230,6 +230,41 @@ proc rcHoldsCounted(ctx: Ctx, t: CXType, depth = 0): bool =
     let ft = clang_getCursorType(f)
     if ctx.rcTypeName(ft).len > 0 or ctx.rcHoldsCounted(ft, depth + 1): return true
 
+proc rcHeldPlaces(ctx: Ctx, t: CXType, lead: seq[string], places: var seq[string], depth = 0) =
+  ## The places inside an object of record type `t` that hold a pointer to a counted object,
+  ## each as the tokens that name it after `lead`.
+  if depth > 6: return
+  let ct = clang_getCanonicalType(t)
+  if ct.kind != tyRecord: return
+  for f in collectChildren(clang_getTypeDeclaration(ct)):
+    if clang_getCursorKind(f) != ckFieldDecl: continue
+    let ft = clang_getCanonicalType(clang_getCursorType(f))
+    let here = lead & @[spelling(f)]
+    if ctx.rcTypeName(ft).len > 0: places.add here.join(rcTokSep)
+    elif ft.kind in [tyConstantArray, tyIncompleteArray]:
+      let et = clang_getArrayElementType(ft)
+      if ctx.rcTypeName(et).len > 0 or ctx.rcHoldsCounted(et):
+        places.add (here & @["["]).join(rcTokSep)
+    elif ft.kind == tyRecord: ctx.rcHeldPlaces(ft, here & @["."], places, depth + 1)
+
+proc rcHolderFreed(ctx: Ctx, rc: var RcFn, arg: CXCursor, name: string, line: int,
+                   outp: var seq[Stmt]) =
+  ## `free(x)`: what `x` points to is deallocated. If that storage holds pointers to counted
+  ## objects, each of them has to have given up its share first.
+  if ctx.prog.counted.len == 0: return
+  let u = refStrip(arg)
+  let t = clang_getCanonicalType(clang_getCursorType(u))
+  if t.kind != tyPointer: return
+  let pointee = clang_getPointeeType(t)
+  let toks = ctx.cursorTokens(u)
+  if toks.len == 0: return
+  var places: seq[string]
+  if ctx.rcTypeName(pointee).len > 0: places.add (toks & @["["]).join(rcTokSep)   # a table
+  else: ctx.rcHeldPlaces(pointee, toks & @["->"], places)
+  if places.len > 0:
+    outp.add rc.rcEmit(rcHolderFreed, line, a = toks.join(""), b = name,
+                       cKey = places.join(rcPathSep))
+
 proc rcAggregateCopy(ctx: Ctx, rc: var RcFn, value: CXCursor, line: int, outp: var seq[Stmt]) =
   ## `x = y` of a whole aggregate that holds counted pointers: every one of them is now held
   ## twice with one share.
@@ -332,6 +367,7 @@ proc rcCall(ctx: Ctx, rc: var RcFn, call: CXCursor, outp: var seq[Stmt]) =
      ctx.rcCountedExpr(clang_Cursor_getArgument(call, 0)).len > 0:
     let d = ctx.rcValue(rc, clang_Cursor_getArgument(call, 0), outp)
     if d.kind == rdVar:
+      ctx.rcHolderFreed(rc, clang_Cursor_getArgument(call, 0), name, line, outp)
       outp.add rc.rcEmit(rcDealloc, line, a = d.disp, aKey = d.key, b = name)
       outp.add rc.rcEmit(rcCall, line, a = d.disp, b = name)
     elif d.kind != rdNull:
@@ -339,22 +375,47 @@ proc rcCall(ctx: Ctx, rc: var RcFn, call: CXCursor, outp: var seq[Stmt]) =
         a = "'" & d.disp & "' is deallocated directly; a stored pointer to a counted object " &
             "is given up with its release function")
     return
+  # Bytes written over storage that holds counted pointers, or copied out of it: the pointers
+  # that are overwritten lose their shares, and the copies hold none. The storage is an
+  # object with such pointers inside it, or a table of them (`T **`).
+  proc holdsCounted(ctx: Ctx, arg: CXCursor): bool =
+    let t = clang_getCanonicalType(clang_getCursorType(refStrip(arg)))
+    if t.kind == tyPointer:
+      let pointee = clang_getPointeeType(t)
+      return ctx.rcTypeName(pointee).len > 0 or ctx.rcHoldsCounted(pointee)
+    ctx.rcHoldsCounted(t)
   if name in ["memcpy", "memmove", "__builtin_memcpy", "__builtin_memmove"] and nargs >= 2:
-    let src = refStrip(clang_Cursor_getArgument(call, 1))
-    let st = clang_getCanonicalType(clang_getCursorType(src))
-    if (st.kind == tyPointer and ctx.rcHoldsCounted(clang_getPointeeType(st))) or
-       ctx.rcHoldsCounted(st):
+    if ctx.holdsCounted(clang_Cursor_getArgument(call, 1)) or
+       ctx.holdsCounted(clang_Cursor_getArgument(call, 0)):
       outp.add rc.rcEmit(rcUnmodeled, line,
-        a = "'" & name & "' copies an object that holds pointers to reference-counted " &
-            "objects: the copy holds each of them without a share of its own")
+        a = "'" & name & "' copies storage that holds pointers to reference-counted " &
+            "objects: each copy holds its pointer without a share of its own, and a pointer " &
+            "it overwrites loses the share it held. Move the pointers one by one, taking and " &
+            "giving back the shares.")
+  if name in ["memset", "__builtin_memset", "bzero"] and nargs >= 1:
+    if ctx.holdsCounted(clang_Cursor_getArgument(call, 0)):
+      # Storage nothing has been stored into yet has no pointer to lose: `p = malloc(…);
+      # memset(p, 0, …)`, or a local struct cleared before use. The analysis knows which.
+      var dst = refStrip(clang_Cursor_getArgument(call, 0))
+      if clang_getCursorKind(dst) == ckUnaryOperator and ctx.firstTokenSpelling(dst) == "&":
+        let inner = collectChildren(dst)
+        if inner.len == 1: dst = refStrip(inner[0])
+      let base = (if clang_getCursorKind(dst) == ckDeclRefExpr: spelling(dst) else: "")
+      outp.add rc.rcEmit(rcUnmodeled, line, b = base, off2 = 1,
+        a = "'" & name & "' writes over storage that holds pointers to reference-counted " &
+            "objects: a pointer it overwrites loses the share it held. Release each pointer " &
+            "first, or clear them one by one.")
   var names: seq[string]
   var freshAfter: seq[RcDesig]
   var freedBase = ""
+  var freedPath = ""   # `free(a->table)`: the tokens of the storage that is deallocated
   for i in 0 ..< nargs:
     let arg = clang_Cursor_getArgument(call, cuint(i))
     let u = refStrip(arg)
     for t in rcIdentTokens(ctx.cursorTokens(arg)): names.add t
     if isDealloc and i == 0 and clang_getCursorKind(u) == ckDeclRefExpr: freedBase = spelling(u)
+    if isDealloc and i == 0 and clang_getCursorKind(u) in [ckMemberRefExpr, ckArraySubscriptExpr]:
+      freedPath = ctx.cursorTokens(u).join(rcTokSep)
     if ctx.rcCountedExpr(arg).len > 0:
       let d = ctx.rcValue(rc, arg, outp)
       if d.kind in {rdVar, rdSlot}:
@@ -387,9 +448,11 @@ proc rcCall(ctx: Ctx, rc: var RcFn, call: CXCursor, outp: var seq[Stmt]) =
     # a call through a pointer, or a method: its callee expression may hold calls too
     for ch in collectChildren(call):
       if clang_getCursorKind(refStrip(ch)) == ckCallExpr: ctx.rcExpr(rc, ch, outp)
+  if isDealloc and nargs >= 1:
+    ctx.rcHolderFreed(rc, clang_Cursor_getArgument(call, 0), name, line, outp)
   if name notin knownBorrowFns:
     outp.add rc.rcEmit(rcCall, line, a = freedBase, b = (if name.len > 0: name else: "a call"),
-                       cKey = names.join(rcTokSep))
+                       bKey = freedPath, cKey = names.join(rcTokSep))
   for d in freshAfter:
     outp.add rc.rcEmit(rcBind, line, a = d.disp, aKey = d.key, b = name, off2 = 1)
 

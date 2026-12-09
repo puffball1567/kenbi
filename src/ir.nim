@@ -467,7 +467,8 @@ const
   rcStep* = 7        ## the counter of `aKey` changes by off2
   rcSet* = 8         ## the counter of `aKey` is assigned off2 (-1: not a constant)
   rcDealloc* = 9     ## the object `aKey` points to is deallocated by `b`
-  rcUnmodeled* = 10  ## something the pass does not follow (`a` says what)
+  rcUnmodeled* = 10  ## something the pass does not follow (`a` says what). off2 1: only
+                     ## where the storage named `b` may already hold a pointer
   rcKill* = 11       ## the variable named `a` is assigned: stored pointers named through it
                      ## are other locations from here on
   rcUnproven* = 12   ## `a` is passed to `b`, which has no body here and no contract
@@ -476,6 +477,11 @@ const
 
   rcMovedOut* = 14   ## the automatic aggregate named `a` is returned or copied out whole:
                      ## what it holds leaves with it
+  rcHolderFreed* = 15 ## `a` is deallocated by `b`, and the storage holds pointers to counted
+                     ## objects. cKey: the places in it that hold one, separated by
+                     ## rcPathSep, each as the tokens that name it; a place that ends in `[`
+                     ## stands for the elements of an array or table
+  rcPathSep* = "\x1e"
 type
   StmtKind* = enum stInstr, stIf, stLoop, stSwitch, stLabel, stTry
 

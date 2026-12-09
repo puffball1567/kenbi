@@ -6,7 +6,7 @@
 
 **Feito para escrever C/C++ com agentes de IA.** Por meio do seu [servidor MCP](#com-agentes-de-programação-com-ia-mcp), um agente verifica o C/C++ que acabou de escrever, pergunta por que um achado aparece e como é a correção, e repete até que as verificações não relatem nada. A segurança de memória passa a fazer parte do ciclo de escrita do agente em vez de uma revisão posterior, e as anotações que ele escreve ficam no código como regras que o kenbi continua verificando.
 
-> Status: **v0.3.3**, desenvolvimento inicial. As interfaces, o vocabulário de anotações e a
+> Status: **v0.3.4**, desenvolvimento inicial. As interfaces, o vocabulário de anotações e a
 > saída JSON ainda podem mudar.
 
 ## Um primeiro olhar
@@ -617,6 +617,10 @@ função, as cotas que essa função detém:
   é `COUNT_SLOT_OVERWRITTEN`, deixá-lo no lugar depois de liberá-lo é `COUNT_SLOT_DANGLING`.
   Ler o ponteiro antigo em uma variável local antes de substituí-lo, e
   `dst = src; src = NULL;`, são movimentações e são acompanhadas como tal.
+  Desalocar o armazenamento onde um ponteiro é guardado — `free(h)` com `h->buf` ainda no
+  lugar — perde a participação do mesmo modo e é `COUNT_LEAK`: libere antes cada ponteiro. Os
+  elementos de um array ou de uma tabela contam como liberados quando um laço os liberou um a
+  um; o kenbi não verifica se o laço alcança todos os elementos.
 - As funções de retenção e de liberação são verificadas contra a declaração: exatamente um
   incremento (`COUNT_RETAIN_MISMATCH`), exatamente um decremento, e o objeto liberado
   exatamente onde a contagem decrementada é constatada como zero (`COUNT_RELEASE_MISMATCH`). A
@@ -1021,7 +1025,7 @@ front-end, de modo que analisar C/C++ é uma peça substituível.
 ## Testes
 
 `tests/*.mc` acionam o motor diretamente (17 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
-esses cenários mais as verificações específicas de anotações em C e C++ reais (384 casos); o
+esses cenários mais as verificações específicas de anotações em C e C++ reais (387 casos); o
 runner rebaixa cada um via libclang e verifica os diagnósticos produzidos — **incluindo a sua
 linha de origem** — contra os marcadores `//EXPECT CODE` em cada arquivo (na própria linha, ou
 `//EXPECT CODE@LINE`). Uma linha errada ou um diagnóstico faltante / excedente faz a suíte

@@ -6,7 +6,7 @@
 
 **Conçu pour écrire du C/C++ avec des agents IA.** Grâce à son [serveur MCP](#avec-des-agents-de-programmation-ia-mcp), un agent vérifie le C/C++ qu'il vient d'écrire, demande pourquoi un constat apparaît et à quoi ressemble la correction, et recommence jusqu'à ce que les vérifications ne signalent plus rien. La sûreté mémoire devient une partie de la boucle d'écriture de l'agent plutôt qu'une revue après coup, et les annotations qu'il écrit restent dans le code comme des règles que kenbi continue de vérifier.
 
-> Statut : **v0.3.3**, développement précoce. Les interfaces, le vocabulaire d'annotations et la
+> Statut : **v0.3.4**, développement précoce. Les interfaces, le vocabulaire d'annotations et la
 > sortie JSON peuvent encore changer.
 
 ## Un premier aperçu
@@ -627,6 +627,10 @@ fonction, les parts que cette fonction détient :
   contenir un pointeur est `COUNT_SLOT_OVERWRITTEN`, le laisser en place après l'avoir libéré
   est `COUNT_SLOT_DANGLING`. Lire l'ancien pointeur dans une variable locale avant de le
   remplacer, et `dst = src; src = NULL;`, sont des déplacements et sont suivis comme tels.
+  Libérer le stockage où un pointeur est conservé — `free(h)` avec `h->buf` encore en place —
+  perd la part de la même façon et donne `COUNT_LEAK` : libérez d'abord chaque pointeur. Les
+  éléments d'un tableau ou d'une table comptent comme libérés lorsqu'une boucle les a libérés un
+  par un ; kenbi ne vérifie pas que la boucle atteint chaque élément.
 - Les fonctions de rétention et de libération sont vérifiées par rapport à la déclaration :
   exactement une incrémentation (`COUNT_RETAIN_MISMATCH`), exactement une décrémentation, et
   l'objet libéré exactement là où le compteur décrémenté est constaté nul
@@ -1039,7 +1043,7 @@ front-end, si bien que l'analyse syntaxique du C/C++ est une partie remplaçable
 ## Tests
 
 `tests/*.mc` pilotent directement le moteur (17 cas). `tests/c/*.c` et `tests/cpp/*.cpp` portent
-ces scénarios plus les contrôles spécifiques aux annotations en C et C++ réels (384 cas) ; le
+ces scénarios plus les contrôles spécifiques aux annotations en C et C++ réels (387 cas) ; le
 lanceur abaisse chacun via libclang et vérifie les diagnostics produits — **y compris leur ligne
 source** — par rapport aux marqueurs `//EXPECT CODE` de chaque fichier (sur la ligne elle-même,
 ou `//EXPECT CODE@LINE`). Une mauvaise ligne ou un diagnostic manquant / superflu fait échouer la

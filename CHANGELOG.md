@@ -7,6 +7,26 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-09
+
+### Fixed
+
+- Reference counting: freeing a table right after releasing the pointers it holds
+  (`buf_release(a->table[i]); … free(a->table);`) was reported as `COUNT_SLOT_DANGLING`. The
+  deallocated storage cannot be read again, as when the object itself is freed. A call before
+  the table is freed, or the deallocation of other storage, is still reported (#16).
+- Reference counting: storage that holds pointers to counted objects could be deallocated
+  (`free(h)` with `h->buf` never released, `free(a->table)` with the elements never released)
+  without a finding. It is `COUNT_LEAK` at the deallocation unless each pointer was released or
+  is known to be null; the elements of an array or table count as released when a loop
+  released them one by one. Code that 0.3.0 to 0.3.3 accepted with such a deallocation will
+  draw the finding (#17).
+- Reference counting: `memcpy` / `memmove` over a table of pointers to counted objects, and
+  `memset` over storage that holds such pointers, were not reported. They are
+  `COUNT_UNPROVEN`, as the copy of a struct holding such pointers already was: the copies hold
+  no shares, and an overwritten pointer loses its own. Clearing storage nothing was stored
+  into yet (`p = malloc(…); memset(p, 0, …)`) is accepted (#20).
+
 ## [0.3.3] - 2026-12-07
 
 ### Fixed
@@ -325,7 +345,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/puffball1567/kenbi/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/puffball1567/kenbi/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/puffball1567/kenbi/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/puffball1567/kenbi/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/puffball1567/kenbi/compare/v0.3.0...v0.3.1
