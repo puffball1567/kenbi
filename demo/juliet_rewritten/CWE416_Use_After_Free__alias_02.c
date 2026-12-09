@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE C — the use happens BEFORE the free, so no access outlives the buffer. GREEN. */
 /* CWE: 416 Use After Free — fixed by using before freeing. */
 #include <stdlib.h>

@@ -600,7 +600,7 @@ proc checkProtocols*(cfg: SafetyConfig, functions: Table[string, EffectFunction]
                      else: -1.BiggestInt
         let (span, known) = markSpan(extents[effect.argument - 1], length)
         if origin.len == 0:
-          # Bytes kenbi cannot place may be any tracked buffer's: dropping the effect would later
+          # Bytes koichiro cannot place may be any tracked buffer's: dropping the effect would later
           # accuse a buffer that was in fact maintained, keeping it would accept one that was not.
           report("UNKNOWN_MARK_TARGET", "unverified", "mark operation addresses storage that is not established",
             fn, line, chain)

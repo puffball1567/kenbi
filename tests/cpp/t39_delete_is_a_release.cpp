@@ -11,7 +11,7 @@ static void sink_deletes(int *p) {
   delete p;
 }
 
-// @kenbi
+// @koichiro
 static void caller_releases_again(void) {
   /* @mem t::a { free: delete, owner: p } */
   int *p = new int;
@@ -21,7 +21,7 @@ static void caller_releases_again(void) {
 
 // --- 2. a body that releases what it RETURNS hands out a dangling pointer ------------------
 // The scan that records this used to skip any function with no parameters, so a parameterless
-// factory that frees the pointer it returns warned nobody. (No `@kenbi` here: this function is
+// factory that frees the pointer it returns warned nobody. (No `@koichiro` here: this function is
 // unadopted, so its own findings are neutral — what is under test is what its CALLER learns.)
 static int *make_and_delete(void) {
   int *q = new int;
@@ -29,24 +29,24 @@ static int *make_and_delete(void) {
   return q;
 }
 
-// @kenbi
+// @koichiro
 static void releases_the_dangling_result(void) {
   int *r = make_and_delete();
   delete r;   //EXPECT POSSIBLE_DOUBLE_FREE
 }
 
-// --- 3. `delete` of a handle kenbi cannot account for -------------------------------------
+// --- 3. `delete` of a handle koichiro cannot account for -------------------------------------
 // Default-red on the intake side: an undeclared incoming parameter, and an untracked local
-// from an uncontracted factory, are both releases kenbi cannot check. Neither emitted
+// from an uncontracted factory, are both releases koichiro cannot check. Neither emitted
 // anything at all before — the strongest guarantee in the checker did not reach `delete`.
 int *opaque_factory(void);
 
-// @kenbi
+// @koichiro
 static void deletes_an_undeclared_param(int *given) {
   delete given;   //EXPECT UNCONTRACTED_RELEASE
 }
 
-// @kenbi
+// @koichiro
 static void deletes_an_unaccounted_local(void) {
   int *s = opaque_factory();
   delete s;   //EXPECT UNCONTRACTED_RELEASE

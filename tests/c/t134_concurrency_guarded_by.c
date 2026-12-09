@@ -4,7 +4,7 @@
 // the intersection across branches (held only if held on every path). A recognised acquire
 // (`pthread_mutex_lock(&m)`) / release toggles it. Default-red (UNGUARDED_ACCESS) when not
 // provably held. Separate opt-in axis (`@threadsafe`), so non-concurrent files are never
-// lock-checked. kenbi confirms a lock is demonstrably held; it never proves one unnecessary.
+// lock-checked. koichiro confirms a lock is demonstrably held; it never proves one unnecessary.
 typedef struct { int dummy; } pthread_mutex_t;
 extern int pthread_mutex_lock(pthread_mutex_t *m);
 extern int pthread_mutex_unlock(pthread_mutex_t *m);

@@ -16,7 +16,7 @@ int maybe(void);
 static const int kAlways = 1;
 
 // --- 1. `while (1) { alloc; break; }` then `while (1) { free; break; }` ----------------------
-// @kenbi
+// @koichiro
 void forever_while(void) {
   char *data = NULL;
   while (1) {
@@ -31,7 +31,7 @@ void forever_while(void) {
 }
 
 // --- 2. `for (;;)` — no condition clause at all ----------------------------------------------
-// @kenbi
+// @koichiro
 void forever_for(void) {
   char *p = NULL;
   for (;;) {
@@ -46,7 +46,7 @@ void forever_for(void) {
 }
 
 // --- 3. a folded constant: a file-scope `static const` this TU never writes -------------------
-// @kenbi
+// @koichiro
 void forever_named(void) {
   char *p = NULL;
   while (kAlways) {
@@ -61,7 +61,7 @@ void forever_named(void) {
 }
 
 // --- 4. a do-while body always runs, so the release inside it always runs ---------------------
-// @kenbi
+// @koichiro
 void do_while_releases(void) {
   char *p = (char *)malloc(16);
   if (p == NULL) return;
@@ -71,7 +71,7 @@ void do_while_releases(void) {
 }
 
 // --- 5. a REAL runtime condition keeps the 0-trip exit: the release may be skipped ------------
-// @kenbi
+// @koichiro
 void runtime_guard(void) {
   char *p = (char *)malloc(16);   //EXPECT LEAK
   if (p == NULL) return;
@@ -82,7 +82,7 @@ void runtime_guard(void) {
 }
 
 // --- 6. the constant-guard loop still sees what happens INSIDE it -----------------------------
-// @kenbi
+// @koichiro
 void forever_double_free(void) {
   char *p = (char *)malloc(16);
   if (p == NULL) return;
@@ -96,7 +96,7 @@ void forever_double_free(void) {
 // --- 7. every exit edge is joined, not overwritten by the last one analysed -------------------
 // A handle advanced off the start of its block on ONE break path is still interior after the
 // loop.
-// @kenbi
+// @koichiro
 void forever_interior_on_break(void) {
   char *p = (char *)malloc(64);   //EXPECT LEAK
   if (p == NULL) return;

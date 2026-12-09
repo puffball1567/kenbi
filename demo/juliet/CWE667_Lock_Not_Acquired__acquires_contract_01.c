@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — the function declares @acquires(c->lock): it promises to hand the lock to the caller
-   HELD. But the body never acquires it, so the caller's assumption is false. kenbi flags
+   HELD. But the body never acquires it, so the caller's assumption is false. koichiro flags
    LOCK_NOT_ACQUIRED. Progression: never-acquires -> one-path -> every-path. Long header for
    file-level binding. */
 /* CWE: 667 Improper Locking (@acquires contract not established on all exits) */

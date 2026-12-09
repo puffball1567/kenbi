@@ -1,6 +1,6 @@
 #include <stdlib.h>
 // A PROJECT'S OWN ALLOCATOR FAMILY, DECLARED ONCE. Nearly every C project wraps malloc
-// (`AcquireMagickMemory` / `xmalloc` / `mem_alloc` …); until those wrappers are declared kenbi
+// (`AcquireMagickMemory` / `xmalloc` / `mem_alloc` …); until those wrappers are declared koichiro
 // has no vocabulary for them and says nothing about that memory at all. `@allocator` names the
 // family once — in the header everyone includes — instead of a `@mem` at every call site:
 // every result is then a tracked owned resource, an unreleased one is a definite LEAK, and

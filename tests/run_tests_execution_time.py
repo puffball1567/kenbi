@@ -15,8 +15,8 @@ import tempfile
 
 repo = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
-parser.add_argument('--kenbi', default=str(repo / 'kenbi'))
-binary = str(Path(parser.parse_args().kenbi).resolve())
+parser.add_argument('--koichiro', default=str(repo / 'koichiro'))
+binary = str(Path(parser.parse_args().koichiro).resolve())
 original = repo / 'tests/c/t303_execution_time.c'
 count = 0
 

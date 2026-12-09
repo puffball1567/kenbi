@@ -1,7 +1,7 @@
 #include <stdlib.h>
 // FIELD OWNERSHIP (#2b, struct-lifetime slice): freeing the container orphans an owned field.
 // `free(b)` releases the struct — after it, `b->buf` is inaccessible, so a field that still owns
-// a resource is leaked by the free (you freed the struct without releasing its member). kenbi
+// a resource is leaked by the free (you freed the struct without releasing its member). koichiro
 // reports it at the field allocation's line, and only when the field is *provably* orphaned:
 // MUST-owned here, a tracked field origin, and no OTHER live key still reaches it (an out-of-
 // struct alias defers the case). A parameter base is the caller's struct — its field is the

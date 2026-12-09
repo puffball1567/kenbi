@@ -15,7 +15,7 @@ type
     ## returns (`if (bad) return Destroy(k);`), and holding the fact world-wide made every later
     ## line of the function a use-after-free risk: 490 of ImageMagick's 1135 findings, nearly
     ## all of them on paths the release cannot reach.
-    ## asEscaped: ownership left kenbi's view here (stored into a location it cannot follow, or
+    ## asEscaped: ownership left koichiro's view here (stored into a location it cannot follow, or
     ## handed to an uncontracted callee). The escape was already reported, so the origin is not
     ## also called a leak — but only ON THE PATH THAT ESCAPED IT. Held function-wide, an escape
     ## on one branch silenced a real leak on another: `if (c) { s->buf = p; return; }` and the
@@ -59,18 +59,18 @@ type
 
   CoverageStats* = object
     ## Adoption / safety coverage over memory-relevant functions. "Adopted" requires an explicit
-    ## `@kenbi` marker — the no-marker convenience (a single file checked as
+    ## `@koichiro` marker — the no-marker convenience (a single file checked as
     ## all-covered) does NOT count as adopted, so a clean un-adopted file honestly
     ## reads 0%, not a misleading 100%.
     totalMem*: int     ## denominator: memory-relevant functions (alloc/free/own/pass)
-    adopted*: int      ## memory-relevant funcs explicitly under `@kenbi`
+    adopted*: int      ## memory-relevant funcs explicitly under `@koichiro`
     green*: int        ## adopted AND no RED finding — boundaries declared, modular-trust
                        ## GREEN (the *contracted* numerator: GREEN-capable).
     verified*: int     ## a subset of `green`: its whole contracted-dependency closure is
                        ## itself covered — NO trusted residue. GREEN that rests on nothing
                        ## unverified. `verified == green` ⟺ trustedFrontier is empty.
     red*: int          ## adopted but has a RED finding (needs fixing)
-    blocks*: int       ## BLOCKS adopted by a `@kenbi` marker inside a function that is not
+    blocks*: int       ## BLOCKS adopted by a `@koichiro` marker inside a function that is not
                        ## itself adopted. Counted separately, never folded into `adopted`:
                        ## a block under discipline does not put the function under it.
     trustedFrontier*: seq[string] ## uncovered callees that covered GREEN code currently
@@ -84,16 +84,16 @@ type
     unsafeVouches*: seq[tuple[fn: string, line: int]]
                        ## every `@unsafe` that actually suppressed a finding, with the function
                        ## it sits in. `@unsafe` is the strongest form of trust residue — the
-                       ## author asserting what kenbi could not check — so a function carrying
+                       ## author asserting what koichiro could not check — so a function carrying
                        ## one is GREEN (the boundary is declared) but never `verified`, and the
-                       ## site is named here. Without this, annotating an operation kenbi cannot
+                       ## site is named here. Without this, annotating an operation koichiro cannot
                        ## verify read as 100% verified, which is the one thing the coverage
                        ## model exists to prevent.
     verifiedFuncs*: HashSet[string]
                        ## exactly which functions the `verified` count is made of, so a
                        ## per-function question — "is the implementation behind THIS contract
                        ## verified, or only declared?" — can be answered without re-deriving
-                       ## the closure (see `kenbi --emit-contracts`). Keyed the way the walk
+                       ## the closure (see `koichiro --emit-contracts`). Keyed the way the walk
                        ## that produced it keys functions: the bare name inside one
                        ## translation unit, the merge key (`file::name` for a `static`) across
                        ## a project, where two files may each define a different `static f`.
@@ -109,7 +109,7 @@ type
     status*: Table[string, tuple[adopted, green, vouched: bool]]
     flows*: seq[FlowInfo]   ## this file's entry-point flows, re-resolved by projectCoverage
     unsafeVouches*: seq[tuple[fn: string, line: int]]   ## its `@unsafe` trust residue
-    blocks*: int            ## its block-level `@kenbi` adoptions
+    blocks*: int            ## its block-level `@koichiro` adoptions
     contractPackages*: seq[ContractPackage]  ## the shipped contract sets it applied
 
   StateMap = Table[int, set[AllocState]]
@@ -121,7 +121,7 @@ type
     ## A path diverted by `break` / `continue`: its ownership state, its null state AND its
     ## variable -> origin bindings. The bindings travel with it because what is live on THAT
     ## path decides which origins still matter at the join (see dropOrphanedFreed). `uo` is
-    ## the set of handles this path REBOUND to something kenbi cannot place (ikRebind) and
+    ## the set of handles this path REBOUND to something koichiro cannot place (ikRebind) and
     ## `amb` the set that a join already found bound on one side and rebound on the other:
     ## both travel with the path, because a handle that may point at an unrelated object must
     ## not be identified with a resource at the next join either.
@@ -161,12 +161,12 @@ type
                                      ## stays flagged — and this is what can ACQUIT it: an
                                      ## offset provably back at 0 addresses the start again, so
                                      ## releasing the handle releases the allocation. Absent, or
-                                     ## `offsetUnknown`, means kenbi cannot show where the handle
+                                     ## `offsetUnknown`, means koichiro cannot show where the handle
                                      ## points and the gate stands. Merged at every join by the
                                      ## flat lattice (equal -> that value, anything else ->
                                      ## unknown), so `if (c) p += 8; else p -= 8;` is unknown on
                                      ## the far side rather than a phantom 0.
-    unknownOrigin: HashSet[string]   ## handles REBOUND to something kenbi cannot place
+    unknownOrigin: HashSet[string]   ## handles REBOUND to something koichiro cannot place
                                      ## (ikRebind). Distinct from simply having no binding:
                                      ## this is a positive fact that survives a join.
     originLink: Table[int, string]   ## collection origin -> the field its elements chain
@@ -180,7 +180,7 @@ type
                                      ## made because one handle could name either at a join
                                      ## while ANOTHER live handle still told them apart. A
                                      ## verdict through such an origin is a may-fact: the merge
-                                     ## is kenbi's approximation, not something the program did.
+                                     ## is koichiro's approximation, not something the program did.
     listReleased: HashSet[int]       ## collections that have had at least one element released
                                      ## — what makes a `@drains` declaration checkable
     removedHandles: HashSet[string]  ## cursors whose element was just released and that have
@@ -269,7 +269,7 @@ type
                                      ## keeps it alive for use-after-free detection and so leaves
                                      ## the join holding owned AND freed at once.
     originDisp: Table[int, string]   ## origin -> display name (for contract messages)
-    curCovered: bool                 ## is the function being analyzed under `@kenbi`
+    curCovered: bool                 ## is the function being analyzed under `@koichiro`
                                      ## discipline? Within covered scope an un-declared
                                      ## resource is an ERROR (mandatory discipline);
                                      ## uncovered functions' findings are dropped entirely.
@@ -339,7 +339,7 @@ type
 
 const unstructuredGotoMsg =
   "control flow through `goto` here is not statically verifiable — a backward jump " &
-  "(goto-loop), a jump into a nested block, or a computed goto, none of which kenbi " &
+  "(goto-loop), a jump into a nested block, or a computed goto, none of which koichiro " &
   "models. Such jumps are hard to follow for both analysis and review, so ownership " &
   "cannot be tracked across them. Restructure into structured control flow (a loop, " &
   "early returns, or a single forward cleanup ladder of labels) so the release / " &
@@ -469,10 +469,10 @@ proc handleMoved(a: Analyzer, key: string): bool =
   key in a.movedHandles and key in a.varOrigin and a.movedHandles[key] == a.varOrigin[key]
 
 proc untrackedRelease(a: var Analyzer, line: int, disp: string) =
-  ## A deallocator called on a pointer kenbi cannot place: the default-red question, asked
+  ## A deallocator called on a pointer koichiro cannot place: the default-red question, asked
   ## the same way whether the handle was never tracked or was REBOUND to something unplaceable.
   a.addDiag(line, "UNCONTRACTED_RELEASE",
-    "'" & disp & "' is freed here but kenbi cannot account for its ownership — its " &
+    "'" & disp & "' is freed here but koichiro cannot account for its ownership — its " &
     "origin is not tracked (not allocated here, not a declared @owns result, not a " &
     "contracted parameter). Declare where it comes from so the release is checkable: " &
     "@mem if it is allocated here; @owns on the function that returns it; @frees / " &
@@ -480,14 +480,14 @@ proc untrackedRelease(a: var Analyzer, line: int, disp: string) =
 
 proc originOf(a: var Analyzer, key, disp: string, line: int): int =
   if key notin a.varOrigin:
-    # No binding: kenbi cannot say which resource this handle names, so it has nothing to
-    # claim about it here. UNKNOWN_VAR is kenbi telling on ITSELF — a tripwire for a lost
+    # No binding: koichiro cannot say which resource this handle names, so it has nothing to
+    # claim about it here. UNKNOWN_VAR is koichiro telling on ITSELF — a tripwire for a lost
     # binding in the front-end — not a finding about the code, so it is an ADVISORY: visible
     # while debugging, never gating, never counted among a file's findings. A handle rebound
     # to something unplaceable (ikRebind) has no binding on purpose and says nothing at all.
     # The sites that must not go silent (a release) ask their own question instead.
     if key notin a.unknownOrigin:
-      a.addDiag(line, "UNKNOWN_VAR", "kenbi has no origin recorded for '" & disp &
+      a.addDiag(line, "UNKNOWN_VAR", "koichiro has no origin recorded for '" & disp &
         "' at this point, so nothing is checked here", sevAdvisory)
     return -1
   a.varOrigin[key]
@@ -598,7 +598,7 @@ proc scanLongjmp(a: var Analyzer, s: Stmt, st: StateMap, nst: NullState) =
     # a jump back into this function's landing sites: an incoming edge of each, not an exit
     if (s.off and 8) != 0 and a.curCovered:
       a.addDiag(s.line, "UNKNOWN_LONGJMP_TARGET",
-        "'" & callee & "' may longjmp, but kenbi cannot tell whether it jumps back to this " &
+        "'" & callee & "' may longjmp, but koichiro cannot tell whether it jumps back to this " &
         "function's setjmp or out of it. Declare where it jumps: `@longjmps_to(<jmp_buf>)` on " &
         "its declaration, or `longjmps: <jmp_buf>` in `@contract`.")
     for cand in s.bKey.split(','):
@@ -728,7 +728,7 @@ proc settleRealloc(a: var Analyzer, key: string, nonNull: bool, nst: var NullSta
   ##               dangling (realloc may have moved the block) until it is re-bound (`p = tmp`);
   ##   null     -> the resize failed; the result is nothing and the SOURCE still owns the block.
   ## Either way the pair is settled and checkable again. This is the whole reason the standard
-  ## idiom is safe, and the reason kenbi can now verify it instead of asking for a vouch.
+  ## idiom is safe, and the reason koichiro can now verify it instead of asking for a vouch.
   if key notin a.reallocTie: return
   let t = a.reallocTie[key]
   if not t.isResult: return   # a null test of the SOURCE decides nothing: the source is not what
@@ -800,7 +800,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     a.addDiag(s.line, "UNGUARDED_INVARIANT_WRITE",
       "'" & s.a & "' is declared under an @invariant, but this write does not say what it " &
       "does to it. Every write to a protected field must be accounted for, else the invariant " &
-      "is not trustworthy. Declare `@maintains(<the relation>)` on this write (kenbi verifies " &
+      "is not trustworthy. Declare `@maintains(<the relation>)` on this write (koichiro verifies " &
       "it preserves the invariant), or mark it @unsafe.")
   of ikFieldBaseEscape:
     # `return b` of a struct that owns fields: the whole container transfers to the caller,
@@ -813,7 +813,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     # fields with it: their fate is the receiver's, so the exit leak scan must defer them
     a.baseEscaped.incl s.keyA
     # stored into an untracked location (`*p = q` / `arr[i] = q`) -> the obligation left our
-    # view. kenbi stops tracking it, and does NOT assume some other owner will free it: an
+    # view. koichiro stops tracking it, and does NOT assume some other owner will free it: an
     # unverifiable hand-off is default-red (declare-don't-infer). If the store intentionally
     # hands ownership to external code / a system boundary, `@escapes` on the line declares it;
     # otherwise it is an error (its leak / double-free is now unchecked — free it here, model
@@ -823,7 +823,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       st[o] = (st.getOrDefault(o) - {asOwned}) + {asEscaped}
       if o notin a.borrowedOrigins and s.line notin a.prog.escapesLines:
         a.addDiag(s.line, "ESCAPE_UNCHECKED",
-          "ownership of '" & s.a & "' is stored into a location kenbi cannot follow (a raw " &
+          "ownership of '" & s.a & "' is stored into a location koichiro cannot follow (a raw " &
           "field / `*p` / `arr[i]`) — from here its release is unchecked. If an external owner " &
           "takes it, declare `@escapes` on this line; otherwise free it here (or `@unsafe`).")
   of ikObligation:
@@ -854,7 +854,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     # Never reached here — applyInstr is only called for non-control instructions.
     discard
   of ikUnsupportedGoto:
-    # kenbi does not model this goto's control flow (backward / nested / computed).
+    # koichiro does not model this goto's control flow (backward / nested / computed).
     # Refusing (rather than silently dropping the jump) keeps soundness: a free reached
     # only via the jump can't slip past as a false GREEN. default-red in covered scope.
     if a.curCovered:
@@ -916,12 +916,12 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     nst[s.keyA] = nkNull
     a.varOrigin.del s.keyA
   of ikRebind:
-    # The handle was assigned something kenbi cannot place, so it stops naming what it named
+    # The handle was assigned something koichiro cannot place, so it stops naming what it named
     # before. Keeping the old binding was how a linked-list walk turned into an accusation:
     # `cur = cur->next` left `cur` naming the node just freed, and every step after it read as
     # a double free / use-after-free. Dropping it is not silence — the origin, if nothing else
     # names it, is an orphan the exit leak scan still reports, and a release of the rebound
-    # handle is UNCONTRACTED_RELEASE: kenbi asking where this pointer came from.
+    # handle is UNCONTRACTED_RELEASE: koichiro asking where this pointer came from.
     a.varOrigin.del s.keyA
     a.interiorVar.del s.keyA
     a.movedHandles.del s.keyA
@@ -929,7 +929,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     a.ambiguousHandles.excl s.keyA
     nst.del s.keyA
     # …and with it every FIELD reached through it (`b->buf` is keyed `<b>::buf`): if the base
-    # points at an object kenbi cannot place, the resource it thought the field held is not
+    # points at an object koichiro cannot place, the resource it thought the field held is not
     # reachable through this handle either. Without this the base went unknown while its field
     # paths kept bindings from an allocation on some other path, and a later mention of the
     # field read as an unknown variable.
@@ -943,7 +943,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       a.ambiguousHandles.excl k
   of ikLinkRead:
     # `cur = cur->next` along a declared `link:` field. The base's resource must actually
-    # declare THIS field — a `next` on some unrelated struct is a read kenbi cannot place, and
+    # declare THIS field — a `next` on some unrelated struct is a read koichiro cannot place, and
     # falls through to the ordinary rebind, so declaring a link never widens what else aliases.
     let bo = a.varOrigin.getOrDefault(s.keyB, -1)
     let declaresLink = bo >= 0 and a.originLink.getOrDefault(bo, "") == s.cKey
@@ -1013,15 +1013,15 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
         a.addDiag(s.line, "DELETE_NONVIRTUAL_BASE",
           "'" & s.a & "' is deleted through a pointer to '" & s.b & "', which other classes derive " &
           "from and which has no virtual destructor. If the object is of a derived class this is " &
-          "undefined behaviour and the derived destructor never runs; kenbi cannot see which " &
+          "undefined behaviour and the derived destructor never runs; koichiro cannot see which " &
           "class it is. Declare '" & s.b & "''s destructor virtual, or delete through the type the " &
           "object was created as.")
   of ikSetjmp:
-    # a setjmp in a form kenbi does not model: a later longjmp re-enters the function here,
+    # a setjmp in a form koichiro does not model: a later longjmp re-enters the function here,
     # along paths it cannot follow, so refused
     if a.curCovered:
       a.addDiag(s.line, "UNSUPPORTED_SETJMP",
-        "a longjmp can return into this function here, and kenbi models that only for a setjmp " &
+        "a longjmp can return into this function here, and koichiro models that only for a setjmp " &
         "that is the whole condition of an `if` or a `switch` (`if (setjmp(b))`, " &
         "`if (!setjmp(b))`, `if (setjmp(b) == 0)`, `switch (setjmp(b))`), outside a `try` " &
         "block. Move it into one of those forms, or mark the line @unsafe if you take " &
@@ -1070,7 +1070,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
         elif verdict == 2:
           a.addDiag(s.line, "DISTINCT_UNPROVEN",
             "'" & f[0] & "' declares '" & f[1] & "' and '" & f[2] & "' `@distinct`, and nothing " &
-            "shows that '" & s.a & "' and '" & s.b & "' are different objects here. kenbi can " &
+            "shows that '" & s.a & "' and '" & s.b & "' are different objects here. koichiro can " &
             "tell for distinct variables, distinct members of one struct, separate allocations " &
             "made in this function, a local nothing else has the address of, and what this " &
             "function itself declares `@distinct` or `@unique`.")
@@ -1083,7 +1083,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
         a.addDiag(s.line, "UNIQUE_UNPROVEN",
           "'" & f[0] & "' declares its parameter '" & f[1] & "' `@unique`, and nothing shows that '" &
           s.a & "', passed for it, and '" & s.b & "', another argument of this call, point to " &
-          "different objects. kenbi can tell for distinct variables, distinct members of one " &
+          "different objects. koichiro can tell for distinct variables, distinct members of one " &
           "struct, separate allocations made in this function, and a parameter this function " &
           "itself declares `@unique`.")
   of ikUniqueEscape:
@@ -1133,17 +1133,17 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
   of ikLongjmpUnmodeled:
     if a.curCovered:
       a.addDiag(s.line, "UNSUPPORTED_CONSTRUCT",
-        "'" & s.a & "' may longjmp, but it is called where kenbi does not follow control flow " &
+        "'" & s.a & "' may longjmp, but it is called where koichiro does not follow control flow " &
         "(for example inside a lambda handed to another function), so what the jump skips " &
         "cannot be checked. Call it from the function body directly, or mark the line @unsafe " &
         "if you take responsibility.")
   of ikUnsupportedConstruct:
-    # a construct kenbi does not model that CONTAINS an allocation / release: refuse rather than
-    # drop it (a free kenbi cannot see can never be caught as a double free / leak later).
+    # a construct koichiro does not model that CONTAINS an allocation / release: refuse rather than
+    # drop it (a free koichiro cannot see can never be caught as a double free / leak later).
     if a.curCovered:
       a.addDiag(s.line, "UNSUPPORTED_CONSTRUCT",
         "this " & (if s.a.len > 0: s.a else: "construct") & " contains an allocation or a " &
-        "release that kenbi does not model, so ownership cannot be tracked through it. Move the " &
+        "release that koichiro does not model, so ownership cannot be tracked through it. Move the " &
         "allocation / release out of it (or mark the line @unsafe if you take responsibility) — " &
         "silently ignoring it could hide a later double-free or leak.")
     # What the construct did to the objects held so far is unknown — it may have released any of
@@ -1161,7 +1161,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       a.scanThrowLeaks(s, st)
   of ikUnaccountedFree:
     if nst.getOrDefault(s.keyA, nkNonNull) == nkNull: return   # free(NULL) does nothing
-    # a deallocator called on a pointer whose provenance kenbi cannot account for
+    # a deallocator called on a pointer whose provenance koichiro cannot account for
     # (an untracked local: assigned from `*outparam`, a non-@owns factory return,
     # etc.). default-red in covered scope — symmetric to UNCONTRACTED_RELEASE on a
     # parameter, but here we don't even know the source. Honest: name it, ask for the
@@ -1179,7 +1179,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       else:
         a.untrackedRelease(s.line, s.a)
   of ikIncomingPtr:
-    # a pointer parameter with no ownership contract: kenbi does not know whether
+    # a pointer parameter with no ownership contract: koichiro does not know whether
     # this function owns it. It is usable / passable and never a leak (the caller
     # owns it), but freeing it is UNCONTRACTED_RELEASE (intake-side default-red).
     let o = a.nextOrigin
@@ -1208,7 +1208,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     # a local of an `@raii` class type is constructed: it OWNS a resource that its destructor
     # releases at scope exit. An owned origin — so `std::move` turns it asMoved, a later use is
     # USE_AFTER_MOVE and a second move DOUBLE_MOVE — but never a leak: the dtor frees it, which
-    # is exactly the RAII guarantee kenbi is trusting here (declared by `@raii` on the class).
+    # is exactly the RAII guarantee koichiro is trusting here (declared by `@raii` on the class).
     let o = a.nextOrigin
     inc a.nextOrigin
     a.varOrigin[s.keyA] = o
@@ -1243,17 +1243,17 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
         if asFreed in cur:
           a.addDiag(s.line, "POSSIBLE_USE_AFTER_FREE",
             "'" & s.a & "' may already have been freed: two allocations reach this point " &
-            "through one variable, so kenbi cannot tell which object this dereference " &
+            "through one variable, so koichiro cannot tell which object this dereference " &
             "touches. Give each allocation its own handle, or mark this use @unsafe.")
       elif s.keyA in a.removedHandles:
         a.addDiag(s.line, "USE_AFTER_FREE",
           "dereference of '" & s.a & "' after its element was freed")
       elif s.keyA in a.ambiguousHandles:
-        # may be this origin, may be an object kenbi cannot place (see the ikFree twin)
+        # may be this origin, may be an object koichiro cannot place (see the ikFree twin)
         if asFreed in cur:
           a.addDiag(s.line, "POSSIBLE_USE_AFTER_FREE",
             "'" & s.a & "' may already have been freed: it is reassigned on one path and not " &
-            "on another, so kenbi cannot tell which object this dereference touches. Give the " &
+            "on another, so koichiro cannot tell which object this dereference touches. Give the " &
             "handle one identity (a separate variable per object), or mark this use @unsafe.")
       elif a.handleMoved(s.keyA):
         a.addDiag(s.line, "USE_AFTER_MOVE", "dereference of '" & s.a & "' after move")
@@ -1289,7 +1289,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       a.listOrigins.incl o
       a.originLink[o] = s.cKey
     if s.b notin a.prog.resources:
-      # Mandatory discipline: in a covered (`@kenbi`) function every allocation must
+      # Mandatory discipline: in a covered (`@koichiro`) function every allocation must
       # declare its intent with `@mem` — an un-declared resource is RED (you can't
       # reach GREEN by skipping the "obvious" annotation). Outside covered scope it
       # is only an advisory invitation (and is dropped with the rest anyway).
@@ -1343,7 +1343,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       a.unknownOrigin.incl s.keyA
       return
     if s.keyB notin a.varOrigin:
-      a.addDiag(s.line, "UNKNOWN_VAR", "kenbi has no origin recorded for '" & s.b &
+      a.addDiag(s.line, "UNKNOWN_VAR", "koichiro has no origin recorded for '" & s.b &
         "' at this point, so nothing is checked here", sevAdvisory)
       return
     a.varOrigin[s.keyA] = a.varOrigin[s.keyB]
@@ -1374,7 +1374,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       # and the free-once discipline (leak / double-free) is still verified.
       if a.reallocUnsettled(s.keyB, s.b, s.line, "resized again"): return
       if s.keyB notin a.varOrigin:
-        a.addDiag(s.line, "UNKNOWN_VAR", "kenbi has no origin recorded for '" & s.b &
+        a.addDiag(s.line, "UNKNOWN_VAR", "koichiro has no origin recorded for '" & s.b &
           "' at this point, so nothing is checked here", sevAdvisory)
         return
       a.varOrigin[s.keyA] = a.varOrigin[s.keyB]
@@ -1388,7 +1388,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       # the null test the idiom is built around — `if (tmp) p = tmp;` — on both of its branches
       # (see settleRealloc). Touching either handle while tied is REALLOC_UNVERIFIED, reported at
       # the touch rather than at the realloc, so the standard idiom needs no vouch at all. An
-      # explicit `@realloc` still vouches for a reconciliation kenbi cannot see.
+      # explicit `@realloc` still vouches for a reconciliation koichiro cannot see.
       if s.line notin a.prog.reallocLines:
         a.reallocTie[s.keyA] = (other: s.keyB, srcDisp: s.b, resDisp: s.a,
                                 line: s.line, isResult: true)
@@ -1402,7 +1402,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       a.varOrigin.del s.keyA
       return
     if s.keyB notin a.varOrigin:
-      a.addDiag(s.line, "UNKNOWN_VAR", "kenbi has no origin recorded for '" & s.b &
+      a.addDiag(s.line, "UNKNOWN_VAR", "koichiro has no origin recorded for '" & s.b &
         "' at this point, so nothing is checked here", sevAdvisory)
       return
     a.varOrigin[s.keyA] = a.varOrigin[s.keyB]
@@ -1433,16 +1433,16 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       if asFreed in st.getOrDefault(o):
         a.addDiag(s.line, "POSSIBLE_USE_AFTER_FREE",
           "'" & s.a & "' may already have been freed: two allocations reach this point through " &
-          "one variable, so kenbi cannot tell which object this use touches. Give each " &
+          "one variable, so koichiro cannot tell which object this use touches. Give each " &
           "allocation its own handle, or mark this use @unsafe.")
       return
     if s.keyA in a.ambiguousHandles:
-      # may be this origin, may be an object kenbi cannot place: a use is a risk to surface,
+      # may be this origin, may be an object koichiro cannot place: a use is a risk to surface,
       # not a verdict to deliver (see the ikFree twin).
       if asFreed in st.getOrDefault(o):
         a.addDiag(s.line, "POSSIBLE_USE_AFTER_FREE",
           "'" & s.a & "' may already have been freed: it is reassigned on one path and not " &
-          "on another, so kenbi cannot tell which object this use touches. Give the handle " &
+          "on another, so koichiro cannot tell which object this use touches. Give the handle " &
           "one identity (a separate variable per object), or mark this use @unsafe.")
       return
     if a.handleMoved(s.keyA):
@@ -1485,7 +1485,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     # allocation we still own here) is an uncontracted escape. A borrow / arena
     # object / already-escaped / interior pointer is not (those are someone
     # else's obligation, or already out of view — store-escape of a borrow is the
-    # deferred #2 work). default-red: kenbi cannot verify what the callee does.
+    # deferred #2 work). default-red: koichiro cannot verify what the callee does.
     let isOwnedResource =
       asOwned in cur and o in a.originRes and
       o notin a.borrowedOrigins and o notin a.arenaObjects and
@@ -1518,21 +1518,21 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
         elif s.b.len > 0: "argument " & $(s.off + 1)
         else: "that parameter"
       if s.ik == ikEscapeCallFrees:
-        # kenbi can SEE the callee frees this arg — but no @frees is declared, so
+        # koichiro can SEE the callee frees this arg — but no @frees is declared, so
         # the boundary is still uncontracted (red). Say so precisely, and mark the
         # pointer maybe-freed so a later free / use is a POSSIBLE_* advisory.
         a.addDiag(s.line, "UNCONTRACTED_ESCAPE",
           "'" & s.a & "' is owned here and " & callee & " appears to free " &
           paramShort & " (its body frees it) but declares no @frees contract — " &
           "declare @frees on " & paramShort & " so the ownership transfer is " &
-          "explicit and kenbi can confirm any later double-free / use-after-free " &
+          "explicit and koichiro can confirm any later double-free / use-after-free " &
           "(or @borrows / @moves / @arena / @unsafe).")
         st[o] = st.getOrDefault(o) + {asMaybeFreed}
         a.maybeFreedBy[o] = (s.b, s.line)
       else:
         a.addDiag(s.line, "UNCONTRACTED_ESCAPE",
           "'" & s.a & "' is owned here but " & param & " has no ownership contract, " &
-          "so kenbi cannot verify whether " & callee & " frees / borrows / stores it " &
+          "so koichiro cannot verify whether " & callee & " frees / borrows / stores it " &
           "— safety is undecidable at this boundary. Declare what " & callee &
           " does with it (@frees / @borrows / @moves on " & paramShort & "); " &
           "or put '" & s.a & "' under an @arena region; or mark this call @unsafe.")
@@ -1544,7 +1544,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     if a.reallocUnsettled(s.keyA, s.a, s.line, "released"): return
     if nst.getOrDefault(s.keyA, nkNonNull) == nkNull: return   # free(NULL) does nothing
     if s.keyA in a.unknownOrigin:
-      # the handle was rebound to something kenbi cannot place, so this release is the
+      # the handle was rebound to something koichiro cannot place, so this release is the
       # default-red question — never a double free of the resource it used to name
       if a.curCovered: a.untrackedRelease(s.line, s.a)
       return
@@ -1552,7 +1552,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     if o < 0: return
     if o in a.listOrigins and asFreed notin st.getOrDefault(o):
       # a cursor on an intrusive collection: this releases ONE element, not "the" resource.
-      # kenbi cannot count elements, so the collection's own state is unchanged and only a
+      # koichiro cannot count elements, so the collection's own state is unchanged and only a
       # declared `@drains` loop discharges it — but the CURSOR is now dangling, so a second
       # release through it, or any use of it before it is re-bound, is still a verdict.
       if s.keyA in a.removedHandles:
@@ -1564,13 +1564,13 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
         a.listReleased.incl o
       return
     if o in a.conflatedOrigins:
-      # this origin is kenbi's merge of two distinct allocations (see joinBindings): releasing
+      # this origin is koichiro's merge of two distinct allocations (see joinBindings): releasing
       # it discharges the merge, but which of the two objects this call frees is not something
-      # kenbi knows, so a second release is a may-fact rather than a verdict
+      # koichiro knows, so a second release is a may-fact rather than a verdict
       if asFreed in st.getOrDefault(o):
         a.addDiag(s.line, "POSSIBLE_DOUBLE_FREE",
           "'" & s.a & "' may already have been freed: two allocations reach this point through " &
-          "one variable, so kenbi cannot tell which object this release frees. Give each " &
+          "one variable, so koichiro cannot tell which object this release frees. Give each " &
           "allocation its own handle, or mark this release @unsafe.")
       st[o] = {asFreed}        # the merge is discharged: each object was released once
       return
@@ -1582,7 +1582,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       if asFreed in st.getOrDefault(o):
         a.addDiag(s.line, "POSSIBLE_DOUBLE_FREE",
           "'" & s.a & "' may already have been freed: it is reassigned on one path and not " &
-          "on another, so kenbi cannot tell which object this release frees. Give the handle " &
+          "on another, so koichiro cannot tell which object this release frees. Give the handle " &
           "one identity (a separate variable per object, or release it before reassigning), " &
           "or mark this release @unsafe.")
       st[o] = {asFreed}
@@ -1602,7 +1602,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       return
     if o in a.undeclaredParams:
       # Intake-side default-red, symmetric to UNCONTRACTED_ESCAPE on the call side:
-      # this function frees a pointer parameter it never declared it owns, so kenbi
+      # this function frees a pointer parameter it never declared it owns, so koichiro
       # cannot verify the release is sound (the caller may also free it; or it may be
       # a borrow the owner frees). Constructive menu: declare the intake.
       let cur = st.getOrDefault(o)
@@ -1611,7 +1611,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       else:
         a.addDiag(s.line, "UNCONTRACTED_RELEASE",
           "'" & s.a & "' is a pointer parameter freed here, but this function does not " &
-          "declare it owns '" & s.a & "' — kenbi cannot verify the release is sound " &
+          "declare it owns '" & s.a & "' — koichiro cannot verify the release is sound " &
           "(the caller may free it too, or '" & s.a & "' may be borrowed). Declare the " &
           "intake contract: @frees(" & s.a & ") if this function takes ownership and " &
           "releases it; or @borrows(" & s.a & ") if the caller owns it (then this free " &
@@ -1646,7 +1646,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     elif asMaybeFreed in st.getOrDefault(o):
       # an uncontracted callee whose visible body frees this pointer was called earlier — so
       # this free MAY be a double free. Default-red (declare-don't-infer): the callee declares
-      # no @frees contract, so the ownership transfer is unverifiable and kenbi will not guess
+      # no @frees contract, so the ownership transfer is unverifiable and koichiro will not guess
       # the intent. Declaring @frees turns it into a confident DOUBLE_FREE (or @borrows clears it).
       let mb = a.maybeFreedBy.getOrDefault(o)
       a.addDiag(s.line, "POSSIBLE_DOUBLE_FREE",
@@ -1673,7 +1673,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       return
     if o in a.undeclaredParams:
       # Intake-side default-red, symmetric to UNCONTRACTED_RELEASE on ikFree: this function
-      # hands a pointer parameter it never declared it owns to a `@moves` sink. kenbi cannot
+      # hands a pointer parameter it never declared it owns to a `@moves` sink. koichiro cannot
       # verify the transfer is sound (the caller may still free it, or it may be a borrow).
       let cur = st.getOrDefault(o)
       if asMoved in cur:
@@ -1681,7 +1681,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       else:
         a.addDiag(s.line, "UNCONTRACTED_MOVE",
           "'" & s.a & "' is a pointer parameter moved here (handed to a `@moves` sink), but " &
-          "this function does not declare it owns '" & s.a & "' — kenbi cannot verify the " &
+          "this function does not declare it owns '" & s.a & "' — koichiro cannot verify the " &
           "transfer is sound (the caller may still free it, or '" & s.a & "' may be borrowed). " &
           "Declare the intake contract: @frees(" & s.a & ") if this function takes ownership and " &
           "discharges it (by freeing it, or by handing it to a consumer as here); or @borrows(" &
@@ -1760,7 +1760,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       # parameter it never declared it owns to a consumer that will release it.
       a.addDiag(s.line, "UNCONTRACTED_MOVE",
         "'" & s.a & "' is a pointer parameter handed here to a consumer that takes over its " &
-        "release, but this function does not declare it owns '" & s.a & "' — kenbi cannot " &
+        "release, but this function does not declare it owns '" & s.a & "' — koichiro cannot " &
         "verify the transfer is sound (the caller may free it too). Declare the intake " &
         "contract: @frees(" & s.a & ") if this function takes ownership and discharges it (by " &
         "handing it on as here); or @borrows(" & s.a & ") if the caller owns it (then this is a " &
@@ -1799,7 +1799,7 @@ proc fieldExitLeak(a: var Analyzer, o: int, st: StateMap) =
     if st.getOrDefault(a.varOrigin[baseKey]) != {asOwned}: return
     baseDisp = a.originDisp.getOrDefault(a.varOrigin[baseKey], "?")
   else:
-    # A local POINTER with no tracked origin points at an object kenbi cannot place — a tree
+    # A local POINTER with no tracked origin points at an object koichiro cannot place — a tree
     # node, a pool entry, something a caller owns. Only the HANDLE dies at scope exit; the
     # object it points into outlives the frame, and what happens to the field is its owner's
     # business. Defer, exactly as for a pointer PARAMETER container (which returns above with
@@ -1851,7 +1851,7 @@ proc scanLeaks(a: var Analyzer, st: StateMap) =
         a.leakedOrigins.incl o
         # Only a DECLARED resource can be a definite leak. If its ownership is undeclared
         # (a plain malloc with no `@mem`), the allocation site already emitted
-        # UNKNOWN_RESOURCE ("declare it") — kenbi does NOT also assert LEAK: with the
+        # UNKNOWN_RESOURCE ("declare it") — koichiro does NOT also assert LEAK: with the
         # ownership model undeclared, whether this must be freed HERE is unknown, so a
         # "definite leak" would be a false accusation on top of the honest refusal. Once
         # declared (`@mem`), the leak scan verifies it. (Every LEAK test declares its
@@ -2021,7 +2021,7 @@ proc joinBindings(a: var Analyzer, st: var StateMap,
     for o1 in unify.keys: st.del o1
   # A handle REBOUND on one path (`cur = cur->next`) and left alone on another is AMBIGUOUS
   # after the join: it may still be the origin the other path bound, and it may be an object
-  # kenbi cannot place. Keeping the binding alone turned a list walk into a double-free
+  # koichiro cannot place. Keeping the binding alone turned a list walk into a double-free
   # accusation; dropping it alone made the release on the path that DOES hold the resource
   # unaccountable and the resource a phantom leak. So the binding stays — a release through it
   # still discharges the origin — and the handle is marked ambiguous, which downgrades every
@@ -2798,7 +2798,7 @@ proc analyzeFunc(a: var Analyzer, fn: Func, covered: bool) =
   ## Analyze one function with its own fresh origin/null/flow state, then scan
   ## for leaks. Per-function isolation matters now that `return` divergence and
   ## signature contracts are per-function concerns. `covered` = is this function
-  ## under `@kenbi` discipline: if not, its findings are dropped (uncovered code is
+  ## under `@koichiro` discipline: if not, its findings are dropped (uncovered code is
   ## neutral — never RED), so adoption is gradual and never a wall of red.
   a.curCovered = covered
   (a.gotoMode, a.modelledGotos) = modelledGotos(fn.body, a.prog.noreturnLabels)
@@ -2886,12 +2886,12 @@ proc analyzeFunc(a: var Analyzer, fn: Func, covered: bool) =
   if not diverged:
     a.scanLeaks(st)
   a.analyzeLandings(fn)
-  # Uncovered (not under `@kenbi`) code is neutral — drop everything this function
+  # Uncovered (not under `@koichiro`) code is neutral — drop everything this function
   # produced so it never shows RED. Its declared contracts are still usable by
   # covered callers (they live in the front-end, not here); only its body findings
   # are suppressed, and it is surfaced separately as a coverage gap (Phase 2).
   if not covered:
-    # ...unless a `@kenbi` marker adopted a BLOCK of it: keep exactly the findings inside that
+    # ...unless a `@koichiro` marker adopted a BLOCK of it: keep exactly the findings inside that
     # block's line range. Adoption at the granularity a large function is actually cleaned up
     # in — the rest of the function stays neutral, and the function does not count as adopted.
     var kept: seq[Diag]
@@ -2953,7 +2953,7 @@ proc computeFlowCoverage(prog: Program,
   ## A GREEN function is *verified* when its whole **contracted**-call dependency
   ## closure is itself covered (adopted + GREEN) — no trusted residue. A contracted
   ## callee that is not covered is the **trusted frontier**: GREEN here rests on a
-  ## body kenbi never verified (the honest "your GREEN depends on unverified X").
+  ## body koichiro never verified (the honest "your GREEN depends on unverified X").
   ## Uncontracted edges are not trust — they are RED at the caller (UNCONTRACTED_
   ## ESCAPE), so a GREEN function has none and the closure walks contracted edges only.
   var adj = initTable[string, seq[string]]()      # caller -> contracted callees
@@ -3056,7 +3056,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
   ## The bounds axis (validation-coverage). A scalar value reaching an index sink
   ## (ikIndex — an untrusted parameter used as an array subscript) must be VALIDATED
   ## on the path: a runtime bound check present (an if-guard `x < N`, a loop condition,
-  ## `% n`, a mask, or a marked validator). kenbi only confirms a check EXISTS — it
+  ## `% n`, a mask, or a marked validator). koichiro only confirms a check EXISTS — it
   ## never proves one unnecessary in order to remove it: what it establishes is that the
   ## check physically exists on the path and can be traced. Default-red: an unvalidated value at a sink is
   ## UNVALIDATED_INDEX. Validated-state flows per branch (a guard validates only its
@@ -3183,7 +3183,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
             diags.add Diag(line: s.line, code: "INVARIANT_NOT_MAINTAINED",
               msg: "'" & parts[0] & "' declares `@invariant(" & parts[^1] & ")`, but this call " &
                    "is not shown to establish it — " &
-                   (if s.a == "@opaque": "kenbi cannot read the arguments it passes as a " &
+                   (if s.a == "@opaque": "koichiro cannot read the arguments it passes as a " &
                       "variable plus or minus a constant"
                     else: "nothing on this path relates the arguments it passes") &
                    ". Check the relation before the call, or declare the same invariant here.",
@@ -3201,7 +3201,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
               msg: "'" & s.b & "' declares `@invariant(" & s.bKey & " >= " & $s.off & ")`, but " &
                    "this call passes '" & passed & "', which " &
                    (if s.cKey == "@const": "is below " & $s.off
-                    elif s.cKey == "@opaque": "kenbi cannot read as a variable plus or minus a constant"
+                    elif s.cKey == "@opaque": "koichiro cannot read as a variable plus or minus a constant"
                     else: "nothing on this path shows is >= " & $s.off) &
                    ". Check the value before the call (if (" & s.a & " >= " & $(s.off - s.off2) &
                    ") …), or declare the same invariant on it.",
@@ -3295,7 +3295,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
             # the power-of-two ring-buffer write `idx = (idx+1) & buffer_mask`.
             established = relLE
           elif s.cKey == "@opaque":
-            established = false                       # RHS kenbi cannot read as a linear form
+            established = false                       # RHS koichiro cannot read as a linear form
           elif s.cKey.len == 0:
             # pure constant `rhsOff`: `rhsOff <= size` (`<=`) / `rhsOff < size` (`<`) is
             # provable only when size is unsigned (>= 0), so `field = 0` keeps `field <= size`.
@@ -3315,7 +3315,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
             let relStr = (if relLE: " <= " else: " < ")
             diags.add Diag(line: s.line, code: "INVARIANT_NOT_MAINTAINED",
               msg: "'" & s.a & "' is declared `@maintains(" & s.a & relStr & s.b & ")`, but " &
-                   "this set is not shown to establish it — kenbi cannot confirm the assigned " &
+                   "this set is not shown to establish it — koichiro cannot confirm the assigned " &
                    "value is" & relStr & "'" & s.b & "'. Assign a value bounded by '" & s.b &
                    "' (e.g. 0 when '" & s.b & "' is unsigned, or '" & s.b & "' itself).",
               sev: sevError)
@@ -3332,7 +3332,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
             var preserved = false
             if isSet:
               let rhsOff = s.off
-              if s.cKey == "@opaque": preserved = false        # RHS kenbi cannot read
+              if s.cKey == "@opaque": preserved = false        # RHS koichiro cannot read
               elif s.cKey.len == 0: preserved = rhsOff >= lowC  # pure constant: rhs = rhsOff
               elif rhsUnsigned: preserved = rhsOff >= lowC       # rhs = unsigned + rhsOff >= rhsOff
               elif s.cKey in low: preserved = low[s.cKey] + rhsOff >= lowC  # path-tracked low[rhs]
@@ -3342,7 +3342,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
             if not preserved:
               diags.add Diag(line: s.line, code: "INVARIANT_NOT_MAINTAINED",
                 msg: "'" & s.a & "' is declared `@maintains(" & s.a & " >= " & $lowC & ")`, but " &
-                     "this write is not shown to preserve it — kenbi cannot confirm the result " &
+                     "this write is not shown to preserve it — koichiro cannot confirm the result " &
                      "stays >= " & $lowC & ". Assign a value known >= " & $lowC & " (a constant, " &
                      "an unsigned term, or a variable guarded >= " & $lowC & "), or only increase it.",
                 sev: sevError)
@@ -3442,9 +3442,9 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
           if s.cKey == "u": effLow = max(effLow, 0)              # unsigned: >= 0 by type
           let lowerOk = effLow != low(int) and effLow >= needLow
           if s.aKey.len == 0:
-            # an index kenbi cannot read as `variable ± constant`: nothing can bound it
+            # an index koichiro cannot read as `variable ± constant`: nothing can bound it
             diags.add Diag(line: s.line, code: codeBase,
-              msg: "'" & s.a & "' " & what & " a buffer, but kenbi cannot read this expression " &
+              msg: "'" & s.a & "' " & what & " a buffer, but koichiro cannot read this expression " &
                    "as a variable plus or minus a constant, so no bound check can be matched " &
                    "to it. Store it in a variable and bound that before the use (if (v < N) …), " &
                    "or mark the access @unsafe.",
@@ -3452,7 +3452,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
           elif candidates.len == 0:
             diags.add Diag(line: s.line, code: codeBase,
               msg: "'" & access & "' " & what & " a buffer but no bound check is present on " &
-                   "this path — kenbi cannot confirm it is in range (it is an untrusted " &
+                   "this path — koichiro cannot confirm it is in range (it is an untrusted " &
                    "value). Add a runtime bound before the use (if (" & s.a & " < N) …, a " &
                    "clamp / mask, or " & s.a & " % N), or mark the access @unsafe.",
               sev: sevError)
@@ -3537,7 +3537,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
               else:
                 diags.add Diag(line: s.line, code: codeBase,
                   msg: "'" & access & "' " & what & " a buffer and is bounded by a variable, but " &
-                       "kenbi cannot relate that variable to this buffer's size. Bound it by the " &
+                       "koichiro cannot relate that variable to this buffer's size. Bound it by the " &
                        "buffer's own allocation count (the identifier passed to malloc/calloc), or " &
                        "use a fixed-size buffer / declare its size, or mark the access @unsafe.",
                   sev: sevError)
@@ -3548,7 +3548,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
                 if bufSym.len > 0:
                   diags.add Diag(line: s.line, code: codeBase,
                     msg: "'" & access & "' " & what & " a buffer whose size is a VARIABLE, but it " &
-                         "is bounded by a constant (< " & $bound & ") — kenbi cannot confirm a " &
+                         "is bounded by a constant (< " & $bound & ") — koichiro cannot confirm a " &
                          "constant covers a variable size. Bound '" & s.a & "' by the buffer's " &
                          "own allocation count (the identifier passed to malloc/calloc), or " &
                          "show the count is at least " & $(bound + j - needOff) & " first: " &
@@ -3559,7 +3559,7 @@ proc analyzeSpatial(fn: Func): seq[Diag] =
                 else:
                   diags.add Diag(line: s.line, code: codeBase,
                     msg: "'" & access & "' " & what & " a buffer and is bounded (< " & $bound &
-                         "), but kenbi cannot see the buffer's size, so it cannot confirm the " &
+                         "), but koichiro cannot see the buffer's size, so it cannot confirm the " &
                          "bound covers it. Use a fixed-size buffer or declare its size.",
                     sev: sevError)
               elif bound + j > bufN + needOff:
@@ -3742,8 +3742,8 @@ proc analyzeConcurrency(fn: Func): seq[Diag] =
   ## The lock-discipline axis. A read/write of a `@guarded_by(field: lock)` field
   ## (ikGuardedAccess) must occur with `lock` provably HELD on the path — a MUST-analysis:
   ## the held-set is the INTERSECTION across branches (a lock is held only if held on every
-  ## path), so an access kenbi cannot prove is locked is UNGUARDED_ACCESS (default-red, a
-  ## data race). Acquire/release toggle the set. kenbi confirms a lock is demonstrably held;
+  ## path), so an access koichiro cannot prove is locked is UNGUARDED_ACCESS (default-red, a
+  ## data race). Acquire/release toggle the set. koichiro confirms a lock is demonstrably held;
   ## it never proves one unnecessary (the bounds axis treats checks the same way). Separate
   ## flow pass, mirroring analyzeSpatial — the temporal/spatial passes no-op the lock
   ## instructions.
@@ -3774,7 +3774,7 @@ proc analyzeConcurrency(fn: Func): seq[Diag] =
           # Unconditional (held or not) — holding the lock now does not protect later uses.
           diags.add Diag(line: s.line, code: "GUARDED_ESCAPE",
             msg: "the address of guarded field '" & s.a & "' is taken here — a pointer to it " &
-                 "escapes the lock's protection, so kenbi cannot verify accesses through it are " &
+                 "escapes the lock's protection, so koichiro cannot verify accesses through it are " &
                  "guarded (an alias can race after the lock is released). Keep the access inline " &
                  "(`" & s.a & "`) under the lock, or restructure so the address does not escape.",
             sev: sevError)
@@ -3830,7 +3830,7 @@ proc analyzeLockBalance(fn: Func, lockOrder: seq[tuple[before, after: string]]):
   ##    (`lock(); if(err) return; ...; unlock();`). MAY: a lock leaks if held on SOME path.
   ##  * DOUBLE_LOCK — re-acquiring a lock already held (in MAY): self-deadlock on a non-recursive
   ##    mutex (a recursive lock takes `@unsafe`). Rust's `Mutex::lock()` hangs at runtime here;
-  ##    kenbi refuses it statically — a guarantee Rust does NOT make.
+  ##    koichiro refuses it statically — a guarantee Rust does NOT make.
   ##  * LOCK_ORDER_VIOLATION — acquiring a lock declared (`@lock_order(a < b)`) to come BEFORE one
   ##    already held: the classic AB-BA deadlock. Rust prevents data races, never this.
   ##  * UNLOCK_WITHOUT_LOCK — releasing a lock not provably held on EVERY path (not in MUST): UB
@@ -4458,8 +4458,8 @@ proc analyzeRefs(fn: Func, axisOn: bool): seq[Diag] =
 
 type
   Axis* = enum
-    ## The independent checks kenbi runs on a function, each opted into separately.
-    axOwnership = "ownership"       ## lifetime, ownership and null: `@kenbi`, or a file with no marker
+    ## The independent checks koichiro runs on a function, each opted into separately.
+    axOwnership = "ownership"       ## lifetime, ownership and null: `@koichiro`, or a file with no marker
     axBounds = "bounds"             ## `@spatial`
     axLocks = "locks"               ## `@threadsafe`
     axInit = "initialisation"       ## `@initcheck`
@@ -4471,8 +4471,8 @@ include analyze_counts
 proc axesOf*(prog: Program, fn: Func): set[Axis] =
   ## Which checks run on `fn`. analyzeFull runs exactly these, and the reported scope of a
   ## result is read from here too, so what is reported as checked is what ran. A file with no
-  ## `@kenbi` marker is un-adopted but checked for ownership throughout (a single-file check).
-  if prog.allCovered or not prog.hasKenbiMarker or fn.name in prog.coveredFuncs:
+  ## `@koichiro` marker is un-adopted but checked for ownership throughout (a single-file check).
+  if prog.allCovered or not prog.hasKoichiroMarker or fn.name in prog.coveredFuncs:
     result.incl axOwnership
   if prog.spatialAll or fn.name in prog.spatialFuncs: result.incl axBounds
   if prog.concurrentAll or fn.name in prog.concurrentFuncs: result.incl axLocks
@@ -4487,7 +4487,7 @@ proc analyzeFull*(prog: Program): tuple[diags: seq[Diag], cov: CoverageStats, un
   var cov: CoverageStats
   var unit = ProjectUnit(funcs: prog.funcs,
                          status: initTable[string, tuple[adopted, green, vouched: bool]]())
-  # A file with no `@kenbi` marker is un-adopted: treat it as all-covered for GATING
+  # A file with no `@koichiro` marker is un-adopted: treat it as all-covered for GATING
   # (a single-file / fixture check), but NOT as adopted for the coverage metric — a
   # marker turns opt-in ON.
   # name -> (adopted, green) so the coverage graph below can ask, for any callee,
@@ -4526,7 +4526,7 @@ proc analyzeFull*(prog: Program): tuple[diags: seq[Diag], cov: CoverageStats, un
         if a.diags[i].sev != sevError: continue
         if a.diags[i].line in prog.quarantined:
           # an `@unsafe` that actually suppresses something: the author is asserting what
-          # kenbi could not check. GREEN, because the boundary is declared — never `verified`.
+          # koichiro could not check. GREEN, because the boundary is declared — never `verified`.
           vouched = true
           cov.unsafeVouches.add (fn: fn.name, line: a.diags[i].line)
         else: hasRed = true
@@ -4575,7 +4575,7 @@ proc analyzeFull*(prog: Program): tuple[diags: seq[Diag], cov: CoverageStats, un
     for u in pkg.unverified:
       a.diags.add Diag(line: 0, code: "CONTRACT_PACKAGE_UNVERIFIED",
         msg: "the contracts for '" & pkg.name & "' require '" & u & "', which this compile " &
-             "line does not settle — kenbi cannot confirm they describe this build. Pass it " &
+             "line does not settle — koichiro cannot confirm they describe this build. Pass it " &
              "on the compile line (`-D" & u & "=…`) to have the assumption checked. Declared " &
              "in " & pkg.file & ":" & $pkg.line & ".", sev: sevAdvisory)
 
@@ -4673,7 +4673,7 @@ proc projectCoverage*(units: seq[ProjectUnit]): CoverageStats =
       f.blockers = left
       # the entry itself must be GREEN, and its OWN `@unsafe` is residue too — a flow cannot be
       # verified because everything it calls is, while the entry has a finding or rests on an
-      # assertion kenbi could not check
+      # assertion koichiro could not check
       let ek = resolveCallee(fileOfFunc.getOrDefault(fl.entry, ""), fl.entry, byName)
       let es = status.getOrDefault((if ek.len > 0: ek else: fl.entry), (false, false, false))
       f.verified = left.len == 0 and es.adopted and es.green and not es.vouched

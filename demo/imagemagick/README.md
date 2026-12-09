@@ -1,30 +1,30 @@
-# Applying kenbi to ImageMagick without touching it
+# Applying koichiro to ImageMagick without touching it
 
 ImageMagick allocates with its own wrappers (`AcquireQuantumMemory`,
-`RelinquishMagickMemory`, …). Until those are declared, kenbi has no vocabulary for them and
+`RelinquishMagickMemory`, …). Until those are declared, koichiro has no vocabulary for them and
 says nothing about that memory — and a `@mem` at every call site is not an answer for half a
 million lines.
 
 The figures in this document were measured in September 2026 on ImageMagick 7.1.2-27
-(MagickCore, 95 files) with kenbi as it was then. Later versions of kenbi report different
+(MagickCore, 95 files) with koichiro as it was then. Later versions of koichiro report different
 totals; the commands below reproduce the measurement with the current one.
 
-[`kenbi_magick_mem.h`](kenbi_magick_mem.h) declares the three families once. It contains only
+[`koichiro_magick_mem.h`](koichiro_magick_mem.h) declares the three families once. It contains only
 comments, so it can be force-included: **the project's own sources are not edited.**
 
 ```sh
 IM=/path/to/ImageMagick
-kenbi --format=json "$IM/MagickCore/color.c" -- \
+koichiro --format=json "$IM/MagickCore/color.c" -- \
   -I "$IM" -I "$IM/MagickCore" -I "$IM/config" \
   -DMAGICKCORE_HDRI_ENABLE=0 -DMAGICKCORE_QUANTUM_DEPTH=16 \
-  -include "$(pwd)/demo/imagemagick/kenbi_magick_mem.h"
+  -include "$(pwd)/demo/imagemagick/koichiro_magick_mem.h"
 ```
 
 Use the project's OWN compile line. ImageMagick builds with `-fopenmp`, which changes the AST
 rather than just the warnings, so add `-fopenmp` and the include path holding `omp.h`
 (`-I/usr/lib/gcc/x86_64-linux-gnu/11/include` on Debian/Ubuntu). Three of the 95 MagickCore
 files also pull in third-party headers — `-I/usr/include/libxml2 -I/usr/include/freetype2` —
-and without them kenbi REFUSES those files (`PARSE_ERROR`) rather than analysing a partial AST,
+and without them koichiro REFUSES those files (`PARSE_ERROR`) rather than analysing a partial AST,
 which is the behaviour you want: a missing include silently drops whole functions.
 
 Declare each family separately: aligned allocations must be released by the aligned function,
@@ -37,7 +37,7 @@ the object's fields and then ends `X = RelinquishMagickMemory(X); return X;` —
 listed in its `alloc:` / `free_returns_null:` lists, with `frees_fields:` recording that the
 destructor releases the object's owned fields. That declaration raises the finding count
 (689 → 729 across the 95 files) because a `DestroyKernelInfo(kernel)` call stops being an
-uncontracted boundary and becomes a release kenbi checks, which then asks who owns the object.
+uncontracted boundary and becomes a release koichiro checks, which then asks who owns the object.
 It is also what surfaced the `OrderedDitherImage` leak below.
 
 Strings belong there as well, and separating them was the overlay's one real mistake:
@@ -56,25 +56,25 @@ allocator (`kernel = AcquireMagickMemory(sizeof(*kernel))`; `AcquireKernelInfo` 
 out of a string, it is not where the block comes from). The allocation site states the generic
 family, so every `DestroyKernelInfo(kernel)` then reads as a wrong deallocator — 50 of them.
 Telling those apart needs a resource identity based on the TYPE rather than on the allocator's
-name, which kenbi has no vocabulary for. The cost is recorded rather than hidden: for objects
+name, which koichiro has no vocabulary for. The cost is recorded rather than hidden: for objects
 allocated this way, `WRONG_DEALLOCATOR` cannot catch a mismatch between two of the project's own
 destructors.
 
 ## The second overlay: the lists
 
-[`kenbi_magick_lists.h`](kenbi_magick_lists.h) declares the intrusive lists MagickCore builds by
+[`koichiro_magick_lists.h`](koichiro_magick_lists.h) declares the intrusive lists MagickCore builds by
 hand. Every node of one of those types comes from the same allocator wrapper, so without the
-declaration kenbi sees one resource where the program has a chain of objects, and every walk
+declaration koichiro sees one resource where the program has a chain of objects, and every walk
 along the chain reads as a use after free. Add it the same way:
 
 ```sh
-kenbi "$IM/MagickCore/segment.c" -- … \
-  -include "$(pwd)/demo/imagemagick/kenbi_magick_mem.h" \
-  -include "$(pwd)/demo/imagemagick/kenbi_magick_lists.h"
+koichiro "$IM/MagickCore/segment.c" -- … \
+  -include "$(pwd)/demo/imagemagick/koichiro_magick_mem.h" \
+  -include "$(pwd)/demo/imagemagick/koichiro_magick_lists.h"
 ```
 
 On segment.c that is 83 findings down to 14 — every `USE_AFTER_FREE` and `DOUBLE_FREE` gone —
-for one comment line. Build ImageMagick's own compile line (`-fopenmp` included): kenbi removes
+for one comment line. Build ImageMagick's own compile line (`-fopenmp` included): koichiro removes
 the OpenMP directives before parsing, so a parallel loop's body is analysed like any other.
 
 What a header cannot declare is the drain. `@drains(head)` says that one specific loop releases
@@ -83,16 +83,16 @@ annotation sits at the loop.
 
 ## The third overlay: the API contracts
 
-[`kenbi_magick_api.h`](kenbi_magick_api.h) declares what ImageMagick's own functions do with a
+[`koichiro_magick_api.h`](koichiro_magick_api.h) declares what ImageMagick's own functions do with a
 pointer they are given. The inline annotations have to sit above a declaration, so they cannot
 reach a project that is not being edited; `@contract <Fn> { borrows: $1 }` names the function
 instead, and takes parameters by position because these headers declare them unnamed.
 
 ```sh
-kenbi "$IM/MagickCore/property.c" -- … \
-  -include "$(pwd)/demo/imagemagick/kenbi_magick_mem.h" \
-  -include "$(pwd)/demo/imagemagick/kenbi_magick_lists.h" \
-  -include "$(pwd)/demo/imagemagick/kenbi_magick_api.h"
+koichiro "$IM/MagickCore/property.c" -- … \
+  -include "$(pwd)/demo/imagemagick/koichiro_magick_mem.h" \
+  -include "$(pwd)/demo/imagemagick/koichiro_magick_lists.h" \
+  -include "$(pwd)/demo/imagemagick/koichiro_magick_api.h"
 ```
 
 Ten `borrows` declarations: 657 -> 626 findings across the 95 files, `UNCONTRACTED_ESCAPE`
@@ -136,7 +136,7 @@ so nothing can reach or release it. Reachable whenever the node-array allocation
 
 `NewXMLTreeTag` hands out its heap `XMLTreeRoot` as `return(&root->root)` — the address of the
 first member, which is the public `XMLTreeInfo` the caller releases the whole block through.
-kenbi read `return &b->member` as returning nothing, so the allocation looked abandoned at the
+koichiro read `return &b->member` as returning nothing, so the allocation looked abandoned at the
 return: two false `LEAK`s, one for the block and one for the field it owns. Returning the address
 of a member of a tracked allocation is now the same transfer `return b` is. MagickCore 716 -> 714,
 and xml-tree.c is the only file that changes.
@@ -165,7 +165,7 @@ over image rows, so the leak repeats for every failing row.
 
 MagickCore walks its colour-cube and xml trees by borrowing a node out of them
 (`node_info=cube_info->root`) and allocating into that node
-(`node_info->list=AcquireQuantumMemory(...)`). kenbi's field-lifetime rule read the local
+(`node_info->list=AcquireQuantumMemory(...)`). koichiro's field-lifetime rule read the local
 `node_info` as a container dying at scope exit, so every such store was a leak — but only the
 HANDLE dies; the node belongs to the tree, which outlives the call. The declared type now decides
 (an automatic local of pointer type is a handle; a stack struct is the object), and the stack
@@ -173,7 +173,7 @@ case is unchanged. MagickCore 714 -> 703, reductions in nine files and increases
 
 ### A third false LEAK class: growing an intrusive list
 
-`@list Cluster { link: next }` tells kenbi that `Cluster` objects form a chain whose origin
+`@list Cluster { link: next }` tells koichiro that `Cluster` objects form a chain whose origin
 stands for the whole collection. MagickCore grows that chain the way C always does —
 `cluster->next=AcquireQuantumMemory(...); cluster=cluster->next;` — and the assignment read as a
 field the local `cluster` owned, so each list-building loop leaked once per node on top of the
@@ -181,7 +181,7 @@ collection's own obligation. An assignment to the declared link field is the nex
 collection the base is already in. MagickCore 703 -> 700.
 
 What remains in segment.c and the other list builders is the collection origin itself: its
-release loop carries no `@drains`, and kenbi does not edit ImageMagick. That is the declared-drain
+release loop carries no `@drains`, and koichiro does not edit ImageMagick. That is the declared-drain
 discipline working as intended — a chain nobody declares drained stays RED.
 
 ### A third real leak: `GetQCubeInfo` abandons the cube on its failure paths
@@ -211,20 +211,20 @@ shape as the other two leaks in this file and in statistic.c.
 
 `GetImageStatistics` (statistic.c) allocates `channel_statistics`, takes interior aliases into it
 (`cs=channel_statistics+(ssize_t) channel`), conditionally releases it with the NULL-returning
-`RelinquishMagickMemory`, and returns it. kenbi reported a leak at the allocation and a dangling
+`RelinquishMagickMemory`, and returns it. koichiro reported a leak at the allocation and a dangling
 return — both wrong. Isolating it meant blanking balanced line ranges of the 360-line function
 (rejecting any cut that failed to compile) until the finding disappeared, which pinned a single
 line: the interior alias.
 
 The alias must keep the freed origin alive so a use through it after the release is still caught,
-which leaves the join holding the origin owned and freed at once. kenbi now records which handle
+which leaves the join holding the origin owned and freed at once. koichiro now records which handle
 a NULL-returning release nulled, so returning that handle is understood as returning NULL on that
 path while the other path transfers the block out. MagickCore 700 -> 698.
 
 ### A fifth class, and a detection gap behind it
 
 `SetXMLTreeAttribute` grows its attribute table in place with
-`xml_info->attributes=ResizeQuantumMemory(xml_info->attributes,…)`. kenbi lowered that as a FRESH
+`xml_info->attributes=ResizeQuantumMemory(xml_info->attributes,…)`. koichiro lowered that as a FRESH
 allocation into a field that already owned something and called it a leak of the table it was
 growing — because the field path recognised only the builtin `realloc` by name, not the family
 the overlay declares (`@allocator … { realloc: ResizeQuantumMemory }`). The plain-variable path
@@ -238,17 +238,17 @@ detection gap closed, and the total goes up because the second outnumbers the fi
 ### Publishing the overlay as a contract set
 
 The three headers are also a *distributable* artifact — the thing a library would ship (or a
-consumer would write for a library that has not adopted kenbi). `--emit-contracts` prints them in
+consumer would write for a library that has not adopted koichiro). `--emit-contracts` prints them in
 machine-readable form, together with what this run established about each contract:
 
 ```sh
-kenbi --emit-contracts "$IM"/MagickCore/*.c -- … > imagemagick.contracts.json
+koichiro --emit-contracts "$IM"/MagickCore/*.c -- … > imagemagick.contracts.json
 ```
 
 Over all 95 MagickCore files, the result is the honest one: the package resolves to ImageMagick
 7.1.2-27 with `appliesToThisBuild: true` (its `requires:` match this compile line), three resource
 families carry their alloc → free vocabulary, and all 22 function contracts come back
-**`unchecked`** or **`declared`** — ImageMagick's implementations are present but no `@kenbi`
+**`unchecked`** or **`declared`** — ImageMagick's implementations are present but no `@koichiro`
 marker adopts them, so not one of these contracts has been verified against its implementation.
 A consumer reading the file cannot mistake the overlay for a verification of ImageMagick.
 
@@ -281,7 +281,7 @@ if ((LocaleCompare(keyword,"/>") == 0) || …)
 `{ moves: $2 }` produced nine untriaged `USE_AFTER_MOVE`. Triaged: the contract was the wrong
 word. The list takes the *release obligation*, not the pointer's validity — the line right after
 the append reads `color_info->name`, which is ordinary C. `@moves` declares the handle dead;
-`@frees` declares it released. Neither is true, so kenbi gained the word that is:
+`@frees` declares it released. Neither is true, so koichiro gained the word that is:
 `adopts:` — the obligation moves to the callee, the object stays valid. All nine
 `USE_AFTER_MOVE` are gone, and seven `UNCONTRACTED_ESCAPE` boundaries became decided.
 
@@ -289,7 +289,7 @@ What the declaration then surfaces is a real leak, in every one of those parsers
 is only handed to the list when the `/>` token arrives; if the configuration file ends first —
 a truncated or malformed element — the loop exits with the element still held, and the function
 ends `token=RelinquishMagickMemory(token); return(…)` with no cleanup of it. The element and the
-strings it has already been given leak. kenbi reports the element (it always did) and now also
+strings it has already been given leak. koichiro reports the element (it always did) and now also
 the fields, which are only visible once the hand-off accounts for the ones that do get appended:
 
 | file | element | fields also leaked |
@@ -321,7 +321,7 @@ at 790–805. The SECOND error exit does not:
 
 `density_x` (777), `density_xy` (779), `density_y` (781), `Q` (783) and `sum` (784) are still
 held, and the `Q[i]` rows allocated in the loop go with them. The earlier exit at 859 releases
-all of them; this one releases two. kenbi reports exactly those five.
+all of them; this one releases two. koichiro reports exactly those five.
 
 ## Auditing every LEAK finding
 
@@ -364,7 +364,7 @@ Reading them settles it the other way: `ConvertPathToPolygon` stores each point 
 edge array, but the `polygon_info->edges` resize at 735 fails into
 `return(DestroyPolygonInfo(polygon_info))` at 741 while `points` is live and not yet stored — so
 that OOM path does abandon it. They are **true**. (The sibling return at 714 is after
-`points = ResizeQuantumMemory(points, …)` has already overwritten the only handle, which kenbi
+`points = ResizeQuantumMemory(points, …)` has already overwritten the only handle, which koichiro
 reports at 708 as `REALLOC_SELF_REASSIGN` — the leak is real there too, one line earlier.)
 
 **8 are not individually settled** (`annotate.c` 1644, `property.c` 1582, `morphology.c` 1029,
@@ -372,7 +372,7 @@ reports at 708 as `REALLOC_SELF_REASSIGN` — the leak is real there too, one li
 out-parameter-resize vocabulary gap.
 
 So the LEAK class on this codebase is **at least 73% true (36/49)** and at most 27% false. That
-is the first false-positive rate kenbi has measured on real code rather than on a synthetic
+is the first false-positive rate koichiro has measured on real code rather than on a synthetic
 corpus, and it is measured on the one class where being wrong costs the most. After the
 `memory.c` fix below, 47 remain and 4 of them are known false.
 
@@ -404,7 +404,7 @@ if (b->blob == NULL)          /* only reached when the field IS null */
   b->blob = MapBlob(…);       /* LEAK: "still owns … when it is overwritten here" */
 ```
 
-The overwrite is guarded by the field being NULL, so nothing is lost. kenbi narrows a null guard
+The overwrite is guarded by the field being NULL, so nothing is lost. koichiro narrows a null guard
 for a plain variable and not for a one-level field path, and the asymmetry is visible in two
 lines:
 

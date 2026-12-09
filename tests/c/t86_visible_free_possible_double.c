@@ -3,7 +3,7 @@ void dispose(void *p) {   // same-file definition: visibly frees p, but NO @free
   free(p);                // intake-side default-red: frees an undeclared pointer param   //EXPECT UNCONTRACTED_RELEASE
 }
 // dispose frees a pointer parameter it never declared it owns -> UNCONTRACTED_RELEASE
-// (the intake-side boundary). On the CALL side, kenbi can SEE dispose frees p but does
+// (the intake-side boundary). On the CALL side, koichiro can SEE dispose frees p but does
 // not ASSERT a double free (the contract is unwritten): it keeps the boundary red
 // (UNCONTRACTED_ESCAPE) and HINTS the possibility (advisory). Declaring @frees(p) on
 // dispose (see t87) resolves BOTH sides at once.

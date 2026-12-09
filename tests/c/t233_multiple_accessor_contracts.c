@@ -24,7 +24,7 @@ struct node { struct node *next; char *name; };
 void use(const char *p);
 
 // --- the destructor honours all three contracts ------------------------------------------------
-// @kenbi
+// @koichiro
 // @frees(n)
 // @frees(n.next)
 // @frees(n.name)
@@ -36,7 +36,7 @@ void destroy(struct node *n) {
 }
 
 // --- 1. the caller hands over the whole graph ---------------------------------------------------
-// @kenbi
+// @koichiro
 void hands_over_the_graph(void) {
   /* @mem t::n { free: free, owner: n } */
   struct node *n = (struct node *)malloc(sizeof(*n));
@@ -48,7 +48,7 @@ void hands_over_the_graph(void) {
 }
 
 // --- 2. …and afterwards the node is gone, so touching it is a use after free ---------------------
-// @kenbi
+// @koichiro
 void uses_after_the_handover(void) {
   /* @mem t::n { free: free, owner: n } */
   struct node *n = (struct node *)malloc(sizeof(*n));
@@ -61,7 +61,7 @@ void uses_after_the_handover(void) {
 }
 
 // --- 3. releasing a field the destructor also releases is a double free ---------------------------
-// @kenbi
+// @koichiro
 void frees_the_field_too(void) {
   /* @mem t::n { free: free, owner: n } */
   struct node *n = (struct node *)malloc(sizeof(*n));
@@ -74,7 +74,7 @@ void frees_the_field_too(void) {
 }
 
 // --- 4. a destructor that does NOT release a field it declared is still caught ---------------------
-// @kenbi
+// @koichiro
 // @frees(m)
 // @frees(m.name)
 void forgets_the_field(struct node *m) {   //EXPECT CONTRACT_NOT_HONORED
@@ -84,13 +84,13 @@ void forgets_the_field(struct node *m) {   //EXPECT CONTRACT_NOT_HONORED
 
 // --- 5. a field the caller never gave away still leaks ---------------------------------------------
 // `takes_node_only` declares only the node, so the caller keeps owing the field's release.
-// @kenbi
+// @koichiro
 // @frees(k)
 void takes_node_only(struct node *k) {
   free(k);
 }
 
-// @kenbi
+// @koichiro
 void keeps_owing_the_field(void) {
   /* @mem t::n { free: free, owner: n } */
   struct node *n = (struct node *)malloc(sizeof(*n));

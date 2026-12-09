@@ -1,7 +1,7 @@
 // @spatial
 /* STATE A — adopted for spatial checking, but the fixed-width WRITE has NO bound guard. A
    binary serialiser writes a 4-byte value at `dst + i` (touching index i+3) with nothing
-   constraining the untrusted `i`. kenbi default-reds it — UNVALIDATED_INDEX. (Spatial is an
+   constraining the untrusted `i`. koichiro default-reds it — UNVALIDATED_INDEX. (Spatial is an
    opt-in axis, so state A carries the @spatial adoption; the progression is no-check ->
    wrong-check -> right-check.) */
 /*

@@ -1,4 +1,4 @@
-// Forward `goto` cleanup ladder — the canonical C error-handling idiom. kenbi models
+// Forward `goto` cleanup ladder — the canonical C error-handling idiom. koichiro models
 // it via JOIN-MERGE: each label is a join point that merges the fall-through state with
 // every forward goto targeting it. On the `!b` path b is null (carries no obligation)
 // and the jump to fail_a correctly SKIPS the (absent) free of b and releases only a; on

@@ -1,7 +1,7 @@
 #include <stdlib.h>
 // FIELD OWNERSHIP (#2b increment): store-over-owned = LEAK. Overwriting a one-level field path
 // (`b->buf`) that still OWNS a resource orphans that resource — the store drops the field's only
-// handle to it. kenbi reports the leak at the orphaned allocation's line, but ONLY when the old
+// handle to it. koichiro reports the leak at the orphaned allocation's line, but ONLY when the old
 // origin is *provably* orphaned by the store: MUST-owned here, a tracked field origin, and no
 // OTHER live key still reaches it. This fires for both an overwriting field-alloc (`b->buf = malloc`)
 // and an overwriting field-store (`b->buf = p`). The aliased case stays deferred (no false leak).

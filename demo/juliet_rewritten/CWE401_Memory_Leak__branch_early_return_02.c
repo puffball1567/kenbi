@@ -1,6 +1,6 @@
-// @kenbi
+// @koichiro
 /* STATE C — the leak is gone: the free obligation is discharged on EVERY path (the c-path frees
-   before returning). kenbi confirms the function is safe. GREEN. */
+   before returning). koichiro confirms the function is safe. GREEN. */
 /* CWE: 401 Memory Leak — fixed by freeing on all paths. */
 #include <stdlib.h>
 

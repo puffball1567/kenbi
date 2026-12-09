@@ -5,7 +5,7 @@
 //     squares=AcquireQuantumMemory(513,…);  squares+=255;
 //     for (i=-255; i<=255; i++) squares[i]=i*i;   …   squares-=255;  Relinquish(squares);
 //
-// kenbi tracked the advance — the handle becomes INTERIOR, so releasing it is FREE_INTERIOR —
+// koichiro tracked the advance — the handle becomes INTERIOR, so releasing it is FREE_INTERIOR —
 // but not the retreat, so the restored handle stayed interior for good and the block, never
 // discharged, also read as a LEAK. Two findings on correct code.
 //
@@ -24,7 +24,7 @@ void pf(void *p);
 int cond(void);
 
 // GREEN: advanced and moved back, released at the start.
-// @kenbi
+// @koichiro
 void centred_buffer(void) {
   double *sq = (double *) acq(513, sizeof(double));
   int i;
@@ -36,7 +36,7 @@ void centred_buffer(void) {
 }
 
 // GREEN: `++` / `--` balance too.
-// @kenbi
+// @koichiro
 void incdec_balanced(void) {
   double *p = (double *) acq(4, sizeof(double));
   p++;
@@ -45,7 +45,7 @@ void incdec_balanced(void) {
 }
 
 // RED: +8 on one path and -8 on the other is not 0 on either of them.
-// @kenbi
+// @koichiro
 void branches_disagree(void) {
   double *p = (double *) acq(16, sizeof(double));   //EXPECT LEAK
   if (cond()) p += 8; else p -= 8;
@@ -53,7 +53,7 @@ void branches_disagree(void) {
 }
 
 // RED: advanced on one branch only.
-// @kenbi
+// @koichiro
 void then_only(void) {
   double *p = (double *) acq(16, sizeof(double));   //EXPECT LEAK
   if (cond()) p += 8;
@@ -61,7 +61,7 @@ void then_only(void) {
 }
 
 // RED: moved back only part of the way.
-// @kenbi
+// @koichiro
 void partly_restored(void) {
   double *p = (double *) acq(513, sizeof(double));   //EXPECT LEAK
   p += 255;
@@ -69,8 +69,8 @@ void partly_restored(void) {
   pf(p);   //EXPECT FREE_INTERIOR
 }
 
-// RED: the steps are not constants, so kenbi cannot show they cancel — it does not guess.
-// @kenbi
+// RED: the steps are not constants, so koichiro cannot show they cancel — it does not guess.
+// @koichiro
 void variable_steps(int n) {
   double *p = (double *) acq(513, sizeof(double));   //EXPECT LEAK
   p += n;
@@ -79,7 +79,7 @@ void variable_steps(int n) {
 }
 
 // RED: advanced an unknown number of times.
-// @kenbi
+// @koichiro
 void advanced_in_loop(int n) {
   double *p = (double *) acq(64, sizeof(double));   //EXPECT LEAK
   int i;

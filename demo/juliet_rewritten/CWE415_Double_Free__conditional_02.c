@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE C — the buffer is freed EXACTLY once on every path (the c-path returns after freeing).
    GREEN. */
 /* CWE: 415 Double Free — fixed by freeing once per path. */

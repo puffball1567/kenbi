@@ -1,6 +1,6 @@
 #include <stdlib.h>
 // `p = destroy(p)` — a release DECLARED to hand back NULL — leaves p owning nothing, and
-// returning p afterwards returns NULL, not a dangling pointer. kenbi normally expresses that by
+// returning p afterwards returns NULL, not a dangling pointer. koichiro normally expresses that by
 // DROPPING the freed origin at the join: once the handle no longer names it and nothing else
 // does, an origin that can be neither used nor released again carries no hazard.
 //
@@ -23,7 +23,7 @@ int cond(void);
 
 // GREEN: the interior alias is taken, the release nulls the handle on one path, and the result
 // is returned — NULL on that path, the owned block on the other.
-// @kenbi
+// @koichiro
 // @owns
 Stat *interior_then_conditional_release(int n) {
   Stat *base = (Stat *) acq(n, sizeof(Stat));
@@ -35,7 +35,7 @@ Stat *interior_then_conditional_release(int n) {
 }
 
 // RED: a PLAIN release does not null the handle, so returning it hands out a freed pointer.
-// @kenbi
+// @koichiro
 // @owns
 Stat *plain_release_then_return(int n) {
   Stat *base = (Stat *) acq(n, sizeof(Stat));   //EXPECT LEAK
@@ -48,7 +48,7 @@ Stat *plain_release_then_return(int n) {
 
 // RED: the interior alias is USED after the release — still a use-after-free. The pairing
 // exempts the RETURN of the nulled handle, nothing else.
-// @kenbi
+// @koichiro
 void interior_used_after_release(int n) {
   Stat *base = (Stat *) acq(n, sizeof(Stat));
   Stat *cs = base + 1;
@@ -57,7 +57,7 @@ void interior_used_after_release(int n) {
 }
 
 // RED: a conditional release with NO transfer out still leaks on the path that did not release.
-// @kenbi
+// @koichiro
 void conditional_release_no_return(int n) {
   Stat *base = (Stat *) acq(n, sizeof(Stat));   //EXPECT LEAK
   Stat *cs = base + 1;

@@ -1,20 +1,22 @@
-# kenbi
+# koichiro
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · **Deutsch**
 
-**kenbi prüft C- und C++-Code gegen die Speichersicherheitsregeln, die er deklariert.** Sie schreiben als Kommentare neben den Code, wem ein Puffer gehört, wer ihn freigibt und wie lange eine Ausleihe gilt; kenbi prüft statisch und auf jedem Pfad, dass der Code tut, was diese Kommentare sagen. Es ist kein Compiler und ändert Ihren Build nicht.
+**koichiro prüft C- und C++-Code gegen die Speichersicherheitsregeln, die er deklariert.** Sie schreiben als Kommentare neben den Code, wem ein Puffer gehört, wer ihn freigibt und wie lange eine Ausleihe gilt; koichiro prüft statisch und auf jedem Pfad, dass der Code tut, was diese Kommentare sagen. Es ist kein Compiler und ändert Ihren Build nicht.
 
-**Gebaut, um C/C++ mit KI-Agenten zu schreiben.** Über seinen [MCP-Server](#mit-ki-coding-agenten-mcp) prüft ein Agent das C/C++, das er gerade geschrieben hat, fragt, warum ein Befund auftritt und wie die Korrektur aussieht, und wiederholt das, bis die Prüfungen nichts mehr melden. Speichersicherheit wird so Teil der Schreibschleife des Agenten statt einer nachträglichen Review, und die Annotationen, die er schreibt, bleiben als Regeln im Code, die kenbi weiter prüft.
+**Gebaut, um C/C++ mit KI-Agenten zu schreiben.** Über seinen [MCP-Server](#mit-ki-coding-agenten-mcp) prüft ein Agent das C/C++, das er gerade geschrieben hat, fragt, warum ein Befund auftritt und wie die Korrektur aussieht, und wiederholt das, bis die Prüfungen nichts mehr melden. Speichersicherheit wird so Teil der Schreibschleife des Agenten statt einer nachträglichen Review, und die Annotationen, die er schreibt, bleiben als Regeln im Code, die koichiro weiter prüft.
 
-> Status: **v0.3.4**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
+> Status: **v0.4.0**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
 > die JSON-Ausgabe können sich noch ändern.
+>
+> Früher unter dem Namen **kenbi** (bis 0.3.4).
 
 ## Ein erster Blick
 
 [`demo/quickstart.c`](demo/quickstart.c):
 
 ```c
-// @kenbi
+// @koichiro
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,24 +32,24 @@ char *dup_name(const char *s) {
 ```
 
 ```console
-$ ./kenbi demo/quickstart.c
+$ ./koichiro demo/quickstart.c
 demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or moved [LEAK]
   checked: ownership; not checked: bounds, locks, initialisation, tagged unions
-── kenbi coverage ───────────────────────────
+── koichiro coverage ───────────────────────────
   memory-relevant functions : 1
   GREEN (contracted)        : 0  (0%)  ← boundaries declared, modular-trust
   verified (no trust residue): 0  (0%)  ← whole closure covered
-  adopted (@kenbi)          : 1  (100%)
+  adopted (@koichiro)       : 1  (100%)
   RED (needs fixing)        : 1  (separate from coverage — fix these)
 ```
 
-`@kenbi` stellt die Datei unter die Ownership-Prüfung, und `@mem` deklariert eine Ressourcenart und wie sie belegt und freigegeben wird. Ändern Sie das frühe Return zu `{ free(p); return NULL; }`, und die Datei meldet `ok — no findings from the checks that ran` mit Exit-Code 0. Die Zeile `checked:` gehört zu jedem Ergebnis: keine Befunde gilt nur für die dort aufgeführten Prüfungen.
+`@koichiro` stellt die Datei unter die Ownership-Prüfung, und `@mem` deklariert eine Ressourcenart und wie sie belegt und freigegeben wird. Ändern Sie das frühe Return zu `{ free(p); return NULL; }`, und die Datei meldet `ok — no findings from the checks that ran` mit Exit-Code 0. Die Zeile `checked:` gehört zu jedem Ergebnis: keine Befunde gilt nur für die dort aufgeführten Prüfungen.
 
 ## Was es unterscheidet
 
-- **Deklariert, nicht abgeleitet.** kenbi rät nicht, was der Code bedeutet. Es prüft den Code gegen das, was die Annotationen deklarieren; ein Befund ist also eine Stelle, an der der Code von einer festgelegten Regel abweicht, kein Muster, das verdächtig aussieht.
-- **Unbewiesen ist nicht grün.** Wo kenbi nicht zeigen kann, dass jeder Pfad die Regeln einhält, meldet es einen Befund, und was es nicht modellieren kann (etwa ein Rückwärts-`goto`), meldet es ebenfalls, statt es zu überspringen. Ein Ergebnis ohne Befunde ist die Aussage, für die kenbi einsteht.
-- **Jeder Pfad, ohne den Code auszuführen.** Sanitizer und Tests sehen die Pfade, die laufen; kenbi folgt jedem Pfad durch Schleifen, frühe Returns, `goto`-Aufräumleitern und C++-Exceptions.
+- **Deklariert, nicht abgeleitet.** koichiro rät nicht, was der Code bedeutet. Es prüft den Code gegen das, was die Annotationen deklarieren; ein Befund ist also eine Stelle, an der der Code von einer festgelegten Regel abweicht, kein Muster, das verdächtig aussieht.
+- **Unbewiesen ist nicht grün.** Wo koichiro nicht zeigen kann, dass jeder Pfad die Regeln einhält, meldet es einen Befund, und was es nicht modellieren kann (etwa ein Rückwärts-`goto`), meldet es ebenfalls, statt es zu überspringen. Ein Ergebnis ohne Befunde ist die Aussage, für die koichiro einsteht.
+- **Jeder Pfad, ohne den Code auszuführen.** Sanitizer und Tests sehen die Pfade, die laufen; koichiro folgt jedem Pfad durch Schleifen, frühe Returns, `goto`-Aufräumleitern und C++-Exceptions.
 - **Deterministisch, mit angegebenem Umfang.** Dieselbe Eingabe ergibt dieselbe Ausgabe, und jedes Ergebnis nennt die ausgeführten Prüfungen, die Verträge, auf denen es beruht, und jedes `@unsafe`, das einen Befund unterdrückt hat.
 - **Schrittweise einführbar.** Jede Prüfung wird einzeln aktiviert, pro Datei, Funktion oder Block, sodass bestehender Code nicht zu einer roten Wand wird.
 
@@ -57,24 +59,24 @@ Der [MCP-Server](mcp/README.md) gibt einem Agenten den Prüfer und das Material,
 
 | | was der Agent bekommt |
 |---|---|
-| `check_memory_safety` | die Befunde von kenbi mit einer Zusammenfassung, die angibt, welche Prüfungen auf welchen Funktionen liefen, sodass „keine Befunde“ nie als „sicher“ gelesen wird |
+| `check_memory_safety` | die Befunde von koichiro mit einer Zusammenfassung, die angibt, welche Prüfungen auf welchen Funktionen liefen, sodass „keine Befunde“ nie als „sicher“ gelesen wird |
 | `explain_finding` | zu einem Befundcode oder einer CWE-Nummer: was ihn auslöst, warum eine halbe Korrektur weiter scheitert, und die Korrektur mit dem Vertrag, den sie deklariert |
 | `check_configured_safety` | für Regeln, die keine Speichersicherheit sind (`// @verify(profile)`, `--safety`): ob eine Funktion und alles, was sie aufruft, frei von dem bleibt, was ihr Profil verbietet — Heap-Allokation, Rekursion, Blockieren — und worauf jedes Ergebnis beruht |
-| `kenbi://annotations` | die Annotationsreferenz |
-| `kenbi://patterns` | sichere C/C++-Formen, die kenbi akzeptiert, neben den unsicheren, die es ablehnt |
+| `koichiro://annotations` | die Annotationsreferenz |
+| `koichiro://patterns` | sichere C/C++-Formen, die koichiro akzeptiert, neben den unsicheren, die es ablehnt |
 
-Die Schleife lautet schreiben → prüfen → erklären → korrigieren → erneut prüfen, und kenbi, nicht das Modell, entscheidet, wann sie fertig ist. Der Server weist den Agenten außerdem an, in Kommentaren nicht zu wiederholen, was eine Annotation bereits sagt: Die Annotation wird geprüft, ein Kommentar nicht.
+Die Schleife lautet schreiben → prüfen → erklären → korrigieren → erneut prüfen, und koichiro, nicht das Modell, entscheidet, wann sie fertig ist. Der Server weist den Agenten außerdem an, in Kommentaren nicht zu wiederholen, was eine Annotation bereits sagt: Die Annotation wird geprüft, ein Kommentar nicht.
 
-Die Schleife an [`demo/quickstart.c`](demo/quickstart.c), mit den tatsächlichen Antworten des Servers (auf jede Zusammenfassung folgt das vollständige JSON-Dokument von kenbi, hier weggelassen):
+Die Schleife an [`demo/quickstart.c`](demo/quickstart.c), mit den tatsächlichen Antworten des Servers (auf jede Zusammenfassung folgt das vollständige JSON-Dokument von koichiro, hier weggelassen):
 
 1. Der Agent schreibt `dup_name` und ruft `check_memory_safety` auf:
 
    ```text
-   kenbi: 1 error(s), 0 warning(s) across 1 file(s):
+   koichiro: 1 error(s), 0 warning(s) across 1 file(s):
      demo/quickstart.c:8: error: leak: 'app::buf' allocated here is never freed or moved [LEAK]
 
    Scope — the result covers only this:
-     - ownership, lifetime and null (`@kenbi`, or a file with no marker): checked in every function
+     - ownership, lifetime and null (`@koichiro`, or a file with no marker): checked in every function
      - NOT checked anywhere: bounds (`@spatial`); locks (`@threadsafe`); initialisation (`@initcheck`); tagged unions (`@typecheck`); references into managed storage (`@refcheck`)
      - verified (nothing taken on trust): 0 of 1 adopted memory-relevant functions
      - code the preprocessor excluded under these flags was not analysed
@@ -90,7 +92,7 @@ Die Schleife an [`demo/quickstart.c`](demo/quickstart.c), mit den tatsächlichen
    ## B — why a half-fix stays RED           …
    ## C — the fix (GREEN)
    ```c
-   // @kenbi
+   // @koichiro
    #include <stdlib.h>
 
    void CWE401_Memory_Leak__branch_early_return_02_fixed(int c)
@@ -108,10 +110,10 @@ Die Schleife an [`demo/quickstart.c`](demo/quickstart.c), mit den tatsächlichen
 3. Er gibt `p` beim frühen Return frei (`if (p[0] == '\0') { free(p); return NULL; }`) und prüft erneut:
 
    ```text
-   kenbi: no findings in 1 file(s) from the checks that ran. This is not a statement about anything outside the scope below.
+   koichiro: no findings in 1 file(s) from the checks that ran. This is not a statement about anything outside the scope below.
 
    Scope — the result covers only this:
-     - ownership, lifetime and null (`@kenbi`, or a file with no marker): checked in every function
+     - ownership, lifetime and null (`@koichiro`, or a file with no marker): checked in every function
      - NOT checked anywhere: bounds (`@spatial`); locks (`@threadsafe`); initialisation (`@initcheck`); tagged unions (`@typecheck`); references into managed storage (`@refcheck`)
      - verified (nothing taken on trust): 1 of 1 adopted memory-relevant functions
      - code the preprocessor excluded under these flags was not analysed
@@ -127,7 +129,7 @@ Jede Prüfung wird einzeln aktiviert:
 
 | Achse | Opt-in | was geprüft wird |
 |---|---|---|
-| Besitz / Lebensdauer | `@kenbi` (oder eine Datei ohne Marker) | Use-after-Free, Double-Free, Lecks an jedem Ausgang, Use-after-Move, falscher Deallocator, hängende Rückgaben, Borrow- und Arena-Lebensdauern, deklarierte Verträge gegen Funktionsrümpfe, C++-RAII-Eigentümer, Smart Pointer und Exception-Pfade |
+| Besitz / Lebensdauer | `@koichiro` (oder eine Datei ohne Marker) | Use-after-Free, Double-Free, Lecks an jedem Ausgang, Use-after-Move, falscher Deallocator, hängende Rückgaben, Borrow- und Arena-Lebensdauern, deklarierte Verträge gegen Funktionsrümpfe, C++-RAII-Eigentümer, Smart Pointer und Exception-Pfade |
 | Null | immer, mit `@nullable` / `@nonnull` | Dereferenzierung eines möglicherweise oder bekanntermaßen nullen Zeigers, mit flusssensitiver Verengung |
 | Grenzen | `@spatial` | ein nicht vertrauenswürdiger Index oder eine Größe, die einen Puffer erreicht, benötigt eine vorhandene, ausreichende, überlaufsichere Grenzprüfung; `@counted_by` und deklarierte Datenstruktur-Invarianten (`@invariant` / `@maintains`) |
 | Initialisierung | `@initcheck` | eine lokale Variable, die gelesen wird, bevor sie auf jedem Pfad zugewiesen wurde |
@@ -139,29 +141,29 @@ Jede Prüfung wird einzeln aktiviert:
 
 Ein Marker über einer Funktion gilt für diese Funktion; einer, unter dem innerhalb weniger Zeilen
 keine Funktion folgt, gilt für die ganze Datei. Um die ganze Datei abzudecken, egal wo der Marker
-steht, `file` anhängen: `// @kenbi file`, `// @spatial file`, `// @refcheck file`.
+steht, `file` anhängen: `// @koichiro file`, `// @spatial file`, `// @refcheck file`.
 
 Ein libclang-Frontend überführt echtes C / C++ (liest `compile_commands.json`) in eine
 Typestate-Engine. Schleifen werden bis zu einem beschränkten Fixpunkt analysiert,
 vorwärtsgerichtete `goto`-Aufräumleitern, `break` / `continue` und `try` / `catch` werden
-modelliert, und was kenbi nicht modellieren kann, wird gemeldet statt übersprungen. Die Ausgabe
+modelliert, und was koichiro nicht modellieren kann, wird gemeldet statt übersprungen. Die Ausgabe
 ist Text oder `--format=json`.
 
 ## Schnellstart
 
 Mit einem fertigen Binary — für Linux (x86-64), macOS (Apple Silicon) oder Windows (x86-64), von der
-[Release-Seite](https://github.com/puffball1567/kenbi/releases):
+[Release-Seite](https://github.com/puffball1567/koichiro/releases):
 
 ```sh
 # Debian / Ubuntu; for other systems see "libclang je Betriebssystem installieren" below.
 sudo apt-get install libclang1-14 libclang-common-14-dev
-tar xzf kenbi-<version>-linux-x86_64.tar.gz
-./kenbi-<version>-linux-x86_64/kenbi --version      # prints the libclang it found
-./kenbi-<version>-linux-x86_64/kenbi path/to/file.c
+tar xzf koichiro-<version>-linux-x86_64.tar.gz
+./koichiro-<version>-linux-x86_64/koichiro --version      # prints the libclang it found
+./koichiro-<version>-linux-x86_64/koichiro path/to/file.c
 ```
 
-Das Archiv enthält das Programm `kenbi`, das Vertragspaket für die C-Bibliothek und die Lizenzen;
-es kann an beliebiger Stelle liegen. libclang ist nicht enthalten — kenbi verwendet die des Systems.
+Das Archiv enthält das Programm `koichiro`, das Vertragspaket für die C-Bibliothek und die Lizenzen;
+es kann an beliebiger Stelle liegen. libclang ist nicht enthalten — koichiro verwendet die des Systems.
 
 Das Linux-Binary benötigt glibc 2.35 oder neuer (Ubuntu 22.04, Debian 12). Für ältere Systeme, für
 macOS auf Intel und für Linux auf arm64 gibt es kein fertiges Binary: bitte aus dem Quelltext bauen.
@@ -174,16 +176,16 @@ Aus dem Quelltext:
 ```sh
 # Nim 2.2 or later: https://nim-lang.org/install.html
 sudo apt-get install libclang1-14 libclang-common-14-dev
-git clone https://github.com/puffball1567/kenbi
-cd kenbi
+git clone https://github.com/puffball1567/koichiro
+cd koichiro
 nimble build -d:release
-./kenbi demo/quickstart.c
+./koichiro demo/quickstart.c
 ```
 
 ## Voraussetzungen
 
 - **libclang** 14 bis 20: nur die gemeinsame Bibliothek (`.so` / `.dylib` / `.dll`), die beim Start
-  von kenbi geladen wird. Die `clang-c`-Header werden nicht gebraucht.
+  von koichiro geladen wird. Die `clang-c`-Header werden nicht gebraucht.
 - **die eingebauten Header von clang** (`stddef.h`, `stdarg.h`, …), die libclang braucht, um eine
   Datei zu parsen, die einen davon einbindet. Die meisten clang/LLVM-Pakete liefern sie mit der
   Bibliothek; unter Debian und Ubuntu sind sie das eigene Paket `libclang-common-N-dev`.
@@ -192,34 +194,34 @@ nimble build -d:release
 
 ### Welche libclang geladen wird
 
-kenbi sucht libclang unter den Namen und an den Orten, die die Pakete des Systems verwenden:
+koichiro sucht libclang unter den Namen und an den Orten, die die Pakete des Systems verwenden:
 `libclang.so` und `libclang-13..20.so` unter Linux; Homebrews LLVM, die Xcode Command Line Tools und
 Xcode unter macOS; den `PATH` und `C:\Program Files\LLVM\bin` unter Windows. Um selbst eine zu
-benennen, wird `KENBI_LIBCLANG` auf den Pfad der Bibliothek gesetzt:
+benennen, wird `KOICHIRO_LIBCLANG` auf den Pfad der Bibliothek gesetzt:
 
 ```sh
-KENBI_LIBCLANG=/usr/lib/llvm-18/lib/libclang.so.1 kenbi file.c
+KOICHIRO_LIBCLANG=/usr/lib/llvm-18/lib/libclang.so.1 koichiro file.c
 ```
 
-`kenbi --version` gibt die geladene libclang aus; lässt sich keine laden, nennt kenbi, was es
+`koichiro --version` gibt die geladene libclang aus; lässt sich keine laden, nennt koichiro, was es
 versucht hat, und endet. Die eingebauten Header stammen aus dem Verzeichnis `lib/clang/<version>`
 neben der geladenen Bibliothek, sofern die Compile-Zeile kein eigenes `-resource-dir` hat.
-(`-d:kenbiLibclang=...` beim Bauen legt weiterhin die Vorgabe eines Builds fest.)
+(`-d:koichiroLibclang=...` beim Bauen legt weiterhin die Vorgabe eines Builds fest.)
 
 ## Bauen und Testen
 
 ```sh
-nimble build          # produces ./kenbi
+nimble build          # produces ./koichiro
 nimble test           # mini-format engine suite (no libclang needed)
 nimble testc          # libclang suite on real C / C++  (needs libclang)
 nimble testsafety     # --safety suites (needs libclang and python3)
 nimble testall        # everything
 
 # or directly:
-nim c -d:release -o:kenbi src/kenbi.nim
-./kenbi path/to/file.c
-./kenbi path/to/file.cpp
-./kenbi tests/t01_double_free.mc       # mini-format
+nim c -d:release -o:koichiro src/koichiro.nim
+./koichiro path/to/file.c
+./koichiro path/to/file.cpp
+./koichiro tests/t01_double_free.mc       # mini-format
 ```
 
 ### libclang je Betriebssystem installieren
@@ -229,7 +231,7 @@ nim c -d:release -o:kenbi src/kenbi.nim
 sudo apt-get install libclang1-14 libclang-common-14-dev
 # libclang1-14 is the library; libclang-common-14-dev holds clang's builtin headers
 # (stddef.h, stdarg.h, ...). Without them every file that includes one fails to parse, and
-# kenbi reports it unanalysed (exit 2). Any version from 14 to 20 will do.
+# koichiro reports it unanalysed (exit 2). Any version from 14 to 20 will do.
 ```
 
 **Fedora / RHEL**
@@ -246,7 +248,7 @@ sudo pacman -S clang                      # /usr/lib/libclang.so
 ```sh
 brew install llvm                         # found in its usual place
 # A binary downloaded with a browser is quarantined; clear the mark once:
-xattr -d com.apple.quarantine ./kenbi
+xattr -d com.apple.quarantine ./koichiro
 ```
 
 **Windows**
@@ -254,20 +256,20 @@ xattr -d com.apple.quarantine ./kenbi
 :: Install LLVM from https://releases.llvm.org (C:\Program Files\LLVM is found by itself).
 :: With the C++ standard library of Visual Studio 2022, use LLVM 19 or later: its headers
 :: refuse an older clang.
-kenbi.exe --version
+koichiro.exe --version
 ```
 
 ## Verwendung
 
 ```
-kenbi [--format=text|json|sarif] [--compile-commands=PATH] [--project[=PATH]]
+koichiro [--format=text|json|sarif] [--compile-commands=PATH] [--project[=PATH]]
       [--baseline=PATH | --write-baseline=PATH] [--emit-contracts]
       <file> [more...] [-- <extra clang args>]
-kenbi [--format=text|json] --safety=project.json
-kenbi --version
+koichiro [--format=text|json] --safety=project.json
+koichiro --version
 ```
 
-- `kenbi --version` gibt die Version von kenbi und die geladene libclang aus.
+- `koichiro --version` gibt die Version von koichiro und die geladene libclang aus.
 - `*.c *.cc *.cpp *.cxx` → libclang-Frontend (C oder C++ anhand der Endung).
 - `*.mc` → Mini-Format.
 - Für C/C++ stammen die Parse-Flags aus `compile_commands.json`: per
@@ -290,7 +292,7 @@ kenbi --version
 - `--write-baseline=PATH` hält die Befunde eines Laufs fest (und endet mit `0`); `--baseline=PATH`
   meldet danach nur die Befunde, die nicht in dieser Aufzeichnung stehen, und nur sie bestimmen
   den Exit-Code. Aufgezeichnete Befunde bleiben Befunde — die Ausgabe zählt sie und sagt das —,
-  stehen aber nicht im Weg, während kenbi oder eine neue Prüfung in Code eingeführt wird, der
+  stehen aber nicht im Weg, während koichiro oder eine neue Prüfung in Code eingeführt wird, der
   bereits welche hat. Abgeglichen wird nach Datei, Code und Meldung, nicht nach Zeile. In JSON
   erhält jeder Befund `baseline: "new" | "known"`, in SARIF `baselineState`.
 - `--safety=project.json` führt die konfigurierten Low-Level-Prüfungen aus, die unter
@@ -302,31 +304,31 @@ kenbi --version
 Den Ausgangspunkt einmal aufzeichnen und einchecken; danach scheitert jeder Lauf nur an Neuem:
 
 ```yaml
-- run: kenbi --format=sarif --baseline=kenbi-baseline.json --project > kenbi.sarif
+- run: koichiro --format=sarif --baseline=koichiro-baseline.json --project > koichiro.sarif
 - uses: github/codeql-action/upload-sarif@v3
   if: always()
   with:
-    sarif_file: kenbi.sarif
+    sarif_file: koichiro.sarif
 ```
 
-`kenbi --write-baseline=kenbi-baseline.json --project` erneut ausführen, sobald Befunde behoben
+`koichiro --write-baseline=koichiro-baseline.json --project` erneut ausführen, sobald Befunde behoben
 sind, damit die Aufzeichnung mit ihnen schrumpft.
 
 
 ## Opt-in: Datei, Funktion oder Block
 
-`@kenbi` markiert, was unter Disziplin steht — Befunde außerhalb davon werden verworfen, sodass
+`@koichiro` markiert, was unter Disziplin steht — Befunde außerhalb davon werden verworfen, sodass
 die Einführung schrittweise erfolgt und nie eine rote Wand entsteht. Der Marker bindet an das,
 worüber er steht:
 
 ```c
-// @kenbi                    ← at the top of a file: every function in it
-// @kenbi
+// @koichiro                    ← at the top of a file: every function in it
+// @koichiro
 void f(void) { … }           ← above a function: that function
 
 void huge(void) {            ← a function too large to clean up at once
   …                          ← neutral, as in any unadopted function
-  // @kenbi
+  // @koichiro
   {                          ← above a block or an if/for/while/switch: that statement
     char *p = malloc(8);     ← checked
   }
@@ -341,9 +343,9 @@ Funktionen eingerechnet.
 ## Verträge für eine Bibliothek ausliefern
 
 Ein Vertrags-Overlay ist eine Datei aus Kommentaren — es kann neben einer Bibliothek
-veröffentlicht oder von einem Nutzer für eine Bibliothek geschrieben werden, die nie von kenbi
+veröffentlicht oder von einem Nutzer für eine Bibliothek geschrieben werden, die nie von koichiro
 gehört hat. In beiden Fällen muss der Empfänger wissen, was es beschreibt, also sagt das Overlay
-es, und kenbi prüft, was es prüfen kann:
+es, und koichiro prüft, was es prüfen kann:
 
 ```c
 // @contracts_for ImageMagick { version: 7.1.2-27, requires: MAGICKCORE_QUANTUM_DEPTH=16 }
@@ -355,7 +357,7 @@ es, und kenbi prüft, was es prüfen kann:
   widerspricht, ist ein Fehler (`CONTRACT_PACKAGE_MISMATCH`) — diese Verträge wurden für einen
   anderen Build geschrieben, also gilt möglicherweise nicht, was sie versprechen. Eine Bedingung,
   die die Kompilierzeile nicht entscheidet, wird als *unverifiziert* gemeldet, nie als erfüllt.
-- `version:` wird als **deklariert** mitgeführt. kenbi kann die Version einer Bibliothek nicht aus
+- `version:` wird als **deklariert** mitgeführt. koichiro kann die Version einer Bibliothek nicht aus
   dem Quelltext lesen und gibt das auch nicht vor; der Bericht sagt „version declared, not verified".
 
 `--format=json` trägt das Ganze (`contractPackages` mit `versionDeclared`, `requires`,
@@ -370,7 +372,7 @@ Prüfer, ein Binding-Generator, das Frontend einer anderen Sprache) Aufrufer an 
 Bibliothek binden kann, ohne deren Kommentare erneut zu lesen:
 
 ```sh
-kenbi --emit-contracts --project=build/compile_commands.json > imagemagick.contracts.json
+koichiro --emit-contracts --project=build/compile_commands.json > imagemagick.contracts.json
 ```
 
 ```json
@@ -391,13 +393,13 @@ geprüft" lesbar sein:
 | `status` | was der Lauf festgestellt hat |
 |---|---|
 | `declared` | keine Implementierung hier (ein Prototyp oder ein von außen geschriebener Vertrag) — **nichts wurde verifiziert** |
-| `unchecked` | der Rumpf ist vorhanden, steht aber nicht unter `@kenbi`: kenbi hat ihn nicht geprüft |
-| `red` | der Rumpf steht unter `@kenbi` und widerspricht seinen Verträgen — verlassen Sie sich nicht darauf |
+| `unchecked` | der Rumpf ist vorhanden, steht aber nicht unter `@koichiro`: koichiro hat ihn nicht geprüft |
+| `red` | der Rumpf steht unter `@koichiro` und widerspricht seinen Verträgen — verlassen Sie sich nicht darauf |
 | `green` | geprüft und sauber, gestützt auf Vertrauen (ein nicht abgedeckter vertraglich deklarierter Callee oder ein `@unsafe`) |
 | `verified` | geprüft und sauber, ebenso seine gesamte vertragliche Hülle: kein Rest |
 
 Veröffentlichen ist keine Prüfung: Das Dokument wird ausgegeben, und der Exit-Code ist 0, selbst
-wenn der Code Befunde hat. Diese erhalten Sie mit einem gewöhnlichen `kenbi`-Lauf.
+wenn der Code Befunde hat. Diese erhalten Sie mit einem gewöhnlichen `koichiro`-Lauf.
 
 ## „GREEN" und „verified" sind unterschiedliche Antworten
 
@@ -408,22 +410,22 @@ Eine Annotation ist kein Beweis, und das Abdeckungsergebnis sagt das:
 | `GREEN (contracted)` | die Grenzen sind deklariert — sicher *unter der Voraussetzung* der Verträge, auf denen es beruht |
 | `verified` | auch seine gesamte vertragliche Abhängigkeitshülle ist abgedeckt: nichts wird auf Vertrauen angenommen |
 | `trusted frontier` | die nicht abgedeckten Callees, auf denen ein GREEN derzeit beruht — decken Sie diese ab, um sie zu schließen |
-| `@unsafe vouches` | die Stellen, an denen der Autor zugesichert hat, was kenbi nicht prüfen konnte |
+| `@unsafe vouches` | die Stellen, an denen der Autor zugesichert hat, was koichiro nicht prüfen konnte |
 
 `verified` ist eine echte Teilmenge von `GREEN`. Einen Vertrag auf einem nicht abgedeckten Callee
 zu deklarieren, verschiebt eine Funktion von RED nach GREEN und setzt diesen Callee auf die
 vertrauenswürdige Grenze; ein `@unsafe`, das tatsächlich einen Befund unterdrückt, hält die
 Funktion GREEN und dauerhaft außerhalb von `verified`, mit benannter Stelle. Eine Operation, die
-kenbi nicht verifizieren kann, kann also nie als verifiziert erscheinen, weil jemand sie annotiert
+koichiro nicht verifizieren kann, kann also nie als verifiziert erscheinen, weil jemand sie annotiert
 hat. All dies steht in `--format=json` (`green`, `verified`, `trustedFrontier`,
 `unsafeVouches` und pro Einstiegspunkt `flows` mit ihren `blockers`).
 
 ```sh
-kenbi --compile-commands=build/compile_commands.json src/img.c
-kenbi --project=build/compile_commands.json          # the whole project, one closure
-kenbi --emit-contracts src/*.c                       # publish the contract set instead
-kenbi --format=json src/*.c
-kenbi foo.cpp -- -Iinclude -DDEBUG
+koichiro --compile-commands=build/compile_commands.json src/img.c
+koichiro --project=build/compile_commands.json          # the whole project, one closure
+koichiro --emit-contracts src/*.c                       # publish the contract set instead
+koichiro --format=json src/*.c
+koichiro foo.cpp -- -Iinclude -DDEBUG
 ```
 
 Das JSON-Dokument ist `{ "version", "tool", "findings": [ { "file", "line",
@@ -431,7 +433,7 @@ Das JSON-Dokument ist `{ "version", "tool", "findings": [ { "file", "line",
 ist deterministisch. Lese-/Parse-Fehler erscheinen als `PARSE_ERROR`-Befunde.
 `scope` gibt für jede analysierte Datei an, welche Prüfungen auf welchen Funktionen liefen: für jede von
 `ownership`, `bounds`, `locks`, `initialisation` und `taggedUnions` einen `mode`, der `file` (alle Funktionen),
-`functions` (einige; die übrigen stehen in `unchecked`) oder `off` ist, dazu die mit `@kenbi` übernommenen Blöcke
+`functions` (einige; die übrigen stehen in `unchecked`) oder `off` ist, dazu die mit `@koichiro` übernommenen Blöcke
 in sonst nicht geprüften Funktionen. Eine Datei ohne Befunde ist nur innerhalb dieses Umfangs sauber; die
 Textausgabe zeigt ihn unter jeder Datei an.
 
@@ -505,7 +507,7 @@ Join-Merge analysiert, und ein Vorwärts-Goto aus einer Schleife / einem Switch 
 einem Aufräum-Label wird zugelassen. Ein *rückwärtsgerichtetes* Goto-Loop, ein
 Sprung zu einem verschachtelten Label oder ein berechnetes Goto bleibt abgelehnt
 (`UNSTRUCTURED_GOTO`) — solide durch Ablehnung. Das optionale Vokabular lässt Sie
-die strukturierte Bedeutung eines goto deklarieren, sodass kenbi es modelliert und
+die strukturierte Bedeutung eines goto deklarieren, sodass koichiro es modelliert und
 die Form gegenprüft:
 
 - `// @goto_noreturn` an einem Label markiert einen nicht zurückkehrenden Endpunkt
@@ -532,9 +534,9 @@ Maske —, sonst ist es `UNVALIDATED_INDEX` / `UNVALIDATED_SIZE`. Die Prüfung m
 abdecken (`INAPPROPRIATE_BOUND`, wenn sie vorhanden, aber zu locker ist), ein vorzeichenbehafteter
 Index braucht zusätzlich `i >= 0` (`INDEX_MAYBE_NEGATIVE`), und die Arithmetik des Guards darf
 nicht überlaufen: `i + 4 <= n` bei einem vorzeichenlosen `i` wird nicht angerechnet;
-`n >= 4 && i <= n - 4` schon. kenbi sucht die Prüfung auf dem Pfad; es entfernt nie eine.
+`n >= 4 && i <= n - 4` schon. koichiro sucht die Prüfung auf dem Pfad; es entfernt nie eine.
 
-kenbi liest einen Index oder eine Länge als Variable plus oder minus eine Konstante (`buf[i]`,
+koichiro liest einen Index oder eine Länge als Variable plus oder minus eine Konstante (`buf[i]`,
 `buf[i + 1]`, `buf[i++]`, `*(p + i)`), als Konstante oder als `x % K` / `x & K`. Alles andere – ein
 Produkt, ein Aufruf, zwei Variablen, ein verschachtelter Lesezugriff – lässt sich keiner Prüfung
 zuordnen und wird gemeldet: Legen Sie den Wert in einer Variablen ab und begrenzen Sie diese. Auch
@@ -546,12 +548,12 @@ durch eine Prüfung auf dem Pfad (`if (n >= 1)`) oder ein deklariertes `@invaria
   als Feld (`b->buf: b->cap`) oder als Ringpuffer-Maske (`b->mask + 1`).
 - `// @invariant(<field> <rel> <size>)` deklariert eine Datenstruktur-Invariante (zum Beispiel
   `parser->toknext <= num_tokens`). Das Feld ist dann geschützt: Jeder Schreibzugriff darauf
-  braucht `// @maintains(...)`, was kenbi verifiziert (`UNGUARDED_INVARIANT_WRITE`,
+  braucht `// @maintains(...)`, was koichiro verifiziert (`UNGUARDED_INVARIANT_WRITE`,
   `INVARIANT_NOT_MAINTAINED`), und ein durch das Feld begrenzter Index ist über die Relation
   abgedeckt.
 - `// @invariant(<param> >= <K>)` oder `// @invariant(<param> <rel> <param>)` über einer
   Funktion deklariert, was ihr Rumpf von ihren Parametern voraussetzt (`@invariant(n >= 2)`,
-  `@invariant(next <= num)`). kenbi prüft das an jedem Aufruf in `@spatial`-Code: Für die
+  `@invariant(next <= num)`). koichiro prüft das an jedem Aufruf in `@spatial`-Code: Für die
   Argumente muss gezeigt sein, dass sie es erfüllen – durch eine Prüfung auf dem Pfad, durch
   Konstanten oder durch die deklarierte Invariante des Aufrufers –, sonst ist der Aufruf
   `INVARIANT_NOT_MAINTAINED`.
@@ -604,7 +606,7 @@ durch eine Prüfung auf dem Pfad (`if (n >= 1)`) oder ein deklariertes `@invaria
 
 ### Referenzzählung (`@refcounted`)
 
-Wie Speicher verwaltet wird, entscheidet das Programm; kenbi prüft, ob die gewählte Disziplin
+Wie Speicher verwaltet wird, entscheidet das Programm; koichiro prüft, ob die gewählte Disziplin
 eingehalten wird. Ein Typ, dessen Objekte durch Referenzzählung geteilt werden, wird einmal
 neben dem Typ deklariert:
 
@@ -619,7 +621,7 @@ void buf_retain(Buf *b);        /* nimmt einen weiteren */
 void buf_release(Buf *b);       /* gibt einen zurück; gibt bei null frei */
 ```
 
-Jeder Halter eines Zeigers besitzt einen *Anteil*. kenbi verfolgt auf jedem Pfad jeder Funktion
+Jeder Halter eines Zeigers besitzt einen *Anteil*. koichiro verfolgt auf jedem Pfad jeder Funktion
 die Anteile, die diese Funktion hält:
 
 - Ein Anteil wird durch die Retain-Funktion genommen, durch das Empfangen des Ergebnisses einer
@@ -642,7 +644,7 @@ die Anteile, die diese Funktion hält:
   Den Speicher freizugeben, in dem ein Zeiger liegt — `free(h)`, während `h->buf` noch gesetzt
   ist —, verliert den Anteil auf dieselbe Weise und ist `COUNT_LEAK`: zuerst jeden Zeiger
   freigeben. Die Elemente eines Arrays oder einer Tabelle gelten als freigegeben, wenn eine
-  Schleife sie einzeln freigegeben hat; kenbi prüft nicht, ob die Schleife jedes Element erreicht.
+  Schleife sie einzeln freigegeben hat; koichiro prüft nicht, ob die Schleife jedes Element erreicht.
 - Die Retain- und die Release-Funktion werden gegen die Deklaration geprüft: genau ein
   Inkrement (`COUNT_RETAIN_MISMATCH`), genau ein Dekrement, und das Objekt wird genau dort
   freigegeben, wo der dekrementierte Zähler als null erkannt ist (`COUNT_RELEASE_MISMATCH`).
@@ -671,18 +673,18 @@ die Anteile, die diese Funktion hält:
 ### C++
 
 `// @raii` (oder `// @raii(Name)`) markiert eine Klasse, deren Destruktor freigibt, was sie
-besitzt, und kenbi prüft, dass der Destruktor das tut. Eine solche Klasse ohne eigene
+besitzt, und koichiro prüft, dass der Destruktor das tut. Eine solche Klasse ohne eigene
 Kopieroperationen zu kopieren, ist `MISSING_COPY_CONTROL`, und ein `operator=`, der freigibt,
 bevor er seine Quelle liest, ist `SELF_ASSIGN_UNSAFE`. Ein abgeleitetes Objekt über eine Basisklasse ohne virtuellen
 Destruktor mit `delete` freizugeben, ist `DELETE_NONVIRTUAL_BASE`. `std::unique_ptr` / `std::shared_ptr`,
 `std::move`, `.get()` / `.release()` / `.reset()`, Lambdas und Exception-Pfade
 (`LEAK_ON_THROW`, `try` / `catch`, `noexcept` / `// @nothrow`) werden modelliert. Die vollständige
-Referenz stellt der MCP-Server als `kenbi://annotations` bereit ([Quelle](mcp/src/annotations.ts)).
+Referenz stellt der MCP-Server als `koichiro://annotations` bereit ([Quelle](mcp/src/annotations.ts)).
 
 ### Nicht-lokale Sprünge (`setjmp` / `longjmp`)
 
 `longjmp` verlässt eine Funktion, ohne irgendetwas danach auszuführen: keinen Aufräumcode und in
-C++ keine Destruktoren. kenbi behandelt einen Aufruf von `longjmp` / `siglongjmp` als einen solchen
+C++ keine Destruktoren. koichiro behandelt einen Aufruf von `longjmp` / `siglongjmp` als einen solchen
 Ausgang und einen Aufruf einer mit `// @longjmps` deklarierten Funktion als möglichen:
 
 - ein dort noch gehaltener roher Eigentümer ist `LEAK_ON_LONGJMP`;
@@ -700,7 +702,7 @@ Ein `if` oder `switch`, dessen gesamte Bedingung ein setjmp ist, ist der Landepu
 nach `b`: `if (setjmp(b))`, `!setjmp(b)`, `setjmp(b) == 0` / `!= 0` oder `switch (setjmp(b))`,
 wobei case 0 die erste Rückkehr ist und die übrigen Fälle die Landepunkte eines Sprungs sind. Er
 darf in beliebiger Tiefe der Funktion stehen. Jeder Aufruf, der nach `b` springen kann, ist ein
-Pfad in den Code, in dem er landet, und kenbi analysiert diesen Code und was ihm folgt von all
+Pfad in den Code, in dem er landet, und koichiro analysiert diesen Code und was ihm folgt von all
 diesen Pfaden aus: Eine Freigabe, die auf einem davon nicht passt, wird gemeldet wie auf jedem
 anderen Pfad, etwa ein `DOUBLE_FREE`, wenn der Sprung erst nach der Freigabe erfolgt. Ein Sprung
 kehrt zu einem setjmp zurück, der vor ihm ausgeführt wurde: weiter vorn im Quelltext oder weiter
@@ -744,7 +746,7 @@ Lock-gehalten-Typestate-Durchlauf **verifiziert**, default-red:
   deklarierter indirekter Aufruf unter einem Lock ist `UNDECLARED_INDIRECT_CALL`, eine Zuweisung
   außerhalb der Menge `UNDECLARED_FN_TARGET`.
 
-Außerhalb eines `@threadsafe`-Bereichs parst kenbi sie und gibt sie mit `severity: "advisory"`
+Außerhalb eines `@threadsafe`-Bereichs parst koichiro sie und gibt sie mit `severity: "advisory"`
 aus (`GUARDED_BY`, `REQUIRES_LOCK`, `ACQUIRES`, `RELEASES`, `LOCK_ORDER`);
 **Advisory-Befunde blockieren niemals den Build** — sie sind Direktiven für einen
 KI-/menschlichen Prüfer. `// @llm <freeform>` → `LLM_REVIEW` ist eine Freitext-Anweisung, die
@@ -763,7 +765,7 @@ use <var> | free <var> | move <var> | if / else / endif
 Deterministisch (`error` / `warning`): `DOUBLE_FREE`, `USE_AFTER_FREE`,
 `USE_AFTER_MOVE`, `LEAK`, `FREE_INTERIOR`, `MOVE_INTERIOR`, `FREE_AFTER_MOVE`,
 `MOVE_AFTER_FREE`, `DOUBLE_MOVE`, `WRONG_DEALLOCATOR`, `NULL_DEREF` (eines möglicherweise
-nullen Zeigers und — gesondert ausgewiesen — eines Zeigers, von dem kenbi weiß, dass er null IST:
+nullen Zeigers und — gesondert ausgewiesen — eines Zeigers, von dem koichiro weiß, dass er null IST:
 `free(p); p = NULL; *p`, oder ein Lesen nach einer Freigabe, die als NULL-zurückgebend deklariert
 ist), `CONTRACT_NOT_HONORED`, `UNUSED_MUST_USE`, `DANGLING_RETURN` (Rückgabe eines Zeigers in
 eine lokale Variable / eines freigegebenen Zeigers), `BORROW_FREED` (ein `@borrows` /
@@ -771,7 +773,7 @@ Arena-Objekt einzeln freigegeben), `BORROW_OUTLIVES_OWNER` (Verwendung, nachdem 
 die Arena weg ist), `UNCONTRACTED_ESCAPE` / `UNCONTRACTED_RELEASE` (ein besessener Zeiger
 überschreitet eine Callee- / Freigabe-Grenze, die keinen Besitzvertrag deklariert — die
 default-red-Disziplin), `UNSTRUCTURED_GOTO` (ein rückwärtsgerichtetes / verschachteltes /
-berechnetes goto, das kenbi zu modellieren ablehnt), `LOOP_FIXPOINT_LIMIT` (eine Schleife, deren
+berechnetes goto, das koichiro zu modellieren ablehnt), `LOOP_FIXPOINT_LIMIT` (eine Schleife, deren
 Analyse innerhalb ihres Iterationslimits nicht konvergiert, abgelehnt statt aus einer
 unvollständigen Sicht beurteilt),
 `LEAK_ON_THROW` (C++: ein roher Eigentümer, der noch gehalten wird, wo ein Callee ohne
@@ -783,7 +785,7 @@ C++ ein Objekt mit nicht-trivialem Destruktor, das noch im Gültigkeitsbereich i
 `longjmp`en kann; eine Funktion, die einen longjmp erreichen kann, ohne `@longjmps` zu deklarieren),
 `UNKNOWN_LONGJMP_TARGET` / `LONGJMP_TARGET_MISMATCH` (ein Sprung mit undeklariertem oder nicht
 dem deklarierten jmp_buf), `SETJMP_CLOBBERED` (eine nicht-volatile lokale Variable, gelesen wo ein
-longjmp landet), `UNSUPPORTED_SETJMP` (ein `setjmp` in einer Form, die kenbi nicht modelliert),
+longjmp landet), `UNSUPPORTED_SETJMP` (ein `setjmp` in einer Form, die koichiro nicht modelliert),
 `FINALLY_BYPASSED` (ein besitzender Ausgang umgeht einen deklarierten `@goto_finally`-Trichter),
 `BORROW_ESCAPES` (der Rumpf speichert einen `@borrows`-Zeiger oder übergibt ihn an eine Funktion,
 die das könnte),
@@ -799,7 +801,7 @@ Argument erreicht oder den der Rumpf behält),
 keine Übernahme deklariert), `REALLOC_UNVERIFIED` / `REALLOC_SELF_REASSIGN` (ein `realloc`, dessen
 Ergebnis vor der Verwendung nicht geklärt ist oder dessen einziges Handle überschrieben wird),
 `MISSING_COPY_CONTROL` / `SELF_ASSIGN_UNSAFE` / `DELETE_NONVIRTUAL_BASE` (C++), `UNSUPPORTED_CONSTRUCT` (eine Allokation oder
-Freigabe in einem Konstrukt, das kenbi nicht modelliert, abgelehnt statt verworfen), sowie die
+Freigabe in einem Konstrukt, das koichiro nicht modelliert, abgelehnt statt verworfen), sowie die
 Hygieneprüfungen `UNKNOWN_RESOURCE` / `STALE_UNSAFE`. Unter den Opt-in-Achsen:
 `UNVALIDATED_INDEX`, `UNVALIDATED_SIZE`, `INAPPROPRIATE_BOUND`, `INDEX_MAYBE_NEGATIVE`,
 `UNGUARDED_INVARIANT_WRITE`, `INVARIANT_NOT_MAINTAINED` (`@spatial`), `USE_OF_UNINITIALIZED`
@@ -814,15 +816,15 @@ jedem Funktionsausgang geprüft.
 
 Advisory (`advisory`-Schweregrad, blockiert nie — für die Prüfschicht): `GUARDED_BY`,
 `REQUIRES_LOCK`, `ACQUIRES`, `RELEASES`, `LOCK_ORDER`, `LOCK_ORDER_CONFLICT`,
-`LLM_REVIEW`, `ESCAPE_UNCHECKED` (Besitz, der in ein Feld gespeichert wird, das kenbi nicht
+`LLM_REVIEW`, `ESCAPE_UNCHECKED` (Besitz, der in ein Feld gespeichert wird, das koichiro nicht
 verfolgt — die Grenze wird sichtbar gemacht, nicht stillschweigend verworfen),
 `POSSIBLE_DOUBLE_FREE` / `POSSIBLE_USE_AFTER_FREE` (ein unvertraglicher Callee, dessen sichtbarer
 Rumpf das Argument freigibt — ein Hinweis, bis `@frees` deklariert wird, was es bestätigt),
 `CONTRACT_UNBOUND` (ein Vertrag, der einen Parameter benennt, den die Signatur nicht hat) und
-`UNKNOWN_VAR` (kenbi hat an dieser Stelle keinen Ursprung für ein Handle erfasst, daher wird dort
-nichts geprüft — ein Stolperdraht für kenbis eigene Buchführung, nie eine Aussage über den Code).
+`UNKNOWN_VAR` (koichiro hat an dieser Stelle keinen Ursprung für ein Handle erfasst, daher wird dort
+nichts geprüft — ein Stolperdraht für koichiros eigene Buchführung, nie eine Aussage über den Code).
 
-## Demonstriert: `unsafe` in Rust → verifiziert, ohne `@unsafe`, in kenbi
+## Demonstriert: `unsafe` in Rust → verifiziert, ohne `@unsafe`, in koichiro
 
 Eine doppelt verkettete Liste mit Rückverweisen (`prev` *und* `next`) benötigt
 `unsafe`-Rohzeiger in sicherem Rust (oder `Rc<RefCell<…>>`/`Weak`, was zur
@@ -830,11 +832,11 @@ Eine doppelt verkettete Liste mit Rückverweisen (`prev` *und* `next`) benötigt
 der Verkettung nicht ausdrücken — die std-`LinkedList` selbst ist mit `unsafe`
 gebaut.
 
-Dieselbe Struktur unter kenbis `@arena`-Disziplin ([`demo/dll.c`](demo/dll.c))
+Dieselbe Struktur unter koichiros `@arena`-Disziplin ([`demo/dll.c`](demo/dll.c))
 verifiziert **speichersicher ohne `@unsafe`**:
 
 ```
-$ kenbi demo/dll.c
+$ koichiro demo/dll.c
 demo/dll.c: ok — no findings from the checks that ran
   checked: ownership; not checked: bounds, locks, initialisation, tagged unions
 ```
@@ -843,14 +845,14 @@ Jeder Knoten lebt in der Arena, die zyklischen `prev`/`next`-Zeiger teilen die
 Lebensdauer der Arena, kein Knoten wird einzeln freigegeben, und nichts wird nach
 der Zerstörung der Region verwendet — alles statisch geprüft, auf allen Pfaden. Wo
 sicheres Rust `unsafe` erzwingt, um die zyklischen Verweise *auszudrücken*,
-*verifiziert* kenbi sie unter einer deklarierten, geprüften Disziplin.
+*verifiziert* koichiro sie unter einer deklarierten, geprüften Disziplin.
 
 **Ehrlicher Geltungsbereich.** Dies ist Speichersicherheit (kein Use-after-Free /
 Double-Free / Leck / Use-after-Region-Free / Einzel-Free) unter der *deklarierten*
 `@arena`-Disziplin — **nicht** Rusts volle Garantie: sie erzwingt weder
 Aliasing-XOR-Mutation (`&mut`) noch Datenrennen-Freiheit, und die Arena tauscht
 Speicher (die gesamte Region wird auf einmal freigegeben) gegen die Einfachheit
-ein. Die Behauptung ist eng und real: kenbi kann eine *Disziplin beherbergen*
+ein. Die Behauptung ist eng und real: koichiro kann eine *Disziplin beherbergen*
 (Region-Besitz), unter der dieses Muster statisch prüfbar ist, wo eine Sprache mit
 einem einzigen Modell auf `unsafe` herabsteigen muss. Vergleiche
 [`demo/vec.c`](demo/vec.c) (ein `Vec<i32>`-Äquivalent): manuelles `malloc`,
@@ -878,13 +880,13 @@ Freigabe bleibt RED.
 
 Die Paare auf ImageMagick zu deklarieren, ERHÖHT die Zahl (689 → 729 über die 95 Dateien), was
 die Hülle ist, die sich nach außen ausdehnt, und keine Regression: Ein Aufruf
-`DestroyKernelInfo(kernel)` war vorher eine unvertragliche Grenze — kenbi konnte nicht sehen, dass
+`DestroyKernelInfo(kernel)` war vorher eine unvertragliche Grenze — koichiro konnte nicht sehen, dass
 dort eine Freigabe stattfand, also wurde nichts, was hindurchging, geprüft — und ist jetzt eine
 Freigabe, die es prüft, was wiederum die Frage aufwirft, wem das Objekt gehört. Es fand auch ein
 echtes Leck: `OrderedDitherImage` (threshold.c) kehrt bei einem Fehlschlag von
 `SetImageStorageClass` ohne das `DestroyThresholdMap` zurück, das jeder andere Ausgang ausführt.
 
-*Gemessen im September 2026 an ImageMagick 7.1.2-27 mit dem damaligen Stand von kenbi; spätere Versionen von kenbi melden andere Gesamtzahlen.*
+*Gemessen im September 2026 an ImageMagick 7.1.2-27 mit dem damaligen Stand von koichiro; spätere Versionen von koichiro melden andere Gesamtzahlen.*
 
 ## Code mit Verträgen versehen, den Sie nicht bearbeiten dürfen
 
@@ -914,7 +916,7 @@ sichere Richtung, mit einer `CONTRACT_UNBOUND`-Advisory, die den Grund nennt.
 
 Auf ImageMagicks MagickCore (95 Dateien, seine eigene Kompilierzeile) senken zehn
 `borrows`-Deklarationen in
-[`demo/imagemagick/kenbi_magick_api.h`](demo/imagemagick/kenbi_magick_api.h) die Befunde von 657
+[`demo/imagemagick/koichiro_magick_api.h`](demo/imagemagick/koichiro_magick_api.h) die Befunde von 657
 auf 626 und `UNCONTRACTED_ESCAPE` von 249 auf 216 — und bringen zwei neue `LEAK`s zum Vorschein,
 was der Mechanismus bei der Arbeit ist: Eine deklarierte Grenze ist eine entscheidbare. Für eine
 *Factory* ist `@allocator` vorzuziehen — den Namen in die `alloc:`-Liste einer Familie
@@ -922,13 +924,13 @@ aufzunehmen, benennt auch die Ressource und ihren Deallocator, sodass auch Lecks
 `WRONG_DEALLOCATOR` geprüft werden (das allein beseitigte 16 der 26 unvertraglichen Freigaben in
 xml-tree.c).
 
-*Gemessen im September 2026 an ImageMagick 7.1.2-27 mit dem damaligen Stand von kenbi; spätere Versionen von kenbi melden andere Gesamtzahlen.*
+*Gemessen im September 2026 an ImageMagick 7.1.2-27 mit dem damaligen Stand von koichiro; spätere Versionen von koichiro melden andere Gesamtzahlen.*
 
 ## Intrusive Listen: das Glied deklarieren, das Leeren deklarieren
 
 Die andere C-Liste — Knoten auf dem Heap, über ein Feld verkettet, einzeln freigegeben — ist
-keine Arena, und hier zeigt sich kenbis Ressourcenmodell pro Allokationsstelle. Jeder Knoten
-stammt aus einem einzigen `malloc`, also sah kenbi eine Ressource, wo das Programm eine Kette von
+keine Arena, und hier zeigt sich koichiros Ressourcenmodell pro Allokationsstelle. Jeder Knoten
+stammt aus einem einzigen `malloc`, also sah koichiro eine Ressource, wo das Programm eine Kette von
 Objekten hat: Eine Freigabe in einem Durchlauf las sich als Freigabe „der" Ressource und der
 nächste Schritt als Use-after-Free.
 
@@ -943,9 +945,9 @@ for (cur = head; cur != NULL; cur = nxt) { nxt = cur->next; free(cur); }
 ```
 
 `link:` sagt, dass die Ressource ein KNOTEN einer über dieses Feld verketteten Sammlung ist,
-sodass ein Durchlaufschritt ein weiteres Element ist statt eines Zeigers, den kenbi nicht
+sodass ein Durchlaufschritt ein weiteres Element ist statt eines Zeigers, den koichiro nicht
 zuordnen kann, und eine Freigabe im Durchlauf ein ELEMENT entfernt. `@drains(head)` sagt, dass
-eine Schleife jedes Element freigibt — und kenbi prüft das: Eine Schleife, die nichts freigibt,
+eine Schleife jedes Element freigibt — und koichiro prüft das: Eine Schleife, die nichts freigibt,
 ist `CONTRACT_NOT_HONORED`, eine Sammlung, die nichts leert, ist ein `LEAK`,
 `free(cur); cur = cur->next;` ist ein `USE_AFTER_FREE`, einen Cursor zweimal freizugeben, bevor er
 weiterrückt, ist ein `DOUBLE_FREE`, und jeder Cursor hängt, sobald die Sammlung geleert ist.
@@ -954,22 +956,22 @@ weiterrückt, ist ein `DOUBLE_FREE`, und jeder Cursor hängt, sobald die Sammlun
 verifiziert sauber:
 
 ```
-$ kenbi demo/list.c
+$ koichiro demo/list.c
 demo/list.c: ok — no findings from the checks that ran
   checked: ownership; not checked: bounds, locks, initialisation, tagged unions
 ```
 
-Die TYP-Form erreicht Code, den kenbi nicht bearbeiten kann. ImageMagicks Cluster-Liste wird in
+Die TYP-Form erreicht Code, den koichiro nicht bearbeiten kann. ImageMagicks Cluster-Liste wird in
 neun Funktionen von `MagickCore/segment.c` durchlaufen; eine einzige reine Kommentarzeile in einem
 zwangsweise eingebundenen Overlay
-([`demo/imagemagick/kenbi_magick_lists.h`](demo/imagemagick/kenbi_magick_lists.h)) bringt diese
+([`demo/imagemagick/koichiro_magick_lists.h`](demo/imagemagick/koichiro_magick_lists.h)) bringt diese
 Datei von 83 auf 14 Befunde, wobei alle 54 `USE_AFTER_FREE` und 4 `DOUBLE_FREE` verschwinden.
 Was ein Header nicht sagen kann, ist, welche Schleife die Liste leert — das ist eine Tatsache
 über eine Anweisung —, daher bleiben diese Sammlungen RED, bis das Leeren an der Schleife
-deklariert ist. Das ist die Frage, die kenbi stellen sollte, nicht eine, die es von außerhalb der
+deklariert ist. Das ist die Frage, die koichiro stellen sollte, nicht eine, die es von außerhalb der
 Datei beantworten kann.
 
-*Gemessen im September 2026 an ImageMagick 7.1.2-27 mit dem damaligen Stand von kenbi; spätere Versionen von kenbi melden andere Gesamtzahlen.*
+*Gemessen im September 2026 an ImageMagick 7.1.2-27 mit dem damaligen Stand von koichiro; spätere Versionen von koichiro melden andere Gesamtzahlen.*
 
 ## Konfigurierte Low-Level-Verifikation (`--safety`)
 
@@ -979,7 +981,7 @@ Speicher eine DMA-Engine erreichen kann. `--safety=project.json` entnimmt sie ei
 und Vertragsdateien und prüft den Quelltext dagegen:
 
 ```sh
-kenbi --format=json --safety=demo/safety/project.json
+koichiro --format=json --safety=demo/safety/project.json
 ```
 
 | Eigenschaft | Dokument |
@@ -997,7 +999,7 @@ kenbi --format=json --safety=demo/safety/project.json
 | Bindung von Vertragsdateien an die Quelltexte, Kompilieroptionen und das Ziel, für die sie geschrieben wurden | [Artefakte](docs/configured_contract_artifacts.md), [Kompilierung](docs/configured_contract_compilation.md), [Ziel](docs/configured_contract_target.md) |
 
 Jede Verpflichtung wird als `verified`, `conditional` (gilt unter externen Verträgen, die das
-Ergebnis als Annahmen auflistet), `unverified` oder `violation` gemeldet. Alles, was kenbi nicht
+Ergebnis als Annahmen auflistet), `unverified` oder `violation` gemeldet. Alles, was koichiro nicht
 auflösen kann, ist `unverified`, und der Lauf besteht nur, wenn jede Verpflichtung `verified` ist
 oder `conditional` unter Annahmen, die die Projektdatei ausdrücklich akzeptiert. Die obigen
 Dokumente sind auf Japanisch, und jedes gibt an, was es nicht abdeckt.
@@ -1013,26 +1015,26 @@ die C-Stringfunktionen und Compiler-Builtins, das ein Projekt einbinden kann.
 
 ## Was ein GREEN verspricht und was nicht
 
-Ein GREEN bedeutet: Innerhalb der ausgeführten Prüfungen, auf dem Code, den kenbi analysiert hat,
+Ein GREEN bedeutet: Innerhalb der ausgeführten Prüfungen, auf dem Code, den koichiro analysiert hat,
 entspricht jeder Pfad den deklarierten Verträgen. Es bedeutet nicht:
 
 - **Sicher über die eingeschalteten Achsen hinaus.** In einer Datei ohne `@spatial` wurden keine
-  Grenzen geprüft; wo `@kenbi` einen Teil einer Datei markiert, wurde im Rest nichts geprüft.
-- **Sicher über die Verträge hinaus.** Einem Vertrag auf Code, den kenbi nicht gesehen hat, wird
+  Grenzen geprüft; wo `@koichiro` einen Teil einer Datei markiert, wurde im Rest nichts geprüft.
+- **Sicher über die Verträge hinaus.** Einem Vertrag auf Code, den koichiro nicht gesehen hat, wird
   vertraut, und er wird als vertrauenswürdige Grenze aufgeführt; `@unsafe` ist das Wort des
   Autors und wird ebenfalls aufgeführt. `verified` ist die Antwort, bei der nichts auf Vertrauen
   angenommen wird.
 - **Sicher über das hinaus, was der Build definiert.** Vom Präprozessor ausgeschlossener Code, eine
   andere `compile_commands.json` oder ein anderes Ziel wurden nicht analysiert.
 
-Was kenbi nicht modellieren kann, lehnt es ab, statt es zu überspringen: `UNSTRUCTURED_GOTO`
+Was koichiro nicht modellieren kann, lehnt es ab, statt es zu überspringen: `UNSTRUCTURED_GOTO`
 (rückwärtsgerichtete Gotos, Sprünge zu verschachtelten Labels, berechnete Gotos),
 `LOOP_FIXPOINT_LIMIT`, `UNSUPPORTED_CONSTRUCT` und `unverified` unter `--safety`. Bei großem realem
 Code sind diese Ablehnungen Teil des Ergebnisses — eine Funktion, die eine enthält, bleibt RED,
 bis sie umstrukturiert oder deklariert wird.
 
 Wenn Sie ein GREEN finden, das keines sein sollte, melden Sie es bitte mit einer minimalen
-Reproduktion: Das ist die schwerwiegendste Art von Fehler, die kenbi haben kann.
+Reproduktion: Das ist die schwerwiegendste Art von Fehler, die koichiro haben kann.
 
 ## Architektur
 
@@ -1057,7 +1059,7 @@ IR, sodass das Parsen von C/C++ ein austauschbarer Teil ist.
 | `src/safety_config.nim`, `src/safety_check.nim` | `--safety`: Projekt- und Vertragsdateien, konfigurierte Prüfungen |
 | `src/effect_facts.nim`, `src/protocol_*.nim` | `--safety`: Effekte der Aufrufhülle, Zustandsautomaten und Borrows |
 | `src/parse.nim` | Mini-Format-Parser (Engine-Fixtures) |
-| `src/kenbi.nim` | CLI: Verteilung nach Dateiendung, Ausgabe der Diagnosen |
+| `src/koichiro.nim` | CLI: Verteilung nach Dateiendung, Ausgabe der Diagnosen |
 
 ## Tests
 
@@ -1073,5 +1075,5 @@ daraus generierte Material des MCP-Servers.
 
 ## Lizenz
 
-kenbi steht unter der Apache License 2.0 ([LICENSE.md](LICENSE.md)). Material aus anderen Projekten
+koichiro steht unter der Apache License 2.0 ([LICENSE.md](LICENSE.md)). Material aus anderen Projekten
 und dessen Lizenzen sind in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) verzeichnet.

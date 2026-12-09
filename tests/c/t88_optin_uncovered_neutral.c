@@ -1,8 +1,8 @@
 #include <stdlib.h>
-// Opt-in: a kenbi marker turns the file into opt-in mode. The marked function is
+// Opt-in: a koichiro marker turns the file into opt-in mode. The marked function is
 // under discipline (its double free is RED); the unmarked function is neutral —
 // its identical double free is NOT reported (uncovered code is never a wall of red).
-// @kenbi
+// @koichiro
 void marked(int n) {
   /* @mem demo::buf { free: free, owner: p } */
   char *p = malloc(n);

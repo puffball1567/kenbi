@@ -2,7 +2,7 @@
 // DEADLOCK FREEDOM (concurrency v2) — guarantees Rust does NOT make. Rust's borrow checker
 // prevents data races, but a `Mutex::lock()` while already holding the lock just HANGS at
 // runtime, and acquiring two mutexes in inconsistent orders (AB-BA) is a runtime deadlock Rust
-// cannot catch. kenbi refuses both statically (default-red, opt-in `@threadsafe`):
+// cannot catch. koichiro refuses both statically (default-red, opt-in `@threadsafe`):
 //   * DOUBLE_LOCK            — re-acquiring a held lock (self-deadlock on a non-recursive mutex).
 //   * LOCK_ORDER_VIOLATION   — acquiring locks in the reverse of a declared `@lock_order`.
 //   * UNLOCK_WITHOUT_LOCK    — releasing a lock not provably held (UB / double-unlock).

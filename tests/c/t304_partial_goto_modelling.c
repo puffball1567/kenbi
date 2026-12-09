@@ -1,4 +1,4 @@
-// One goto kenbi cannot model (a backward jump) no longer drags the function's forward cleanup
+// One goto koichiro cannot model (a backward jump) no longer drags the function's forward cleanup
 // gotos into refusal with it. The backward goto is refused where it stands, which keeps the
 // function red; the forward goto to the top-level `out` label is still followed, so the path
 // that reaches `out` still owning `p` is reported as the leak it is. Before, every goto in the

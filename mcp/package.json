@@ -1,8 +1,8 @@
 {
-  "name": "kenbi-mcp",
-  "version": "0.3.4",
+  "name": "koichiro-mcp",
+  "version": "0.4.0",
   "private": true,
-  "description": "MCP server exposing the kenbi deterministic memory-safety checker as a callable tool",
+  "description": "MCP server exposing the koichiro deterministic memory-safety checker as a callable tool",
   "license": "Apache-2.0",
   "author": "puffball1567",
   "type": "module",
@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "bin": {
-    "kenbi-mcp": "dist/index.js"
+    "koichiro-mcp": "dist/index.js"
   },
   "files": [
     "dist"

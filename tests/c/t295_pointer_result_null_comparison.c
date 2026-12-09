@@ -1,4 +1,4 @@
-/* Deliberate bad accesses exercise Kenbi, not Clang's warning. */
+/* Deliberate bad accesses exercise Koichiro, not Clang's warning. */
 #pragma clang diagnostic ignored "-Warray-bounds"
 /* Independently authored returned-pointer/null comparison checks. */
 char*identity(char*p) { return p; }

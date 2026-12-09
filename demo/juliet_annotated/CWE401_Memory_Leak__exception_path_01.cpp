@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated: the buffer is a declared resource and `process` only borrows it.
    Nothing says `process` cannot throw — if it unwinds, `delete p` is never reached and the raw
    owner is lost: the reason converges to LEAK_ON_THROW. */

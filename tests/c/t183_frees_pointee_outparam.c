@@ -5,7 +5,7 @@
 // @frees(*dataPtr)
 void sink(char **dataPtr);   // definition lives in another file; frees *dataPtr
 
-// @kenbi
+// @koichiro
 void double_free(void) {
   /* @mem j::b { free: free, owner: data } */
   char *data = (char *)malloc(100);
@@ -13,14 +13,14 @@ void double_free(void) {
   sink(&data);   // sink frees the pointee (data), already freed here -> double free   //EXPECT DOUBLE_FREE
 }
 
-// @kenbi
+// @koichiro
 void transfer_ok(void) {
   /* @mem j::b { free: free, owner: data } */
   char *data = (char *)malloc(100);
   sink(&data);   // ownership handed to the sink (frees exactly once) -> clean, no leak
 }
 
-// @kenbi
+// @koichiro
 void use_after_transfer(void) {
   /* @mem j::b { free: free, owner: data } */
   char *data = (char *)malloc(100);

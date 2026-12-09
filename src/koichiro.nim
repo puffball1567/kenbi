@@ -1,4 +1,4 @@
-## kenbi CLI — annotation-driven static memory-safety checker.
+## koichiro CLI — annotation-driven static memory-safety checker.
 ##
 ## Front-ends:
 ##   *.c / *.cc / *.cpp / *.cxx  -> libclang (real C / C++), Phase 1
@@ -8,17 +8,17 @@
 ## (searched upward from the source, or passed via --compile-commands=PATH).
 ## Extra clang args can be appended after `--`.
 ##
-## Usage: kenbi [--format=text|json|sarif] [--compile-commands=PATH] [--project[=PATH]]
+## Usage: koichiro [--format=text|json|sarif] [--compile-commands=PATH] [--project[=PATH]]
 ##              [--baseline=PATH | --write-baseline=PATH] [--emit-contracts]
 ##              <file> [more...] [-- <clang args>]
-##        kenbi [--format=text|json] --safety=project.json
-##        kenbi --version
+##        koichiro [--format=text|json] --safety=project.json
+##        koichiro --version
 ## Exit:  0 = clean, 1 = issues found, 2 = usage/parse error.
 ##
 ## `--format=sarif` writes the findings as a SARIF 2.1.0 log, the format code-scanning services
 ## read. `--write-baseline=PATH` records the findings of a run; `--baseline=PATH` then reports
 ## only findings that are not in that record, and only those decide the exit status — the way
-## to adopt kenbi, or a new check, on code that already has findings. See applyBaseline.
+## to adopt koichiro, or a new check, on code that already has findings. See applyBaseline.
 ##
 ## `--emit-contracts` publishes the contract SURFACE of what was analysed instead of
 ## checking it: the packages, the alloc/free vocabulary and every function contract, each
@@ -225,12 +225,12 @@ proc writeBaseline(path: string, results: seq[FileResult]) =
     entries.add %*{"file": f[0], "code": f[1], "message": f[2], "count": counts[k]}
     total += counts[k]
   try:
-    writeFile(path, (%*{"version": 1, "tool": "kenbi", "kind": "baseline",
-                        "kenbiVersion": kenbiVersion, "findings": entries}).pretty & "\n")
+    writeFile(path, (%*{"version": 1, "tool": "koichiro", "kind": "baseline",
+                        "koichiroVersion": koichiroVersion, "findings": entries}).pretty & "\n")
   except IOError:
-    stderr.writeLine "kenbi: cannot write the baseline " & path
+    stderr.writeLine "koichiro: cannot write the baseline " & path
     quit(2)
-  stderr.writeLine "kenbi: recorded " & $total & " finding(s) in " & path
+  stderr.writeLine "koichiro: recorded " & $total & " finding(s) in " & path
 
 proc applyBaseline(results: var seq[FileResult], path: string): BaselineStats =
   ## Mark the findings a baseline already records. A baseline is the findings of an earlier
@@ -243,12 +243,12 @@ proc applyBaseline(results: var seq[FileResult], path: string): BaselineStats =
   var remaining = initTable[string, int]()
   try:
     let doc = parseFile(path)
-    if doc{"kind"}.getStr != "baseline": raise newException(ValueError, "not a kenbi baseline")
+    if doc{"kind"}.getStr != "baseline": raise newException(ValueError, "not a koichiro baseline")
     for e in doc["findings"]:
       remaining[e["file"].getStr & "\x1f" & e["code"].getStr & "\x1f" & e["message"].getStr] =
         e["count"].getInt
   except CatchableError as e:
-    stderr.writeLine "kenbi: cannot read the baseline " & path & ": " & e.msg
+    stderr.writeLine "koichiro: cannot read the baseline " & path & ": " & e.msg
     quit(2)
   var analysed = initHashSet[string]()
   for r in results.mitems:
@@ -308,15 +308,15 @@ proc renderText(results: seq[FileResult], base: BaselineStats) =
            "  ← write the baseline again to drop them"
   let c = totalCoverage(results)
   if c.totalMem > 0:
-    echo "── kenbi coverage ───────────────────────────"
+    echo "── koichiro coverage ───────────────────────────"
     echo "  memory-relevant functions : ", c.totalMem
     echo "  GREEN (contracted)        : ", c.green, "  (", pct(c.green, c.totalMem),
          ")  ← boundaries declared, modular-trust"
     echo "  verified (no trust residue): ", c.verified, "  (", pct(c.verified, c.totalMem),
          ")  ← whole closure covered"
-    echo "  adopted (@kenbi)          : ", c.adopted, "  (", pct(c.adopted, c.totalMem), ")"
+    echo "  adopted (@koichiro)       : ", c.adopted, "  (", pct(c.adopted, c.totalMem), ")"
     if c.blocks > 0:
-      echo "  blocks adopted (@kenbi)   : ", c.blocks,
+      echo "  blocks adopted (@koichiro): ", c.blocks,
            "  ← inside functions that are not adopted as a whole"
     if c.red > 0:
       echo "  RED (needs fixing)        : ", c.red, "  (separate from coverage — fix these)"
@@ -337,7 +337,7 @@ proc renderText(results: seq[FileResult], base: BaselineStats) =
         elif p.requires.len == 0: note = "no build conditions declared"
         echo "      ", p.name, ver, " — ", note, "  [version declared, not verified]"
     if c.unsafeVouches.len > 0:
-      # the strongest trust residue: an assertion kenbi could not check. Named, so that
+      # the strongest trust residue: an assertion koichiro could not check. Named, so that
       # "verified" can never quietly include something only an annotation vouches for.
       echo "  @unsafe vouches           : ", c.unsafeVouches.len,
            "  ← asserted, not verified"
@@ -355,7 +355,7 @@ proc renderText(results: seq[FileResult], base: BaselineStats) =
         echo "      ", fl.entry, "  ← blocked by: ",
              (if fl.blockers.len > 0: fl.blockers.join(", ") else: own)
     if c.adopted == 0 and c.blocks == 0:
-      echo "  (no @kenbi markers — add one to adopt a function/file and start raising coverage)"
+      echo "  (no @koichiro markers — add one to adopt a function/file and start raising coverage)"
 
 proc sarifUri(path: string): string =
   ## The path as a URI reference: percent-encoded, relative where `displayPath` made it so.
@@ -386,7 +386,7 @@ proc renderSarif(results: seq[FileResult], base: BaselineStats) =
   var rules = newJArray()
   for c in codes:
     rules.add %*{"id": c, "defaultConfiguration": {"level": level[c]},
-                 "helpUri": "https://github.com/puffball1567/kenbi#readme"}
+                 "helpUri": "https://github.com/puffball1567/koichiro#readme"}
   var sarifResults = newJArray()
   var notifications = newJArray()
   var parsedAll = true
@@ -409,15 +409,15 @@ proc renderSarif(results: seq[FileResult], base: BaselineStats) =
         "message": {"text": d.msg},
         "locations": [{"physicalLocation": physical}],
         "partialFingerprints": {
-          "kenbiFinding/v1": toLowerAscii($secureHash(key & "\x1f" & $occurrence))}}
+          "koichiroFinding/v1": toLowerAscii($secureHash(key & "\x1f" & $occurrence))}}
       if base.active: res["baselineState"] = %(if r.isKnown(i): "unchanged" else: "new")
       sarifResults.add res
   echo (%*{
     "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
     "version": "2.1.0",
     "runs": [{
-      "tool": {"driver": {"name": "kenbi", "version": kenbiVersion,
-                          "informationUri": "https://github.com/puffball1567/kenbi",
+      "tool": {"driver": {"name": "koichiro", "version": koichiroVersion,
+                          "informationUri": "https://github.com/puffball1567/koichiro",
                           "rules": rules}},
       "invocations": [{"executionSuccessful": parsedAll,
                        "toolExecutionNotifications": notifications}],
@@ -485,7 +485,7 @@ proc renderJson(results: seq[FileResult], base: BaselineStats) =
       var s = r.scope.copy
       s["file"] = %r.path
       scopeJson.add s
-  var doc = %*{"version": 1, "tool": "kenbi", "findings": findings,
+  var doc = %*{"version": 1, "tool": "koichiro", "findings": findings,
                "coverage": coverage, "scope": scopeJson}
   if base.active:
     doc["baseline"] = %*{"path": base.path, "new": base.fresh, "known": base.known,
@@ -504,11 +504,11 @@ proc contractStatus(c: ContractDecl, verdicts: Table[string, DefVerdict]): strin
   ## states are named as plainly as the strong one:
   ##
   ##   declared   — no implementation in this run (a prototype, or a contract written from
-  ##                outside for a library kenbi never compiled). NOTHING was verified.
-  ##   unchecked  — the body is here but is not under `@kenbi`: kenbi did not check it.
-  ##   red        — the body is under `@kenbi` and CONTRADICTS its contracts (or has another
+  ##                outside for a library koichiro never compiled). NOTHING was verified.
+  ##   unchecked  — the body is here but is not under `@koichiro`: koichiro did not check it.
+  ##   red        — the body is under `@koichiro` and CONTRADICTS its contracts (or has another
   ##                RED finding). The contract is published, but do not rely on it.
-  ##   green      — checked and clean, resting on trust: a contracted callee kenbi did not
+  ##   green      — checked and clean, resting on trust: a contracted callee koichiro did not
   ##                cover, or an `@unsafe` the author vouched for.
   ##   verified   — checked and clean, and so is its whole contracted closure: no residue.
   ##
@@ -640,7 +640,7 @@ proc emitContracts(results: seq[FileResult]) =
                  "declaredBy": (if cd.viaOverlay: "overlay" else: "inline"),
                  "status": contractStatus(cd, verdicts)}
 
-  echo (%*{"version": 1, "tool": "kenbi", "kind": "contract-set",
+  echo (%*{"version": 1, "tool": "koichiro", "kind": "contract-set",
            "packages": pkgJson, "resources": resJson, "contracts": cJson}).pretty
 
 proc isStrippable(p: string): bool =
@@ -651,8 +651,8 @@ proc isStrippable(p: string): bool =
   l.endsWith(".hh") or l.endsWith(".hxx")
 
 proc stripMain() =
-  ## `kenbi strip [--dry-run] [--stdout] [--recursive] <file|dir> ...`
-  ## Remove kenbi `@`-directive comments so an upstream diff carries only the code
+  ## `koichiro strip [--dry-run] [--stdout] [--recursive] <file|dir> ...`
+  ## Remove koichiro `@`-directive comments so an upstream diff carries only the code
   ## change. In place by default; --stdout prints instead (no file written);
   ## --dry-run reports counts without modifying; --recursive walks directories.
   var inputs: seq[string]
@@ -665,33 +665,33 @@ proc stripMain() =
     of "--recursive", "-r": recursive = true
     else:
       if a.startsWith("-"):
-        stderr.writeLine "kenbi strip: unknown option '" & a & "'"
+        stderr.writeLine "koichiro strip: unknown option '" & a & "'"
         quit(2)
       inputs.add a
   if inputs.len == 0:
-    stderr.writeLine "usage: kenbi strip [--dry-run] [--stdout] [--recursive] <file|dir> ..."
+    stderr.writeLine "usage: koichiro strip [--dry-run] [--stdout] [--recursive] <file|dir> ..."
     quit(2)
 
   var files: seq[string]
   for inp in inputs:
     if dirExists(inp):
       if not recursive:
-        stderr.writeLine "kenbi strip: '" & inp & "' is a directory (use --recursive)"
+        stderr.writeLine "koichiro strip: '" & inp & "' is a directory (use --recursive)"
         quit(2)
       for path in walkDirRec(inp):
         if isStrippable(path): files.add path
     elif fileExists(inp):
       files.add inp
     else:
-      stderr.writeLine "kenbi strip: cannot find '" & inp & "'"
+      stderr.writeLine "koichiro strip: cannot find '" & inp & "'"
       quit(2)
   files.sort()
 
   if toStdout and files.len != 1:
-    stderr.writeLine "kenbi strip: --stdout requires exactly one file"
+    stderr.writeLine "koichiro strip: --stdout requires exactly one file"
     quit(2)
 
-  let directives = allKenbiDirectives()
+  let directives = allKoichiroDirectives()
   var totalRemoved, changedFiles = 0
   for f in files:
     let src = readFile(f)
@@ -709,7 +709,7 @@ proc stripMain() =
         echo f, ": removed ", removed, " annotation(s)"
   if not toStdout:
     let verb = (if dryRun: "would remove" else: "removed")
-    echo "── kenbi strip: ", verb, " ", totalRemoved, " annotation(s) in ",
+    echo "── koichiro strip: ", verb, " ", totalRemoved, " annotation(s) in ",
          changedFiles, " of ", files.len, " file(s)"
 
 
@@ -718,14 +718,14 @@ when defined(windows):
 
 proc main() =
   when defined(windows):
-    # kenbi writes UTF-8; a console left at its legacy code page would garble the messages
+    # koichiro writes UTF-8; a console left at its legacy code page would garble the messages
     discard SetConsoleOutputCP(65001)
   if paramCount() >= 1 and paramStr(1) == "strip":
     stripMain()
     return
   if paramCount() == 1 and paramStr(1) == "--version":
-    # The libclang that was loaded decides what C/C++ kenbi can parse, so it is part of the answer.
-    echo "kenbi ", kenbiVersion, " (", $clang_getClangVersion(), ")"
+    # The libclang that was loaded decides what C/C++ koichiro can parse, so it is part of the answer.
+    echo "koichiro ", koichiroVersion, " (", $clang_getClangVersion(), ")"
     return
   var files: seq[string]
   var extra: seq[string]
@@ -750,7 +750,7 @@ proc main() =
       of "json": format = fmtJson
       of "sarif": format = fmtSarif
       else:
-        stderr.writeLine "kenbi: unknown --format (use text|json|sarif)"
+        stderr.writeLine "koichiro: unknown --format (use text|json|sarif)"
         quit(2)
     elif a.startsWith("--baseline="): baselinePath = a["--baseline=".len .. ^1]
     elif a.startsWith("--write-baseline="): writeBaselinePath = a["--write-baseline=".len .. ^1]
@@ -775,7 +775,7 @@ proc main() =
           "findings": [{"code": "SAFETY_INPUT_ERROR", "message":
           "provide exactly one nonempty --safety=PATH, using sources and clangArgs from that project"}]}).pretty
       else:
-        stderr.writeLine "kenbi: --safety cannot be combined with other input modes"
+        stderr.writeLine "koichiro: --safety cannot be combined with other input modes"
       quit(2)
     quit(safetyMain(safetyPath, format == fmtJson))
   # `--project[=compile_commands.json]`: analyse every translation unit the database lists, so
@@ -787,24 +787,24 @@ proc main() =
       projectDb = (if dbOverride.len > 0: dbOverride
                    else: findCompileDb(if files.len > 0: files[0] else: getCurrentDir() / "x"))
     if projectDb.len == 0 or not fileExists(projectDb):
-      stderr.writeLine "kenbi: --project needs a compile_commands.json (none found)"
+      stderr.writeLine "koichiro: --project needs a compile_commands.json (none found)"
       quit(2)
     if dbOverride.len == 0: dbOverride = projectDb
     let units = filesIn(projectDb)
     if units.len == 0:
-      stderr.writeLine "kenbi: " & projectDb & " lists no source files"
+      stderr.writeLine "koichiro: " & projectDb & " lists no source files"
       quit(2)
     files = units
   if baselinePath.len > 0 and writeBaselinePath.len > 0:
-    stderr.writeLine "kenbi: use --baseline to compare with a record or --write-baseline to " &
+    stderr.writeLine "koichiro: use --baseline to compare with a record or --write-baseline to " &
                      "make one, not both"
     quit(2)
   if files.len == 0:
-    stderr.writeLine "usage: kenbi [--format=text|json|sarif] [--compile-commands=PATH] " &
+    stderr.writeLine "usage: koichiro [--format=text|json|sarif] [--compile-commands=PATH] " &
                      "[--project[=PATH]] [--baseline=PATH | --write-baseline=PATH] " &
                      "[--emit-contracts] <file> [more...] [-- <clang args>]"
-    stderr.writeLine "       kenbi [--format=text|json] --safety=project.json"
-    stderr.writeLine "       kenbi --version"
+    stderr.writeLine "       koichiro [--format=text|json] --safety=project.json"
+    stderr.writeLine "       koichiro --version"
     quit(2)
 
   if dumpIrMode:
@@ -816,7 +816,7 @@ proc main() =
 
   # Publishing the contract set is not a check: it reports what was declared and what this run
   # established about it, and says nothing about whether the code is clean. So it prints the
-  # document and exits 0 even when there are findings — the findings are `kenbi`'s own job,
+  # document and exits 0 even when there are findings — the findings are `koichiro`'s own job,
   # asked for separately.
   if emitMode:
     emitContracts(results)

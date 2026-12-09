@@ -5,14 +5,14 @@
 // @frees(p)
 void release_elsewhere(char *p);
 
-// @kenbi
+// @koichiro
 void hands_off(void) {
   /* @mem fixture::buf { free: free, owner: p } */
   char *p = malloc(8);
   release_elsewhere(p);
 }
 
-// @kenbi
+// @koichiro
 void vouched(char *given) {
   free(given);   // @unsafe
 }

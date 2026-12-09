@@ -1,5 +1,5 @@
 #include <stdlib.h>
-// AN INTRUSIVE LINKED LIST, DECLARED. Every node comes from one allocation site, so kenbi sees
+// AN INTRUSIVE LINKED LIST, DECLARED. Every node comes from one allocation site, so koichiro sees
 // one resource where the program has a chain of objects: a release in a walk read as a release
 // of "the" resource, the next step as a use after free, and a list nothing drains looked no
 // different from a list fully released. `link: <field>` says the resource is a NODE of a
@@ -109,7 +109,7 @@ static void element_twice(int k) {
 }
 
 // declaring a link on one resource does not make every `next` field a collection: an
-// unrelated struct's link is still a pointer kenbi cannot place
+// unrelated struct's link is still a pointer koichiro cannot place
 static void unrelated_next(Other *o) {
   Other *q = o->next;
   free(q);   //EXPECT UNCONTRACTED_RELEASE

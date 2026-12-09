@@ -14,7 +14,7 @@ static jmp_buf env;
 static void fail(void) { longjmp(env, 1); }
 
 // the use is inside the landing branch
-// @kenbi
+// @koichiro
 int in_branch(void) {
   int tries = 0;
   if (setjmp(env)) {
@@ -26,7 +26,7 @@ int in_branch(void) {
 }
 
 // the same use, after the landing branch has fallen through
-// @kenbi
+// @koichiro
 int after_branch(void) {
   int tries = 0;
   if (setjmp(env)) {
@@ -39,7 +39,7 @@ int after_branch(void) {
 }
 
 // ... and after a `switch` on the setjmp that a landing case breaks out of
-// @kenbi
+// @koichiro
 int after_switch(void) {
   int n = 0;
   switch (setjmp(env)) {
@@ -56,7 +56,7 @@ int after_switch(void) {
 }
 
 // an element of a local array is part of the array
-// @kenbi
+// @koichiro
 int array_element(void) {
   char seen[8];
   seen[0] = 0;
@@ -70,7 +70,7 @@ int array_element(void) {
 }
 
 // the landing branch leaves the function: the jump never reaches the code after it
-// @kenbi
+// @koichiro
 int branch_leaves(void) {
   int n = 0;
   if (setjmp(env)) {
@@ -82,7 +82,7 @@ int branch_leaves(void) {
 }
 
 // assigned again where the jump lands, before any use
-// @kenbi
+// @koichiro
 int assigned_again(void) {
   int n = 0;
   if (setjmp(env)) {
@@ -95,7 +95,7 @@ int assigned_again(void) {
 }
 
 // not changed after the setjmp
-// @kenbi
+// @koichiro
 int unchanged(int k) {
   int n = k * 2;
   if (setjmp(env)) {
@@ -107,7 +107,7 @@ int unchanged(int k) {
 }
 
 // changed only before the setjmp ran again: each iteration's setjmp sees the stored value
-// @kenbi
+// @koichiro
 int changed_before_each_setjmp(int m) {
   int n = 0;
   for (int i = 0; i < m; i++) {
@@ -122,7 +122,7 @@ int changed_before_each_setjmp(int m) {
 }
 
 // volatile: the stored value survives the jump
-// @kenbi
+// @koichiro
 int declared_volatile(void) {
   volatile int n = 0;
   if (setjmp(env)) {

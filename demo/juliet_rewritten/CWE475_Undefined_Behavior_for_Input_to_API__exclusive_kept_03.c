@@ -4,7 +4,7 @@
    pointer. */
 static unsigned last_count;
 
-// @kenbi
+// @koichiro
 // @unique(dst)
 void CWE475_Undefined_Behavior_for_Input_to_API__exclusive_kept_03_fixed(char *dst, unsigned n)
 {

@@ -1,12 +1,12 @@
-## Juliet three-state DEMONSTRATION harness for kenbi. kenbi is a conformance enforcer, not a bug-finder, so the right measure is not
+## Juliet three-state DEMONSTRATION harness for koichiro. koichiro is a conformance enforcer, not a bug-finder, so the right measure is not
 ## a recall/FP percentage but a three-state demonstration, per testcase:
 ##
-##   A — un-annotated + `@kenbi` only  -> RED  ("you cannot even write it this way")
+##   A — un-annotated + `@koichiro` only  -> RED  ("you cannot even write it this way")
 ##   B — honestly annotated (bug too)  -> RED  ("you cannot annotate your way out")
-##   C — the kenbi-idiomatic rewrite   -> GREEN ("here is how you write it safely")
+##   C — the koichiro-idiomatic rewrite   -> GREEN ("here is how you write it safely")
 ##
 ## THIS FILE IMPLEMENTS STATE A (the starting point): take each Juliet testcase, add
-## ONLY a file-level `// @kenbi` marker (no @mem / @frees / @borrows / @owns), and
+## ONLY a file-level `// @koichiro` marker (no @mem / @frees / @borrows / @owns), and
 ## confirm EVERY memory-relevant function goes RED — nothing passes. A memory-relevant
 ## function that comes out GREEN with no ownership annotation is a hole in the
 ## mandatory-discipline rule (§5 invariant ①: every memory op must declare intent);
@@ -14,8 +14,8 @@
 ##
 ## Usage:
 ##   nim c -r tests/juliet/demo.nim [CWE-dir ...] [--limit=N] [--juliet=PATH] [--show-green]
-## With no CWE-dir, runs the five temporal classes. PATH defaults to $KENBI_JULIET or
-## ../juliet. Run from the kenbi repo root; build ./kenbi first.
+## With no CWE-dir, runs the five temporal classes. PATH defaults to $KOICHIRO_JULIET or
+## ../juliet. Run from the koichiro repo root; build ./koichiro first.
 
 import std/[os, osproc, json, strutils, algorithm]
 
@@ -48,21 +48,21 @@ const temporalCwes = [
 
 type StateAStats = object
   files: int
-  errored: int            ## kenbi failed to parse / returned no document
+  errored: int            ## koichiro failed to parse / returned no document
   memFuncs: int           ## total memory-relevant functions (the coverage denominator)
   green: int              ## memory-relevant funcs that came out GREEN (should be 0)
   red: int                ## memory-relevant funcs flagged RED
   filesAllRed: int        ## files where every mem-relevant func is RED (0 GREEN) — the goal
   filesWithGreen: int     ## files where >=1 mem-relevant func slipped through GREEN
-  greenFiles: seq[string] ## paths of the anomaly files (a GREEN under @kenbi-only)
-  silentRelease: int      ## files whose source frees/deletes a pointer but kenbi saw NO
+  greenFiles: seq[string] ## paths of the anomaly files (a GREEN under @koichiro-only)
+  silentRelease: int      ## files whose source frees/deletes a pointer but koichiro saw NO
                           ## memory-relevant function and flagged nothing — a release on an
                           ## undeclared parameter slipped past the discipline (State-A hole)
   silentFiles: seq[string]
 
 proc runCoverage(file, support: string): (bool, JsonNode) =
-  ## Run kenbi --format=json on one file; return (ok, coverage-object).
-  let (outp, _) = execCmdEx("./kenbi --format=json " & quoteShell(file) &
+  ## Run koichiro --format=json on one file; return (ok, coverage-object).
+  let (outp, _) = execCmdEx("./koichiro --format=json " & quoteShell(file) &
                             " -- -I " & quoteShell(support))
   try:
     let j = parseJson(outp)
@@ -72,7 +72,7 @@ proc runCoverage(file, support: string): (bool, JsonNode) =
 
 proc main() =
   var cweDirs: seq[string]
-  var julietRoot = getEnv("KENBI_JULIET", "../juliet")
+  var julietRoot = getEnv("KOICHIRO_JULIET", "../juliet")
   var limit = high(int)
   var showGreen = false
   var showSilent = false
@@ -92,7 +92,7 @@ proc main() =
   createDir(tmpDir)
 
   var grand: StateAStats
-  echo "# Juliet State A — un-annotated + `@kenbi` only -> expect ALL RED, 0 GREEN"
+  echo "# Juliet State A — un-annotated + `@koichiro` only -> expect ALL RED, 0 GREEN"
   echo "# (a memory-relevant function GREEN here would be a discipline hole)"
   echo ""
   for cwe in cweDirs:
@@ -109,11 +109,11 @@ proc main() =
     for f in files:
       if st.files >= limit: break
       inc st.files
-      # State A: a file-level `@kenbi` (no function on the next line) covers the whole
+      # State A: a file-level `@koichiro` (no function on the next line) covers the whole
       # TU; NO ownership annotations are added. Everything memory-relevant must be RED.
       let dst = tmpDir / (cwe & "__" & extractFilename(f))
       let raw = readFile(f)
-      writeFile(dst, "// @kenbi\n" & raw)
+      writeFile(dst, "// @koichiro\n" & raw)
       let (ok, cov) = runCoverage(dst, support)
       if not ok:
         inc st.errored
@@ -124,9 +124,9 @@ proc main() =
       st.memFuncs += mem
       st.green += green
       st.red += red
-      # A release in the source (free/delete) that kenbi saw nothing of: the dealloc was
+      # A release in the source (free/delete) that koichiro saw nothing of: the dealloc was
       # on an undeclared pointer parameter (a cross-function sink half) and slipped past
-      # the @kenbi discipline — a State-A hole worth fixing (intake-side default-red).
+      # the @koichiro discipline — a State-A hole worth fixing (intake-side default-red).
       if mem == 0 and red == 0 and hasRealRelease(raw):
         inc st.silentRelease
         st.silentFiles.add f
@@ -152,7 +152,7 @@ proc main() =
         for g in st.greenFiles: echo "      ", g
     if st.silentRelease > 0:
       echo "  silent release (HOLE)    : ", st.silentRelease,
-           "  ← source frees a pointer but kenbi saw nothing (undeclared-param free)"
+           "  ← source frees a pointer but koichiro saw nothing (undeclared-param free)"
       if showSilent:
         for s in st.silentFiles: echo "      ", extractFilename(s)
     echo ""
@@ -174,14 +174,14 @@ proc main() =
   let analysed = grand.filesAllRed + grand.filesWithGreen
   echo "# files fully RED (0 GREEN): ", grand.filesAllRed, " / ", analysed
   if grand.filesWithGreen == 0 and analysed > 0:
-    echo "# ✓ analysed files: every memory-relevant function is RED under `@kenbi`-only."
+    echo "# ✓ analysed files: every memory-relevant function is RED under `@koichiro`-only."
   elif grand.filesWithGreen > 0:
     echo "# ✗ ", grand.filesWithGreen, " file(s) had a GREEN memory-relevant function — investigate."
     if not showGreen:
       echo "#   re-run with --show-green to list them."
   if grand.silentRelease > 0:
     echo "# ⚠ STATE-A HOLE: ", grand.silentRelease,
-         " file(s) free a pointer that kenbi never saw (release on an undeclared"
+         " file(s) free a pointer that koichiro never saw (release on an undeclared"
     echo "#   parameter — the cross-function sink halves). These should be RED too:"
     echo "#   freeing an undeclared pointer param is the intake-side default-red boundary."
 

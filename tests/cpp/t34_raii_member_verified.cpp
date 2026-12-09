@@ -2,7 +2,7 @@
 #include <new>
 // THE RAII PROMISE, VERIFIED. `@raii(Class)` declares (by name — the class may be declared in a
 // header) that instances own what their constructor allocates into a raw member and that the
-// destructor releases it. kenbi checks the implementation: the destructor enters owning every
+// destructor releases it. koichiro checks the implementation: the destructor enters owning every
 // member a constructor allocated; one it never frees is a LEAK, one it frees twice a
 // DOUBLE_FREE (the Juliet 83 / 84 shape: data passed to a class constructor and destructor).
 

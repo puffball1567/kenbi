@@ -6,7 +6,7 @@
 // @borrows(src)
 void copy_bytes(char *dst, const char *src, unsigned n);
 
-// @kenbi
+// @koichiro
 void CWE475_Undefined_Behavior_for_Input_to_API__unproven_distinct_02_bad(char *out, const char *in)
 {
     char *dst = out;

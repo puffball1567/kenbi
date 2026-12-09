@@ -3,8 +3,8 @@
 import argparse,copy,json,subprocess,tempfile
 from pathlib import Path
 repo=Path(__file__).resolve().parent.parent
-parser=argparse.ArgumentParser();parser.add_argument('--kenbi',default=str(repo/'kenbi'))
-binary=str(Path(parser.parse_args().kenbi).resolve());fixture=repo/'tests/c/t287_short_circuit_calls.c';count=0
+parser=argparse.ArgumentParser();parser.add_argument('--koichiro',default=str(repo/'koichiro'))
+binary=str(Path(parser.parse_args().koichiro).resolve());fixture=repo/'tests/c/t287_short_circuit_calls.c';count=0
 with tempfile.TemporaryDirectory(prefix='short-circuit-calls-',dir=repo/'tmp') as directory:
     work=Path(directory)
     api=dict(schemaVersion=1,kind='contracts',id='return.api',version='1',functions=[dict(

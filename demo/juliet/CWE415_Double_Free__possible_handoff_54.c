@@ -1,4 +1,4 @@
-/* STATE A — un-annotated. `consume` frees its argument, but with no @frees contract kenbi cannot
+/* STATE A — un-annotated. `consume` frees its argument, but with no @frees contract koichiro cannot
    see the hand-off across the boundary: the later caller free is only a POSSIBLE double free (the
    callee MAY already have freed it), not yet a decided double-free.
    CWE: 415 Double Free (ownership handed to a callee that frees it, then freed again by the caller). */

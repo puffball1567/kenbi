@@ -30,7 +30,7 @@ void size_le(int cap, const char *src, size_t len) {
   free(dst);
 }
 
-// A constant bound on a variable-size buffer: kenbi cannot confirm the constant covers
+// A constant bound on a variable-size buffer: koichiro cannot confirm the constant covers
 // the runtime size.
 int const_bound_var_buf(int n, int idx) {
   /* @mem demo::buf { free: free, owner: buf } */

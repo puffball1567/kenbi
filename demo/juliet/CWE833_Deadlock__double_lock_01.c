@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — adopted for lock checking. The same non-recursive mutex is acquired TWICE without an
-   intervening release, which self-deadlocks. kenbi default-reds it: DOUBLE_LOCK. Progression:
+   intervening release, which self-deadlocks. koichiro default-reds it: DOUBLE_LOCK. Progression:
    unconditional -> conditional double-lock -> single balanced lock. */
 /* CWE: 833 Deadlock (re-acquiring a held lock) */
 typedef struct { int dummy; } pthread_mutex_t;

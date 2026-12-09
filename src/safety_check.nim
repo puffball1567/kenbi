@@ -842,7 +842,7 @@ proc checkSafety*(cfg: SafetyConfig): tuple[report: JsonNode, exitCode: int] =
       "source": binding.source, "requiredTriple": binding.triple,
       "requiredPointerWidth": binding.pointerWidth, "unit": "bits", "checkedSources": cfg.sources}
   result.report = %*{"schemaVersion": 1, "kind": "safety-result", "project": cfg.id,
-    "tool": "kenbi", "toolVersion": kenbiVersion, "capability": effectCapability, "capabilities": capabilities,
+    "tool": "koichiro", "toolVersion": koichiroVersion, "capability": effectCapability, "capabilities": capabilities,
     "clangVersion": clangVersion, "workingDirectory": getCurrentDir(),
     "phase": "source", "status": overall, "accepted": accepted,
     "obligations": obligations, "findings": allFindings, "inputs": inputs,
@@ -886,7 +886,7 @@ proc safetyMain*(path: string, jsonOutput: bool): int =
     let outcome = checkSafety(loadSafetyConfig(path))
     if jsonOutput: echo outcome.report.pretty
     else:
-      echo "kenbi source effects: ", outcome.report["status"].getStr,
+      echo "koichiro source effects: ", outcome.report["status"].getStr,
         " (accepted: ", outcome.report["accepted"].getBool, ")"
       for item in outcome.report["findings"]:
         echo item["file"].getStr, ":", item["line"].getInt, ": ",
@@ -897,5 +897,5 @@ proc safetyMain*(path: string, jsonOutput: bool): int =
       echo (%*{"schemaVersion": 1, "kind": "safety-result", "phase": "source",
         "status": "unverified", "accepted": false, "findings": [
           {"code": "SAFETY_INPUT_ERROR", "message": e.msg}]}).pretty
-    else: stderr.writeLine "kenbi: " & e.msg & " [SAFETY_INPUT_ERROR]"
+    else: stderr.writeLine "koichiro: " & e.msg & " [SAFETY_INPUT_ERROR]"
     result = 2

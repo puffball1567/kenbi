@@ -1,6 +1,6 @@
 // @spatial
 /* STATE B — a bound is present but sized for the WRONG buffer: `idx < 1000` does not cover the
-   256-element `table`. kenbi compares the check against the buffer's real size:
+   256-element `table`. koichiro compares the check against the buffer's real size:
    INAPPROPRIATE_BOUND. */
 /* CWE: 125 Out-of-bounds Read (fixed-size buffer, wrong-size bound) */
 extern int table[256];

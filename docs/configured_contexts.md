@@ -81,8 +81,8 @@ atomic/メモリ順序や lock-free 検証はこの機能では証明しない�
 ## 実行例とテスト
 
 ```sh
-./kenbi --format=json --safety=demo/safety/context-thread.project.json
-./kenbi --format=json --safety=demo/safety/context-interrupt.project.json
+./koichiro --format=json --safety=demo/safety/context-thread.project.json
+./koichiro --format=json --safety=demo/safety/context-interrupt.project.json
 python3 tests/run_tests_contexts.py
 ```
 

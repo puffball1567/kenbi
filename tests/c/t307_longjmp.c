@@ -75,11 +75,11 @@ void library_undeclared(void) {
 // nothing held, nothing reaching a jump: clean
 int plain(int c) { return c + 1; }
 
-// after a setjmp, a jump whose target is not declared may return here or leave: kenbi cannot
+// after a setjmp, a jump whose target is not declared may return here or leave: koichiro cannot
 // tell which, so it asks for `@longjmps_to` (landing sites are covered in t308)
 int landing(void) {
   if (setjmp(env)) return 1;
   fail_through(1);                              //EXPECT UNKNOWN_LONGJMP_TARGET
   return 0;
 }
-// @kenbi
+// @koichiro

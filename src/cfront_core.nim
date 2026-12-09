@@ -326,10 +326,10 @@ type Ctx* = object  ## module-local state during a single parse (all fields publ
   requiresLockByCallee*: Table[string, seq[string]] ## callee name -> the required lock DISPLAY
                                     ## names (matched against the caller's held-set by display, exact
                                     ## for global / file-scope locks). lowerCall emits a sink per call.
-  kenbiSites*: seq[tuple[file: string, line: int]]  ## `@kenbi` opt-in marker locations
+  koichiroSites*: seq[tuple[file: string, line: int]]  ## `@koichiro` opt-in marker locations
                                     ## (resolved to a function below, or file-level)
   spatialSites*: seq[tuple[file: string, line: int]]  ## `@spatial` opt-in marker locations
-                                    ## (bounds axis; resolved like kenbiSites)
+                                    ## (bounds axis; resolved like koichiroSites)
   countedBySites*: seq[tuple[file: string, line: int, spec: string]] ## `@counted_by(buf: size,
                                     ## …)` sites: declares a pointer/array PARAMETER is sized by
                                     ## another parameter (the `(ptr, len)` pair ubiquitous in C

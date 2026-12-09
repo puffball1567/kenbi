@@ -1,7 +1,7 @@
 // @spatial
 /* STATE C — the overflow-SAFE rewrite (GREEN). Keep the arithmetic on the TRUSTED limit so the
    untrusted `pos` never wraps: `len >= 5` blocks the `len - 5` underflow, and `pos <= len - 5`
-   then bounds pos so the whole 4-byte read (up to index pos + 4) stays < len. kenbi confirms
+   then bounds pos so the whole 4-byte read (up to index pos + 4) stays < len. koichiro confirms
    the read is in range. This is the check the state-B guard should have been. */
 /*
  * CWE: 125 Out-of-bounds Read — fixed with an overflow-safe headroom check.

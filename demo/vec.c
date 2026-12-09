@@ -1,6 +1,6 @@
 #include <stdlib.h>
 
-/* A growable int array — the C analog of Rust's Vec<i32>, written with kenbi
+/* A growable int array — the C analog of Rust's Vec<i32>, written with koichiro
    ownership annotations. First demo port (demo-driven: surface the gaps). */
 
 typedef struct {

@@ -1,6 +1,6 @@
 // @spatial
 /* STATE A — adopted for spatial checking, but a SIGNED index reaches the buffer with NO bound
-   at all. kenbi default-reds it — UNVALIDATED_INDEX (a wholly-unbounded value gets the single
+   at all. koichiro default-reds it — UNVALIDATED_INDEX (a wholly-unbounded value gets the single
    upper-bound complaint before the lower-bound one). */
 /*
  * CWE: 129 Improper Validation of Array Index (negative index)

@@ -6,7 +6,7 @@ contracts / protocols パッケージに任意の `compilation` オブジェク�
 
 | フィールド | 意味 |
 | --- | --- |
-| clangArgs | Kenbiの言語既定値を含む、照合するClang引数列。自動付加される最後のworking-directory引数は含めない |
+| clangArgs | Koichiroの言語既定値を含む、照合するClang引数列。自動付加される最後のworking-directory引数は含めない |
 | directory | 最後のworking-directory引数に対応するディレクトリ。パッケージからの相対パスまたは絶対パス |
 | clangVersion | 結果JSONのclangVersionと一致する文字列 |
 
@@ -32,7 +32,7 @@ requiredArguments / requiredClangVersion / requiredDirectory / checkedSourcesを
 指定を省略したパッケージの適用条件を推測しない。結果のcontractCompilationが空なら、この条件照合は行っていない。
 引数一致によってAPIの動作契約が証明されるわけではなく、外部前提とその受け入れ確認は維持する。
 
-対象はKenbiのソース解析条件。CPU/ABIを固定する場合は明示的なターゲット等の引数を
+対象はKoichiroのソース解析条件。CPU/ABIを固定する場合は明示的なターゲット等の引数を
 要求に含める。暗黙のデフォルトターゲット、環境変数、SDK全体やコンパイラバイナリの同一性を
 バージョン文字列だけで証明する機能ではない。依存ファイルの内容はartifactsで別途照合できる。
 ライブラリを生成した過去のビルド条件、実際のリンク結果、機械語・WCETの対応は未対応。

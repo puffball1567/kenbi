@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: the retain and release functions themselves are checked against the
 // declaration — one increment, one decrement, and the object freed exactly where the count
 // is found to be zero — and so is the function that allocates an object and sets its first

@@ -1,8 +1,8 @@
-// The annotation reference, served as the `kenbi://annotations` resource so an
+// The annotation reference, served as the `koichiro://annotations` resource so an
 // agent can learn how to annotate before (re)running the checker. Kept in sync
 // with the engine; annotations are NOT trusted — the body is checked against them.
 
-export const ANNOTATIONS = `# kenbi annotation reference
+export const ANNOTATIONS = `# koichiro annotation reference
 
 This lists the **implemented** directives only — what the current checker
 actually verifies. Planned syntax (general lifetimes/borrow, protocol typestate,
@@ -14,7 +14,7 @@ Annotations are ordinary C/C++ comments. A directive fires **only** when its
 \`@\`-keyword is the *first token* of the comment body (\`// @move x\`,
 \`/* @mem ... */\`). Prose that merely mentions "@move" is not a directive.
 
-kenbi does not trust these annotations — it checks the implementation against
+koichiro does not trust these annotations — it checks the implementation against
 the declared intent and reports where they disagree.
 
 ## Resource declaration
@@ -42,12 +42,12 @@ the declared intent and reports where they disagree.
 
 ## Bounds axis opt-in (spatial)
 - \`// @spatial\` above a function (or at file level). Turns ON the SEPARATE bounds
-  axis for that scope, independent of \`@kenbi\`: an untrusted scalar parameter used to
+  axis for that scope, independent of \`@koichiro\`: an untrusted scalar parameter used to
   index a buffer (or size a buffer write like memcpy) must have a runtime bound check
   present on the path (an if-guard \`idx < N\`, a loop condition, \`% n\`, a clamp or a
   mask), else it is \`UNVALIDATED_INDEX\` / \`UNVALIDATED_SIZE\`. The bound must also be
   APPROPRIATE — it has to cover the buffer's size; a present-but-too-loose check (e.g.
-  bounding a 64-byte buffer by 1000) is \`INAPPROPRIATE_BOUND\`. kenbi compares the bound
+  bounding a 64-byte buffer by 1000) is \`INAPPROPRIATE_BOUND\`. koichiro compares the bound
   against a fixed-size buffer's size (constant / identity match, not range arithmetic)
   and never elides a check.
 
@@ -114,10 +114,10 @@ the declared intent and reports where they disagree.
   \`ESCAPE_UNCHECKED\`.
 - \`q = realloc(p, n)\` ties the two handles: on OOM realloc returns NULL and the block is
   still \`p\`'s, on success it is \`q\`'s and \`p\` is dangling. The null test of the RESULT
-  settles that — \`if (q) p = q;\`, or \`if (!q) { free(p); return; } p = q;\` — and kenbi
+  settles that — \`if (q) p = q;\`, or \`if (!q) { free(p); return; } p = q;\` — and koichiro
   verifies the idiom with no annotation. Touching either handle before the test is
   \`REALLOC_UNVERIFIED\`; \`// @realloc\` on the realloc line vouches for a reconciliation
-  kenbi cannot see. \`p = realloc(p, n)\` is always \`REALLOC_SELF_REASSIGN\` (on OOM the only
+  koichiro cannot see. \`p = realloc(p, n)\` is always \`REALLOC_SELF_REASSIGN\` (on OOM the only
   handle is overwritten).
 
 ## C++ owners (RAII) and exceptions
@@ -190,8 +190,8 @@ the declared intent and reports where they disagree.
 - A LAMBDA body runs where it is CALLED: \`auto v = [..]{..};\` defines it, each \`v()\`
   runs it (so calling a cleanup lambda twice is a \`DOUBLE_FREE\`, and never calling it leaves
   the \`LEAK\`). A lambda handed to a callee or kept in a \`std::function\` runs at a time
-  kenbi cannot place: one that allocates or releases is refused (\`UNSUPPORTED_CONSTRUCT\`).
-  A range-for is a loop like any other. A statement kenbi does not model is never silently
+  koichiro cannot place: one that allocates or releases is refused (\`UNSUPPORTED_CONSTRUCT\`).
+  A range-for is a loop like any other. A statement koichiro does not model is never silently
   dropped — if it contains an allocation or a release it is refused the same way.
 - \`try\` / \`catch\`: every unwinding exit inside the body lands in the handlers, which are
   checked from their join (a handler that forgets the owner: \`LEAK\`; one that frees
@@ -206,13 +206,13 @@ the declared intent and reports where they disagree.
   heap allocation, recursion, blocking, waiting (an interrupt handler, a no-heap path). The
   profile is defined in a project file. This is checked by the \`check_configured_safety\` tool,
   not by \`check_memory_safety\`: a file with \`@verify\` checked without its project is an
-  error, never silently accepted. See the \`kenbi://safety\` resource.
+  error, never silently accepted. See the \`koichiro://safety\` resource.
 
 ## Adoption marker
-- \`// @kenbi\` above a function, or at file level — the unit is under kenbi discipline:
+- \`// @koichiro\` above a function, or at file level — the unit is under koichiro discipline:
   an undeclared heap resource there is an error, not just a note, and the unit counts in
   the coverage report. A file with no marker is checked as a whole (single-file mode).
-- Where a marker reaches: \`@kenbi\` and every axis marker (\`@spatial\`, \`@threadsafe\`,
+- Where a marker reaches: \`@koichiro\` and every axis marker (\`@spatial\`, \`@threadsafe\`,
   \`@initcheck\`, \`@typecheck\`, \`@refcheck\`) covers the function just below it when there is
   one within a few lines, and the whole file only when there is none. To cover the whole file
   wherever the marker is written, add \`file\`: \`// @refcheck file\`. Prefer that form for a
@@ -221,7 +221,7 @@ the declared intent and reports where they disagree.
 ## Your project's own allocator family (declare once, in the header everyone includes)
 - \`// @allocator <scope::name> { alloc: f g h, realloc: r, free: z }\` — nearly every C
   project wraps malloc (\`AcquireMagickMemory\`, \`xmalloc\`, \`pool_get\` …). Until its
-  wrappers are declared kenbi has no vocabulary for them and says nothing about that memory.
+  wrappers are declared koichiro has no vocabulary for them and says nothing about that memory.
   Declared, every result is a tracked owned resource: unreleased is a \`LEAK\`, released
   twice \`DOUBLE_FREE\`, released with anything but the declared function
   \`WRONG_DEALLOCATOR\`. Several names per field, whitespace-separated; one line per family
@@ -242,7 +242,7 @@ the declared intent and reports where they disagree.
   passed as that argument (the cross-function form of \`alloc\`).
 
 ## Opting in: file, function, or BLOCK
-- \`// @kenbi\` marks what is under discipline; findings outside it are dropped, so adoption is
+- \`// @koichiro\` marks what is under discipline; findings outside it are dropped, so adoption is
   gradual. The marker binds to whatever it sits above: a FILE (at the top, no function below),
   a FUNCTION, or — when it sits above a statement inside a body — that BLOCK alone (a bare
   \`{ … }\`, or an \`if\` / \`for\` / \`while\` / \`switch\` and its body).
@@ -256,7 +256,7 @@ the declared intent and reports where they disagree.
 - \`requires:\` is CHECKED against the compile line: a build that contradicts one is
   \`CONTRACT_PACKAGE_MISMATCH\` (an error — the contracts were written for a different build),
   and a condition the compile line does not settle is reported as unverified, never satisfied.
-- \`version:\` is carried as DECLARED. kenbi cannot read a library's version out of source and
+- \`version:\` is carried as DECLARED. koichiro cannot read a library's version out of source and
   does not pretend to.
 - \`--format=json\` carries \`contractPackages\` with \`versionDeclared\`, \`requires\`,
   \`mismatched\`, \`unverified\` and \`appliesToThisBuild\`.
@@ -268,7 +268,7 @@ the declared intent and reports where they disagree.
 - \`trustedFrontier\` = the uncovered callees a GREEN rests on. Declaring a contract on an
   uncovered callee moves the caller RED -> GREEN and puts that callee here.
 - \`unsafeVouches\` = every \`@unsafe\` that actually suppressed a finding, with its function and
-  line. Such a function is GREEN but never \`verified\`. An operation kenbi cannot verify can
+  line. Such a function is GREEN but never \`verified\`. An operation koichiro cannot verify can
   therefore never read as verified because someone annotated it.
 - All of it is in \`--format=json\`, plus per-entry-point \`flows\` with their \`blockers\`.
 
@@ -276,7 +276,7 @@ the declared intent and reports where they disagree.
 - Three values: non-null (the optimistic default, including a fresh allocation result), MAYBE
   null (a \`@nullable\` declaration, or a merge of both on a join), and known NULL (\`p = NULL\`
   on a tracked pointer, or the result of a release declared \`free_returns_null\`).
-- Dereferencing a MAYBE-null pointer is \`NULL_DEREF\` ("possibly-null"); dereferencing one kenbi
+- Dereferencing a MAYBE-null pointer is \`NULL_DEREF\` ("possibly-null"); dereferencing one koichiro
   knows IS null is also \`NULL_DEREF\`, said separately ("which is null here") — the defensive
   \`free(p); p = NULL;\` followed by a read, or a read after a release that hands back NULL.
 - A known-null pointer owns nothing and releasing it is the defined no-op, so the defensive
@@ -324,7 +324,7 @@ the declared intent and reports where they disagree.
   record TYPE (the form that reaches allocations made through an \`@allocator\` family) — the
   resource is a NODE of a collection chained through that field. Its origin then stands for the
   whole chain: a walk (\`cur = cur->next\`) binds another cursor on the same collection instead
-  of a pointer kenbi cannot place, and a release in the walk removes an ELEMENT.
+  of a pointer koichiro cannot place, and a release in the walk removes an ELEMENT.
 - \`// @drains(<head>)\` on a loop — that loop releases every element of the collection rooted
   at \`<head>\`. Verified, not trusted: a loop that releases nothing is \`CONTRACT_NOT_HONORED\`,
   a collection nothing drains is a \`LEAK\`, \`free(cur); cur = cur->next;\` is a
@@ -348,7 +348,7 @@ the declared intent and reports where they disagree.
   PROTECTED: every write to it must carry \`@maintains\`, else \`UNGUARDED_INVARIANT_WRITE\`;
   and an index bounded by the field is covered through the relation (chaining).
 - \`// @maintains(<same relation>)\` on the write line — you claim the write preserves the
-  invariant; kenbi VERIFIES it (\`p->count++\` under \`if (p->count < cap)\` passes, an
+  invariant; koichiro VERIFIES it (\`p->count++\` under \`if (p->count < cap)\` passes, an
   unguarded increment is \`INVARIANT_NOT_MAINTAINED\`).
 
 ## Definite-assignment axis (opt-in)
@@ -407,7 +407,7 @@ the declared intent and reports where they disagree.
   their argument's block; a fresh allocation (\`@owns\`) points into nothing the caller holds.
 
 ## Reference counting (shared objects)
-How memory is managed is the program's choice; kenbi checks the discipline it chose. A type
+How memory is managed is the program's choice; koichiro checks the discipline it chose. A type
 shared by counting references is declared once, next to the type:
 \`\`\`c
 // @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }
@@ -418,7 +418,7 @@ void buf_retain(Buf *b);        /* takes one more */
 // @frees(b)
 void buf_release(Buf *b);       /* gives one back; frees at zero */
 \`\`\`
-Every holder of a pointer owns one SHARE, and kenbi follows the shares each function holds
+Every holder of a pointer owns one SHARE, and koichiro follows the shares each function holds
 along every path. No marker is needed: the check runs wherever ownership is checked.
 - A share is TAKEN by the retain function, by receiving the result of an \`@owns\` function,
   or by arriving in a parameter declared \`@frees\` / \`@moves\`. It is GIVEN UP by the release
@@ -517,18 +517,18 @@ along every path. No marker is needed: the check runs wherever ownership is chec
 ## Comments next to annotations
 - Do not repeat in an ordinary comment what an annotation already declares — who owns
   a resource, which function frees it, that a parameter may be null, which lock guards
-  a field. kenbi checks the annotation against the code; a prose copy is never checked,
+  a field. koichiro checks the annotation against the code; a prose copy is never checked,
   and once the code changes it silently disagrees with the annotation. With
   \`/* @mem app::buf { free: free, owner: p } */\` on the allocation, write the release
   as \`free(p);\`, not \`free(p);  /* release the buffer */\`.
 - Keep ordinary comments for what the vocabulary cannot say: why the design is this
-  way, constraints from outside the code, intent kenbi does not decide (or \`@llm\` for a
+  way, constraints from outside the code, intent koichiro does not decide (or \`@llm\` for a
   directive a reviewer should verify).
 
 ## Workflow
 1. Write annotated C/C++.
 2. Run \`check_memory_safety\` on the file(s).
-3. Fix what kenbi reports, re-run until it reports no findings. The checker is the
+3. Fix what koichiro reports, re-run until it reports no findings. The checker is the
    judge — the annotations are claims it verifies, which catches mistakes (and LLM
    hallucinations) that a comment alone would hide. A result without findings covers
    only the scope the summary lists (the checks that ran, on which functions, and what

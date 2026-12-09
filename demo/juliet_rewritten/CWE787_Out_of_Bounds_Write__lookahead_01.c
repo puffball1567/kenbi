@@ -1,7 +1,7 @@
 // @spatial
 /* STATE C — the overflow-SAFE rewrite (GREEN). Keep the arithmetic on the TRUSTED limit:
    `len >= 4` blocks the `len - 4` underflow, and `i <= len - 4` then bounds i so the whole
-   4-byte write (up to index i + 3) stays < len. kenbi confirms the write is in range. */
+   4-byte write (up to index i + 3) stays < len. koichiro confirms the write is in range. */
 /*
  * CWE: 787 Out-of-bounds Write — fixed with an overflow-safe headroom check.
  */

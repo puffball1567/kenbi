@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — two DISTINCT instances of one @lock_class are held at once with NO canonical order —
-   the classic AB-BA deadlock (thread 1 transfer(x,y), thread 2 transfer(y,x)). kenbi flags
+   the classic AB-BA deadlock (thread 1 transfer(x,y), thread 2 transfer(y,x)). koichiro flags
    SAME_CLASS_NO_ORDER. Progression: no-order -> wrong-order -> canonical address order. Long
    header for file-level binding. */
 /* CWE: 833 Deadlock (two same-class locks with no canonical order) */

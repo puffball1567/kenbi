@@ -1,7 +1,7 @@
 // @spatial
 /* STATE B — a bound is present but UNDERFLOW-UNSAFE on the limit side: `i <= n - 4` computes
    `n - 4`, which WRAPS to a huge value when n < 4 (unsigned), making the bound vacuous and
-   admitting any i. kenbi judges the check unsound: INAPPROPRIATE_BOUND. It needs the
+   admitting any i. koichiro judges the check unsound: INAPPROPRIATE_BOUND. It needs the
    companion `n >= 4`. */
 /*
  * CWE: 125 Out-of-bounds Read (limit-underflow flavour)

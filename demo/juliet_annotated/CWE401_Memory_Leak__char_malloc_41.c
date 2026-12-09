@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated (the bug is still here).
    Cross-function flow (variant 41): bad() allocates and hands the buffer to a
    sink. We add ONLY the honest contracts:

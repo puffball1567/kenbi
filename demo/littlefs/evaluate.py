@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Measure `kenbi --safety` on littlefs against a ground truth kenbi has no part in.
+"""Measure `koichiro --safety` on littlefs against a ground truth koichiro has no part in.
 
 littlefs documents two properties of its code: it allocates no heap memory when built with
-LFS_NO_MALLOC, and it does not recurse. This script asks kenbi to verify both for every
+LFS_NO_MALLOC, and it does not recurse. This script asks koichiro to verify both for every
 function littlefs exports, and compares each verdict with what the compiler's own call graph
 says (gcc -fcallgraph-info at -O0), completed with the calls the compiler cannot draw: a
 function that names another as a value - passes it as a callback, or assigns it to one -
@@ -10,11 +10,11 @@ reaches it.
 
 Two runs on the source as released (default build, LFS_NO_MALLOC build), then a seeded-fault
 run: one internal function at a time is given a hidden allocation, or a call into a recursive
-helper, and every exported function is checked again. A verdict is wrong when kenbi accepts a
+helper, and every exported function is checked again. A verdict is wrong when koichiro accepts a
 function whose closure violates the property, or reports a violation in one whose closure
 does not.
 
-Usage:  python3 demo/littlefs/evaluate.py --littlefs=PATH [--kenbi=./kenbi] [--mutants=20]
+Usage:  python3 demo/littlefs/evaluate.py --littlefs=PATH [--koichiro=./koichiro] [--mutants=20]
 PATH is a checkout of https://github.com/littlefs-project/littlefs (BSD-3-Clause; the numbers
 in README.md are for tag v2.9.3). Needs gcc 10 or later. Work files go to tmp/littlefs-eval.
 """
@@ -23,11 +23,11 @@ import argparse, collections, json, os, re, shutil, subprocess, sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 parser = argparse.ArgumentParser()
 parser.add_argument('--littlefs', required=True)
-parser.add_argument('--kenbi', default=os.path.join(REPO, 'kenbi'))
+parser.add_argument('--koichiro', default=os.path.join(REPO, 'koichiro'))
 parser.add_argument('--mutants', type=int, default=20)
 args = parser.parse_args()
 SRC = os.path.abspath(args.littlefs)
-KENBI = os.path.abspath(args.kenbi)
+KOICHIRO = os.path.abspath(args.koichiro)
 WORK = os.path.join(REPO, 'tmp', 'littlefs-eval')
 LIBRARY = os.path.join(REPO, 'contracts', 'c-library.contracts.json')
 PROFILES = {"no_heap": {"forbid": ["heap_allocate"]}, "no_recursion": {"forbid": ["recurse"]}}
@@ -49,7 +49,7 @@ def integration_contracts(lfs_c, uses_malloc, uses_free):
         {"symbol": "c:@F@printf", "effects": [], "assumption": "libc.printf.no-heap-no-recursion"},
     ]
     if uses_malloc:
-        # (kenbi knows that malloc allocates and refuses a contract that says otherwise; what
+        # (koichiro knows that malloc allocates and refuses a contract that says otherwise; what
         # the contract adds is that it does nothing else a profile here forbids)
         fns.append({"symbol": "c:@F@malloc", "effects": ["heap_allocate"],
                     "assumption": "libc.malloc.allocates-only"})
@@ -116,7 +116,7 @@ def ground_truth(directory, defines):
     return truth, starts
 
 
-def run_kenbi(directory, defines, truth, uses_malloc, uses_free):
+def run_koichiro(directory, defines, truth, uses_malloc, uses_free):
     lfs_c = os.path.join(directory, 'lfs.c')
     contracts = integration_contracts(lfs_c, uses_malloc, uses_free)
     json.dump(contracts, open(os.path.join(directory, 'integration.contracts.json'), 'w'), indent=1)
@@ -130,10 +130,10 @@ def run_kenbi(directory, defines, truth, uses_malloc, uses_free):
                "profiles": PROFILES, "checks": checks}
     path = os.path.join(directory, 'project.json')
     json.dump(project, open(path, 'w'), indent=1)
-    r = subprocess.run([KENBI, '--format=json', '--safety=' + path], capture_output=True, text=True)
+    r = subprocess.run([KOICHIRO, '--format=json', '--safety=' + path], capture_output=True, text=True)
     result = json.loads(r.stdout)
     if 'obligations' not in result:
-        sys.exit('kenbi refused the input: ' + json.dumps(result.get('findings', [])[:1]))
+        sys.exit('koichiro refused the input: ' + json.dumps(result.get('findings', [])[:1]))
     return result
 
 
@@ -161,7 +161,7 @@ def released(name, defines):
     copy_sources(directory)
     truth, _ = ground_truth(directory, defines)
     heap = any(v['heap'] for v in truth.values())
-    result = run_kenbi(directory, defines, truth, uses_malloc=heap, uses_free=heap)
+    result = run_koichiro(directory, defines, truth, uses_malloc=heap, uses_free=heap)
     c = score(result, truth)
     print('%-22s %2d functions, %3d verdicts: %s' % (name, len(truth), sum(c.values()), dict(c)))
     return c
@@ -180,13 +180,13 @@ def seeded(count):
             src = open(os.path.join(directory, 'lfs.c')).read().split('\n')
             i = line - 1
             while not src[i].rstrip().endswith('{'): i += 1       # the line that opens the body
-            src.insert(i + 1, '    { void *kenbi_probe = malloc(1); (void)kenbi_probe; }'
-                       if kind == 'heap' else '    (void)kenbi_probe_rec(1);')
+            src.insert(i + 1, '    { void *koichiro_probe = malloc(1); (void)koichiro_probe; }'
+                       if kind == 'heap' else '    (void)koichiro_probe_rec(1);')
             head = ['#include <stdlib.h>',
-                    'static int kenbi_probe_rec(int n) { return n ? kenbi_probe_rec(n - 1) : 0; }']
+                    'static int koichiro_probe_rec(int n) { return n ? koichiro_probe_rec(n - 1) : 0; }']
             open(os.path.join(directory, 'lfs.c'), 'w').write('\n'.join(head + src))
             truth, _ = ground_truth(directory, ['-DLFS_NO_MALLOC'])
-            result = run_kenbi(directory, ['-DLFS_NO_MALLOC'], truth,
+            result = run_koichiro(directory, ['-DLFS_NO_MALLOC'], truth,
                                uses_malloc=(kind == 'heap'), uses_free=False)
             total.update(score(result, truth))
     print('%-22s %2d seeded faults, %4d verdicts: %s' % ('seeded', 2 * len(picked), sum(total.values()), dict(total)))
@@ -198,7 +198,7 @@ INTEGRATION = '''#include "lfs.h"
 
 /* What an application does: install a block device in the configuration. */
 static lfs_rambd_t ram;
-const struct lfs_config kenbi_demo_config = {
+const struct lfs_config koichiro_demo_config = {
     .context = &ram,
     .read = lfs_rambd_read,
     .prog = lfs_rambd_prog,
@@ -212,7 +212,7 @@ const struct lfs_config kenbi_demo_config = {
 
 def integrated(fault):
     """The block-device contracts say what may be installed in `struct lfs_config`. With the
-    code that installs a device among the sources, kenbi checks each contract against the
+    code that installs a device among the sources, koichiro checks each contract against the
     function stored there. `fault`: the RAM device's read function is given an allocation,
     which contradicts the contract."""
     directory = os.path.join(WORK, 'integrated_fault' if fault else 'integrated')
@@ -225,7 +225,7 @@ def integrated(fault):
         src = open(path).read().split('\n')
         i = next(k for k, l in enumerate(src) if l.startswith('int lfs_rambd_read('))
         while not src[i].rstrip().endswith('{'): i += 1
-        src.insert(i + 1, '    { void *kenbi_probe = malloc(1); (void)kenbi_probe; }')
+        src.insert(i + 1, '    { void *koichiro_probe = malloc(1); (void)koichiro_probe; }')
         open(path, 'w').write('\n'.join(['#include <stdlib.h>'] + src))
     defines = ['-DLFS_NO_MALLOC']
     truth, _ = ground_truth(directory, defines)
@@ -243,10 +243,10 @@ def integrated(fault):
                "profiles": PROFILES, "checks": checks}
     path = os.path.join(directory, 'project.json')
     json.dump(project, open(path, 'w'), indent=1)
-    r = subprocess.run([KENBI, '--format=json', '--safety=' + path], capture_output=True, text=True)
+    r = subprocess.run([KOICHIRO, '--format=json', '--safety=' + path], capture_output=True, text=True)
     result = json.loads(r.stdout)
     if 'obligations' not in result:
-        sys.exit('kenbi refused the input: ' + json.dumps(result.get('findings', [])[:1]))
+        sys.exit('koichiro refused the input: ' + json.dumps(result.get('findings', [])[:1]))
     mismatches = [f for f in result['findings'] if f['code'] == 'CONTRACT_EFFECT_MISMATCH']
     unchecked = [f for f in result['findings'] if f['code'] in ('CONTRACT_BODY_UNVERIFIED', 'CONTRACT_STORE_UNKNOWN')]
     print('%-22s status %s, contract mismatches: %d, contracts left unchecked: %d' % (

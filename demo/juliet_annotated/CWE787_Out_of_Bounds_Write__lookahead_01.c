@@ -1,7 +1,7 @@
 // @spatial
 /* STATE B — a bound guard is PRESENT but OVERFLOW-UNSAFE. `i + 4 <= len` computes `i + 4` on
    the untrusted `i`, which WRAPS for an unsigned value near the maximum (passing the check)
-   while the 4-byte write at `dst + i` is out of range. kenbi judges the check itself:
+   while the 4-byte write at `dst + i` is out of range. koichiro judges the check itself:
    INAPPROPRIATE_BOUND. You cannot guard your way out with a wrap-prone check — still RED. */
 /*
  * CWE: 787 Out-of-bounds Write

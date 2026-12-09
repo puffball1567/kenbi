@@ -1,7 +1,7 @@
 // @spatial
 /* STATE C — `payload` is bounded against the record length with the 19-byte (1+2+16) heartbeat
    overhead, so the copy cannot read past the record. GREEN. (The upstream fix wrote the guard as
-   `1 + 2 + payload + 16 > rrec.length` — kenbi flags THAT expression as overflow-unsafe, since
+   `1 + 2 + payload + 16 > rrec.length` — koichiro flags THAT expression as overflow-unsafe, since
    `payload + 19` can wrap; this overflow-safe form keeps the arithmetic off the untrusted
    payload.) */
 /* CWE: 125 Out-of-bounds Read — OpenSSL Heartbleed, fixed. */

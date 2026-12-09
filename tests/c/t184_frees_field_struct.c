@@ -7,7 +7,7 @@ typedef struct { char *structFirst; } S;
 // @frees(myStruct.structFirst)
 void sink(S myStruct);   // definition in another file; frees myStruct.structFirst
 
-// @kenbi
+// @koichiro
 void double_free(void) {
   char *data;
   S myStruct;
@@ -18,7 +18,7 @@ void double_free(void) {
   sink(myStruct);   // sink frees the field (data), already freed here -> double free   //EXPECT DOUBLE_FREE
 }
 
-// @kenbi
+// @koichiro
 void transfer_ok(void) {
   char *data;
   S myStruct;

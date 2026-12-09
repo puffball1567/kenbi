@@ -26,7 +26,7 @@ void use(const struct elem *p);
 struct list *ListOf(void);
 
 // --- 1. the hand-off accounts for the element: not a leak ------------------------------------
-// @kenbi
+// @koichiro
 void handed_to_the_container(struct list *l) {
   /* @mem t::e { free: free, owner: e } */
   struct elem *e = (struct elem *)malloc(sizeof(*e));
@@ -37,7 +37,7 @@ void handed_to_the_container(struct list *l) {
 
 // --- 2. …and the element is still readable afterwards ----------------------------------------
 // This is the half `@moves` gets wrong: putting a pointer in a list does not invalidate it.
-// @kenbi
+// @koichiro
 void read_after_the_hand_off(struct list *l) {
   /* @mem t::e { free: free, owner: e } */
   struct elem *e = (struct elem *)malloc(sizeof(*e));
@@ -48,7 +48,7 @@ void read_after_the_hand_off(struct list *l) {
 }
 
 // --- 3. releasing it in the caller is now a double free ---------------------------------------
-// @kenbi
+// @koichiro
 void released_after_the_hand_off(struct list *l) {
   /* @mem t::e { free: free, owner: e } */
   struct elem *e = (struct elem *)malloc(sizeof(*e));
@@ -58,7 +58,7 @@ void released_after_the_hand_off(struct list *l) {
 }
 
 // --- 4. handing the same element to two containers ---------------------------------------------
-// @kenbi
+// @koichiro
 void handed_to_two_containers(struct list *a, struct list *b) {
   /* @mem t::e { free: free, owner: e } */
   struct elem *e = (struct elem *)malloc(sizeof(*e));
@@ -69,7 +69,7 @@ void handed_to_two_containers(struct list *a, struct list *b) {
 
 // --- 5. the element's own fields go with it ----------------------------------------------------
 // The container carries what the element owns; the field is not left behind as a leak.
-// @kenbi
+// @koichiro
 void fields_go_with_the_element(struct list *l) {
   /* @mem t::e { free: free, owner: e } */
   struct elem *e = (struct elem *)malloc(sizeof(*e));
@@ -81,27 +81,27 @@ void fields_go_with_the_element(struct list *l) {
 
 // --- 6. handing away a pointer this function does not own is default-red -----------------------
 // The caller may free it too, so the transfer is unverifiable until the intake is declared.
-// @kenbi
+// @koichiro
 void hands_away_a_borrowed_parameter(struct list *l, struct elem *e) {
   (void)AppendToList(l, e);   //EXPECT UNCONTRACTED_MOVE
 }
 
 // --- 7. …and with the intake declared, it is the discharge ------------------------------------
-// @kenbi
+// @koichiro
 // @frees(e)
 void passes_ownership_on(struct list *l, struct elem *e) {
   (void)AppendToList(l, e);
 }
 
 // --- 8. handing away something only borrowed is a bug ------------------------------------------
-// @kenbi
+// @koichiro
 // @borrows(e)
 void hands_away_a_borrow(struct list *l, struct elem *e) {
   (void)AppendToList(l, e);   //EXPECT BORROW_MOVED
 }
 
 // --- 9. releasing first, then handing it over --------------------------------------------------
-// @kenbi
+// @koichiro
 void freed_then_handed_over(struct list *l) {
   /* @mem t::e { free: free, owner: e } */
   struct elem *e = (struct elem *)malloc(sizeof(*e));

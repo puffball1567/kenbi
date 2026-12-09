@@ -226,9 +226,9 @@ int in_loop(int n) {
   return 0;
 }
 
-// a setjmp in a form kenbi does not model
+// a setjmp in a form koichiro does not model
 int as_statement(void) {
   setjmp(parse_fail);                             //EXPECT UNSUPPORTED_SETJMP
   return 0;
 }
-// @kenbi
+// @koichiro

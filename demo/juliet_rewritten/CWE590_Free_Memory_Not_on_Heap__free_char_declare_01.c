@@ -1,8 +1,8 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN).
    The non-heap free is gone: the buffer is allocated on the HEAP, declared as a
    resource owned by `data`, and freed exactly once. Only heap allocations may be
-   freed, so kenbi now confirms the function is safe. */
+   freed, so koichiro now confirms the function is safe. */
 /*
  * CWE: 590 Free Memory Not on Heap — fixed.
  */

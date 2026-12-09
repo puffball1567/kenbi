@@ -7,15 +7,15 @@
 ## — see the struct comments. Verified against libclang-14.
 ##
 ## Loaded dynamically, at startup, so the binary needs no link-time libclang. Which library is
-## loaded is decided when kenbi runs (see `libclangPath`): the environment variable
-## `KENBI_LIBCLANG` names it, or it is looked for under the names and in the places the
-## platform's packages use. `-d:kenbiLibclang=...` at build time sets the default for a build.
+## loaded is decided when koichiro runs (see `libclangPath`): the environment variable
+## `KOICHIRO_LIBCLANG` names it, or it is looked for under the names and in the places the
+## platform's packages use. `-d:koichiroLibclang=...` at build time sets the default for a build.
 
 import std/[os, dynlib, strutils]
 
-const libclangBuild {.strdefine: "kenbiLibclang".} = ""
+const libclangBuild {.strdefine: "koichiroLibclang".} = ""
 
-const libclangEnv* = "KENBI_LIBCLANG"
+const libclangEnv* = "KOICHIRO_LIBCLANG"
 
 proc libclangCandidates(): seq[string] =
   ## The names and paths tried when nothing says which libclang to load, in order. A bare name
@@ -42,9 +42,9 @@ var libclangLoaded: string       ## what `libclangPath` settled on (empty until 
 var libclangHandle: LibHandle    ## ... and the library itself
 
 proc libclangPath*(): string =
-  ## The libclang to load: `KENBI_LIBCLANG` if it is set, else the build's default if it has
+  ## The libclang to load: `KOICHIRO_LIBCLANG` if it is set, else the build's default if it has
   ## one, else the first of the platform's candidates that loads. When none can be loaded
-  ## kenbi cannot read C or C++ at all, so it says what it tried and stops.
+  ## koichiro cannot read C or C++ at all, so it says what it tried and stops.
   if libclangLoaded.len > 0: return libclangLoaded
   var tried: seq[string]
   let named = getEnv(libclangEnv)
@@ -61,7 +61,7 @@ proc libclangPath*(): string =
       libclangLoaded = cand
       libclangHandle = h
       return cand
-  stderr.writeLine "kenbi: could not load libclang. Tried: " & tried.join(", ")
+  stderr.writeLine "koichiro: could not load libclang. Tried: " & tried.join(", ")
   if named.len > 0:
     stderr.writeLine "  " & libclangEnv & " is set to '" & named & "': it must be the path of " &
       "the libclang shared library itself."
@@ -566,7 +566,7 @@ var workingDirectory*: string
 proc fileName*(f: CXFile): string =
   ## The path of a file in the translation unit, the same with every libclang: a name libclang
   ## gives relative to the working directory it parsed with is resolved against that directory,
-  ## not against kenbi's own.
+  ## not against koichiro's own.
   if f.isNil: return ""
   result = $clang_getFileName(f)
   if result.len > 0 and workingDirectory.len > 0 and not result.isAbsolute:

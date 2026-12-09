@@ -1,6 +1,6 @@
 #include <stdlib.h>
 // FIELD OWNERSHIP (#2 increment). Storing an owned pointer into a one-level field path
-// (`b->buf = p`) transfers ownership to the FIELD: kenbi tracks a double-free / use-after-free
+// (`b->buf = p`) transfers ownership to the FIELD: koichiro tracks a double-free / use-after-free
 // THROUGH the field (exactly like a direct `b->buf = malloc`), instead of dropping tracking with
 // an ESCAPE_UNCHECKED advisory. The field is excluded from the leak scan — the base struct may
 // escape carrying the obligation (full field LIFETIME / leak modelling is the deferred #2 work).

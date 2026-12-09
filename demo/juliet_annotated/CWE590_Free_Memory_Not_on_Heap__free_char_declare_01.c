@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated (the bug is still here).
    bad() points `data` at a STACK array (dataBuffer[100]) and then free()s it.
    There is no honest @mem for it — it is not a heap resource — so the honest

@@ -3,10 +3,10 @@
 /* The other C list: nodes on the heap, chained through a field, released one at a time.
    It is not an arena (see demo/dll.c) — each node IS freed individually — and it is where
    a per-allocation-site resource model shows through: every node comes from the same
-   `malloc`, so without a declaration kenbi sees one object where the program has a chain,
+   `malloc`, so without a declaration koichiro sees one object where the program has a chain,
    and every walk along the chain reads as a use after free.
 
-   Two declarations make it checkable, and kenbi verifies both rather than trusting them:
+   Two declarations make it checkable, and koichiro verifies both rather than trusting them:
    `link:` says the resource is a NODE of a collection chained through `next`, and
    `@drains(head)` says the last loop releases every element of it. */
 

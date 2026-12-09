@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — `touch_shared` declares `@requires_lock(g_lock)`: callers must already hold g_lock.
-   This caller never acquires it. kenbi default-reds the precondition violation:
+   This caller never acquires it. koichiro default-reds the precondition violation:
    REQUIRED_LOCK_NOT_HELD. Progression: no-lock -> released-too-early -> held-across-call. */
 /* CWE: 667 Improper Locking (calling a @requires_lock function without the lock) */
 typedef struct { int dummy; } pthread_mutex_t;

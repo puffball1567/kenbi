@@ -1,4 +1,4 @@
-/* kenbi overlay for ImageMagick — what the project's functions do with a pointer they are
+/* koichiro overlay for ImageMagick — what the project's functions do with a pointer they are
  * GIVEN, declared BY NAME. Comments only, so it is force-included with `-include` and nothing
  * in ImageMagick is edited.
  *
@@ -8,7 +8,7 @@
  * unnamed — `DestroyKernelInfo(KernelInfo *)` — and the call sites that need the contract are
  * in the files that see only that prototype.
  *
- * These are claims kenbi CHECKS, not switches that silence it. A `borrows:` declaration says
+ * These are claims koichiro CHECKS, not switches that silence it. A `borrows:` declaration says
  * the callee does not take ownership, so the caller still owes the release — declaring it turns
  * "I cannot tell what happens here" into a decidable obligation, and two new `LEAK`s appeared
  * on this list for exactly that reason. A `frees:` declaration carries a body obligation:

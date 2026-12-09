@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated: `curl_multi_cleanup` @frees the handle (as it really does), and
    the handle is owned by `m`. Using it afterwards is a use-after-free — the reason converges to
    USE_AFTER_FREE. This is the real CVE-2018-16840 bug: Curl_close cleaned up the multi handle and

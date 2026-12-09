@@ -1,6 +1,6 @@
 // @spatial
 // SPATIAL taint dataflow: an untrusted length flows through a LOCAL (and through a
-// struct-field read) to a buffer write. kenbi follows the scalar value — a copy of an
+// struct-field read) to a buffer write. koichiro follows the scalar value — a copy of an
 // unvalidated value stays unvalidated — so the overflow is caught even when it is not
 // the parameter used directly. A bound check on the local clears it.
 #include <string.h>

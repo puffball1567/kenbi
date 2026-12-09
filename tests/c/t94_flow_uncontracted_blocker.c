@@ -9,7 +9,7 @@
 
 void raw(char *buf);   // no @frees / @borrows / @moves contract
 
-// @kenbi
+// @koichiro
 void handler(int n) {
   /* @mem demo::buf { free: free, owner: p } */
   char *p = malloc(n);

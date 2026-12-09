@@ -7,7 +7,7 @@
 
 struct S { int a; };
 
-// @kenbi
+// @koichiro
 void leak_elaborated() {
   /* @mem t::s { free: delete, owner: d } */
   struct S *d;
@@ -15,7 +15,7 @@ void leak_elaborated() {
   d->a = 0;
 }
 
-// @kenbi
+// @koichiro
 void released_elaborated() {
   /* @mem t::s2 { free: delete, owner: e } */
   struct S *e;
@@ -24,7 +24,7 @@ void released_elaborated() {
   delete e;
 }
 
-// @kenbi
+// @koichiro
 void double_release_elaborated() {
   /* @mem t::s3 { free: delete, owner: f } */
   struct S *f;

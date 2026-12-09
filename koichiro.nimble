@@ -1,11 +1,11 @@
 # Package
 
-version       = "0.3.4"
+version       = "0.4.0"
 author        = "puffball1567"
 description   = "Annotation-driven static memory-safety checker for C/C++"
 license       = "Apache-2.0"
 srcDir        = "src"
-bin           = @["kenbi"]
+bin           = @["koichiro"]
 
 # Dependencies
 
@@ -20,7 +20,7 @@ task testc, "run the libclang front-end suite on real C / C++ (needs libclang)":
 
 task testsafety, "build and test configured effect and protocol verification":
   mkDir "tmp"   # the suites write their scratch files under tmp/, which a fresh clone lacks
-  exec "nim c --hints:off -d:release -o:kenbi src/kenbi.nim"
+  exec "nim c --hints:off -d:release -o:koichiro src/koichiro.nim"
   exec "python3 tests/run_tests_safety.py"
   exec "python3 tests/run_tests_protocols.py"
   exec "python3 tests/run_tests_borrows.py"
@@ -99,8 +99,8 @@ task testall, "run every test suite":
   exec "nim r --hints:off -d:release tests/run_tests.nim"
   exec "nim r --hints:off -d:release tests/run_tests_c.nim"
   exec "nim r --hints:off -d:release tests/run_tests_loop_bindings.nim"
-  exec "nim c --hints:off -d:release -o:kenbi src/kenbi.nim"
-  exec "nim r --hints:off -d:release tests/run_tests_project.nim"   # uses ./kenbi for the --project checks
+  exec "nim c --hints:off -d:release -o:koichiro src/koichiro.nim"
+  exec "nim r --hints:off -d:release tests/run_tests_project.nim"   # uses ./koichiro for the --project checks
   exec "python3 tests/run_tests_safety.py"
   exec "python3 tests/run_tests_protocols.py"
   exec "python3 tests/run_tests_borrows.py"

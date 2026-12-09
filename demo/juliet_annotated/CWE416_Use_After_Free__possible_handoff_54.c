@@ -1,8 +1,8 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated: `release` @frees its argument (takes ownership, releases once).
-   The caller then USES `p`, so with the hand-off declared kenbi proves the buffer is touched after
+   The caller then USES `p`, so with the hand-off declared koichiro proves the buffer is touched after
    it was freed: the POSSIBLE hint becomes a confident USE_AFTER_FREE. This header is >6 lines so
-   @kenbi binds FILE-LEVEL and covers both functions.
+   @koichiro binds FILE-LEVEL and covers both functions.
    CWE: 416 Use After Free (a @frees hand-off then a use). */
 #include <stdlib.h>
 // @frees(p)

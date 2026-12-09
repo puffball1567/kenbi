@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE C — the handle is used BEFORE it is cleaned up, so no access outlives the free. GREEN.
    (The upstream fix instead nulls `data->multi_easy` right after cleanup so the later re-entrant
    path skips it; using-before-cleanup is the equivalent safe ordering.) */

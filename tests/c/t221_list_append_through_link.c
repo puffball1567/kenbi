@@ -19,7 +19,7 @@ void *rel(void *p);
 typedef struct node_t { struct node_t *next; char *payload; } Node;
 
 // GREEN: built by appending through the link, drained by a declared loop.
-// @kenbi
+// @koichiro
 void build_and_drain(int n) {
   Node *head = (Node *) 0, *cur = (Node *) 0, *nx;
   int i;
@@ -41,7 +41,7 @@ void build_and_drain(int n) {
 
 // RED: the collection is built and never drained. One finding for the COLLECTION — not one per
 // appended node, which is the whole point: the origin stands for the chain.
-// @kenbi
+// @koichiro
 void build_and_abandon(int n) {
   Node *head = (Node *) 0, *cur = (Node *) 0;
   int i;
@@ -58,7 +58,7 @@ void build_and_abandon(int n) {
 
 // RED: a NON-link field of the same record is an ordinary owned field and still leaks. The
 // exemption is for the declared link only.
-// @kenbi
+// @koichiro
 void payload_leaks(void) {
   Node *own = (Node *) acq(1, sizeof(*own));   //EXPECT LEAK
   own->payload = (char *) acq(8, 1);   //EXPECT LEAK

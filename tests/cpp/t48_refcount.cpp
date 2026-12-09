@@ -1,8 +1,8 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING in C++: the same discipline with free functions (`node_ref(n)`) and with
 // member functions (`o->AddRef()`, `delete this`). A `new` object starts with the count its
 // class gives it — the counter's default member initialiser or what its constructors set —
-// when kenbi can read that from the class.
+// when koichiro can read that from the class.
 #include <cstdlib>
 // @allocator rc::heap { alloc: malloc, free: free }
 // @refcounted Node { count: refs, retain: node_ref, release: node_unref }

@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: the corrected program — every share taken is given back exactly once,
 // a stored pointer is released before it is replaced, and nothing is used after the last
 // share is gone. No findings.

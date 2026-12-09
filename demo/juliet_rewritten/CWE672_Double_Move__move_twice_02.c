@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE C — the buffer is moved exactly once; nothing touches it after the transfer. GREEN. */
 /* CWE: 672 Operation on a Resource after Release — fixed by moving once. */
 #include <stdlib.h>

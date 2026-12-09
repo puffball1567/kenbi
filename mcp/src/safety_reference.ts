@@ -1,12 +1,12 @@
-// The reference for the configured checks, served as the `kenbi://safety` resource.
-export const SAFETY_REFERENCE = `# kenbi configured checks (\`--safety\`) — reference
+// The reference for the configured checks, served as the `koichiro://safety` resource.
+export const SAFETY_REFERENCE = `# koichiro configured checks (\`--safety\`) — reference
 
 Some rules of low-level code are not memory safety: an interrupt handler must not allocate or
-block, a filesystem must not recurse. kenbi checks them when a project declares them. Use the
+block, a filesystem must not recurse. koichiro checks them when a project declares them. Use the
 \`check_configured_safety\` tool with the project file.
 
 ## What is checked
-For each function (or block) the project names, kenbi collects every effect the function and
+For each function (or block) the project names, koichiro collects every effect the function and
 everything it calls MAY perform, and compares it with what the profile forbids.
 
 | effect | meaning |
@@ -90,7 +90,7 @@ more than the contract declares is \`CONTRACT_EFFECT_MISMATCH\`, reported at the
 |---|---|
 | \`verified\` | holds, with nothing taken on declaration |
 | \`conditional\` | holds if the listed assumptions do |
-| \`unverified\` | kenbi could not decide — NOT a pass |
+| \`unverified\` | koichiro could not decide — NOT a pass |
 | \`violation\` | the code may do what the profile forbids, or contradicts a contract |
 
 The run is accepted only when every obligation is \`verified\`, or \`conditional\` on assumptions

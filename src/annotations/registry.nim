@@ -44,7 +44,7 @@ proc runCollector*(ctx: var Ctx, kw: string, a: AnnArgs): bool =
 proc registeredKeywords*(): seq[string] =
   ## Every directive keyword a plugin has registered a collector for (ownership /
   ## null-safety / advisory). The single source of truth for the plugin-provided
-  ## half of the annotation vocabulary — consumed by `kenbi strip` so it removes
+  ## half of the annotation vocabulary — consumed by `koichiro strip` so it removes
   ## exactly what `scanCommentTokens` recognises (no drift). Call after
   ## `registerBuiltinAnnotations()` so the table is populated.
   for k in collectors.keys: result.add k

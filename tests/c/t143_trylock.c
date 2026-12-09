@@ -1,7 +1,7 @@
 // @threadsafe
 // CONCURRENCY v2 — trylock as a CONDITIONAL acquire. `pthread_mutex_trylock(&m)` returns 0
 // (success: the lock is HELD) or nonzero (failure: NOT held), so the lock is held only on the
-// SUCCESS branch. kenbi recognises this from the enclosing `if` condition (never as an
+// SUCCESS branch. koichiro recognises this from the enclosing `if` condition (never as an
 // unconditional acquire) and adds the lock to the held-set of the success branch only — the same
 // branch-fact machinery as null narrowing. Forms (success/held branch in parens):
 //   `trylock()==0` / `!trylock()`  (THEN)   ·   `trylock()!=0` / bare `if(trylock())`  (ELSE).

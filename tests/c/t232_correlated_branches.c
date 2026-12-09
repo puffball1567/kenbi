@@ -6,7 +6,7 @@
 //
 // A may-merge analysis considers the allocated-and-not-freed combination, which the program
 // cannot produce: `want` is a local the function never assigns, so the two branches are the same
-// branch. kenbi records what a branch proves about such a STABLE scalar — one it never assigns
+// branch. koichiro records what a branch proves about such a STABLE scalar — one it never assigns
 // and never takes the address of — and a later test of it takes only the branch the path can
 // still reach.
 //
@@ -23,7 +23,7 @@ int opt(void);
 void use(const char *p);
 
 // --- 1. the nested form is decided ------------------------------------------------------------
-// @kenbi
+// @koichiro
 void nested_same_flag(void) {
   int want = opt();
   char *p = NULL;
@@ -34,7 +34,7 @@ void nested_same_flag(void) {
 }
 
 // --- 2. the negated form too --------------------------------------------------------------------
-// @kenbi
+// @koichiro
 void nested_negated(void) {
   int skip = opt();
   char *p = NULL;
@@ -45,7 +45,7 @@ void nested_negated(void) {
 }
 
 // --- 3. a parameter is stable too ----------------------------------------------------------------
-// @kenbi
+// @koichiro
 void stable_parameter(int want) {
   char *p = NULL;
   if (want) {
@@ -56,7 +56,7 @@ void stable_parameter(int want) {
 
 // --- 4. a scalar the function ASSIGNS is not stable ------------------------------------------------
 // Nothing may be concluded from the first test, so both branches of the second stay live.
-// @kenbi
+// @koichiro
 void reassigned_flag(void) {
   int want = opt();
   char *p = NULL;
@@ -69,7 +69,7 @@ void reassigned_flag(void) {
 
 // --- 5. two SEPARATE calls are not correlated -------------------------------------------------------
 // `opt()` may answer differently each time, so this really can allocate without freeing.
-// @kenbi
+// @koichiro
 void two_calls(void) {
   char *p = NULL;
   if (opt()) {
@@ -79,7 +79,7 @@ void two_calls(void) {
 }
 
 // --- 6. a DIFFERENT stable flag is not the same flag --------------------------------------------------
-// @kenbi
+// @koichiro
 void different_flags(void) {
   int a = opt();
   int b = opt();
@@ -92,7 +92,7 @@ void different_flags(void) {
 
 // --- 7. the address-taken escape hatch ------------------------------------------------------------------
 // `&want` hands the variable to something that can write it, so it is not stable.
-// @kenbi
+// @koichiro
 void address_taken(void) {
   int want = opt();
   char *p = NULL;
@@ -107,7 +107,7 @@ void address_taken(void) {
 // --- 8. THE KNOWN LIMIT: the sequential form is still reported ------------------------------------------
 // The join after the first `if` drops what the branches disagree about. Asserted so the day it
 // is decided, this test says so.
-// @kenbi
+// @koichiro
 void sequential_form_not_yet(void) {
   int want = opt();
   char *p = NULL;

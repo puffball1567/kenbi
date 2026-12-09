@@ -9,8 +9,8 @@ import tempfile
 
 repo = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
-parser.add_argument('--kenbi', default=str(repo / 'kenbi'))
-binary = str(Path(parser.parse_args().kenbi).resolve())
+parser.add_argument('--koichiro', default=str(repo / 'koichiro'))
+binary = str(Path(parser.parse_args().koichiro).resolve())
 template = (repo / 'tests/c/t244_protocol_blocks.c').read_text()
 count = 0
 with tempfile.TemporaryDirectory(prefix='blocks-', dir=repo / 'tmp') as directory:

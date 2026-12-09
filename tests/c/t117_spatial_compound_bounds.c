@@ -1,5 +1,5 @@
 // @spatial
-// SPATIAL compound guards + offset arithmetic — the everyday parser idiom. kenbi now
+// SPATIAL compound guards + offset arithmetic — the everyday parser idiom. koichiro now
 // recognises: a `&&` conjunction (lower + upper bound), a variable bound with a `± k`
 // offset (the look-ahead `pos + 4 <= len`), and a neighbour access `buf[i + k]` (whose
 // bound must cover `i + k`, not just `i`). Matching stays identity-based / no range
