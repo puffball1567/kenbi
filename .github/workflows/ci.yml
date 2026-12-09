@@ -93,6 +93,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The Nim setup unpacks its Windows archive with `unzip`, which the runner image does
+      # not always provide.
+      - name: Provide unzip
+        if: runner.os == 'Windows'
+        run: command -v unzip || choco install unzip -y --no-progress
+
       - name: Install Nim
         uses: jiro4989/setup-nim-action@v2
         with:
