@@ -467,7 +467,8 @@ const
   rcStep* = 7        ## the counter of `aKey` changes by off2
   rcSet* = 8         ## the counter of `aKey` is assigned off2 (-1: not a constant)
   rcDealloc* = 9     ## the object `aKey` points to is deallocated by `b`
-  rcUnmodeled* = 10  ## something the pass does not follow (`a` says what)
+  rcUnmodeled* = 10  ## something the pass does not follow (`a` says what). off2 1: only
+                     ## where the storage named `b` may already hold a pointer
   rcKill* = 11       ## the variable named `a` is assigned: stored pointers named through it
                      ## are other locations from here on
   rcUnproven* = 12   ## `a` is passed to `b`, which has no body here and no contract

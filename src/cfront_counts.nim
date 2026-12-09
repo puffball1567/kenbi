@@ -375,14 +375,36 @@ proc rcCall(ctx: Ctx, rc: var RcFn, call: CXCursor, outp: var seq[Stmt]) =
         a = "'" & d.disp & "' is deallocated directly; a stored pointer to a counted object " &
             "is given up with its release function")
     return
+  # Bytes written over storage that holds counted pointers, or copied out of it: the pointers
+  # that are overwritten lose their shares, and the copies hold none. The storage is an
+  # object with such pointers inside it, or a table of them (`T **`).
+  proc holdsCounted(ctx: Ctx, arg: CXCursor): bool =
+    let t = clang_getCanonicalType(clang_getCursorType(refStrip(arg)))
+    if t.kind == tyPointer:
+      let pointee = clang_getPointeeType(t)
+      return ctx.rcTypeName(pointee).len > 0 or ctx.rcHoldsCounted(pointee)
+    ctx.rcHoldsCounted(t)
   if name in ["memcpy", "memmove", "__builtin_memcpy", "__builtin_memmove"] and nargs >= 2:
-    let src = refStrip(clang_Cursor_getArgument(call, 1))
-    let st = clang_getCanonicalType(clang_getCursorType(src))
-    if (st.kind == tyPointer and ctx.rcHoldsCounted(clang_getPointeeType(st))) or
-       ctx.rcHoldsCounted(st):
+    if ctx.holdsCounted(clang_Cursor_getArgument(call, 1)) or
+       ctx.holdsCounted(clang_Cursor_getArgument(call, 0)):
       outp.add rc.rcEmit(rcUnmodeled, line,
-        a = "'" & name & "' copies an object that holds pointers to reference-counted " &
-            "objects: the copy holds each of them without a share of its own")
+        a = "'" & name & "' copies storage that holds pointers to reference-counted " &
+            "objects: each copy holds its pointer without a share of its own, and a pointer " &
+            "it overwrites loses the share it held. Move the pointers one by one, taking and " &
+            "giving back the shares.")
+  if name in ["memset", "__builtin_memset", "bzero"] and nargs >= 1:
+    if ctx.holdsCounted(clang_Cursor_getArgument(call, 0)):
+      # Storage nothing has been stored into yet has no pointer to lose: `p = malloc(…);
+      # memset(p, 0, …)`, or a local struct cleared before use. The analysis knows which.
+      var dst = refStrip(clang_Cursor_getArgument(call, 0))
+      if clang_getCursorKind(dst) == ckUnaryOperator and ctx.firstTokenSpelling(dst) == "&":
+        let inner = collectChildren(dst)
+        if inner.len == 1: dst = refStrip(inner[0])
+      let base = (if clang_getCursorKind(dst) == ckDeclRefExpr: spelling(dst) else: "")
+      outp.add rc.rcEmit(rcUnmodeled, line, b = base, off2 = 1,
+        a = "'" & name & "' writes over storage that holds pointers to reference-counted " &
+            "objects: a pointer it overwrites loses the share it held. Release each pointer " &
+            "first, or clear them one by one.")
   var names: seq[string]
   var freshAfter: seq[RcDesig]
   var freedBase = ""

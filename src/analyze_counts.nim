@@ -477,6 +477,8 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
           "' may still hold a pointer with its share: that share is never given back. " &
           "Release it with '" & r.decl.release & "' first.")
   of rcUnmodeled:
+    # off2 1: only where the storage named `b` may already hold a pointer
+    if s.off2 == 1 and s.b.len > 0 and s.b in st.fresh: return
     r.rcDiag(s.line, "COUNT_UNPROVEN", s.a)
   of rcUnproven:
     r.rcDiag(s.line, "COUNT_UNPROVEN",
