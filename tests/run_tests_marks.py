@@ -11,8 +11,8 @@ import tempfile
 
 repo = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
-parser.add_argument('--kenbi', default=str(repo / 'kenbi'))
-binary = str(Path(parser.parse_args().kenbi).resolve())
+parser.add_argument('--koichiro', default=str(repo / 'koichiro'))
+binary = str(Path(parser.parse_args().koichiro).resolve())
 fixture = repo / 'tests/c/t296_buffer_marks.c'
 lines = fixture.read_text().splitlines()
 count = 0

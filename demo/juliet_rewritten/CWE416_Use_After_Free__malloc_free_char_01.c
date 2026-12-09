@@ -1,8 +1,8 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN).
    The use-after-free is gone: the buffer is USED while still live, then freed
    exactly once, and never touched afterwards. The ownership obligation is
-   discharged by the single free(). kenbi confirms the function is safe. */
+   discharged by the single free(). koichiro confirms the function is safe. */
 /*
  * CWE: 416 Use After Free — fixed.
  */

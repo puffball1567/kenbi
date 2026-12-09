@@ -109,7 +109,7 @@ proc rcDedupe(r: var RcRun, sts: seq[RcSt], line: int): seq[RcSt] =
     seen.incl k
     if result.len >= rcMaxStates:
       r.rcDiag(line, "COUNT_UNPROVEN",
-        "this function reaches more distinct reference-count states here than kenbi follows " &
+        "this function reaches more distinct reference-count states here than koichiro follows " &
         "(" & $rcMaxStates & "); the paths beyond that are not checked — split the function")
       break
     result.add st
@@ -230,7 +230,7 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
         "keeps it alive.")
     if o.n >= rcMaxShares:
       r.rcDiag(s.line, "COUNT_UNPROVEN",
-        "this function holds more shares of '" & s.a & "' than kenbi follows (" &
+        "this function holds more shares of '" & s.a & "' than koichiro follows (" &
         $rcMaxShares & ")")
     else:
       # a share taken on a borrowed parameter is this function's own: where it was taken is
@@ -425,7 +425,7 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
       if s.off2 < 0:
         r.rcDiag(s.line, "COUNT_UNPROVEN",
           "the counter of the new object '" & s.a & "' is set to a value that is not a " &
-          "constant: kenbi cannot tell how many shares it starts with")
+          "constant: koichiro cannot tell how many shares it starts with")
       else: st.objs[id].n = min(s.off2, rcMaxShares)
       st.objs[id].raw = false
       return
@@ -541,7 +541,7 @@ proc rcExit(r: var RcRun, st: RcSt, line: int) =
       "function that takes it over, or return it from a function declared `@owns`" &
       (if o.outOf.len > 0: ". ('" & o.outOf & "' writes it through an out-parameter: on a " &
          "path where it did not, the pointer is NULL — test the pointer itself, which is " &
-         "what tells kenbi there is nothing to release.)" else: ""))
+         "what tells koichiro there is nothing to release.)" else: ""))
   for key, state in st.slots:
     if state == rcSlotHolds and rcSlotRoot(key) in fn.countScoped:
       let id = st.slotObj.getOrDefault(key, "")
@@ -583,7 +583,7 @@ proc rcExit(r: var RcRun, st: RcSt, line: int) =
       elif st.zero == 0:
         r.rcDiag(fn.line, "COUNT_RELEASE_MISMATCH",
           "'" & fn.name & "' decrements '" & field & "' but, on a path that returns" & at &
-          ", never tests whether it reached zero: kenbi cannot see that the last release " &
+          ", never tests whether it reached zero: koichiro cannot see that the last release " &
           "frees the object. Test the decremented count in an `if` (`if (--" & field &
           " == 0) { … }`).")
 
@@ -688,7 +688,7 @@ proc rcRunBody(r: var RcRun, body: seq[Stmt], inp: seq[RcSt]): seq[RcSt] =
       if not settled:
         r.rcDiag(s.line, "COUNT_UNPROVEN",
           "the reference-count state of this loop does not settle: each iteration changes " &
-          "how many shares are held, so kenbi cannot follow them to the exit")
+          "how many shares are held, so koichiro cannot follow them to the exit")
       # What the loop released element by element, it released on every way out of it: the
       # way that ran no iteration had no element to release.
       var swept = initHashSet[string]()

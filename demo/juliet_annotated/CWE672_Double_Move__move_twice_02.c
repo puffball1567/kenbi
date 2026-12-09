@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated: each `sink(p)` @moves the buffer (ownership transfers). Moving it
    a SECOND time transfers a value that is already gone — the reason converges to DOUBLE_MOVE. */
 /* CWE: 672 Operation on a Resource after Release (moved twice) */

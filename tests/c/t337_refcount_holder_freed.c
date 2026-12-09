@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: storage that holds pointers to counted objects may be deallocated only
 // when each of them has given up its share — released, or known to be null. Deallocating it
 // with a pointer still in place loses that share, as overwriting the pointer would.

@@ -1,8 +1,8 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated: `consume` @frees its argument (takes ownership, releases once).
-   The caller ALSO frees `p`, so with the hand-off declared kenbi proves it is released twice:
+   The caller ALSO frees `p`, so with the hand-off declared koichiro proves it is released twice:
    the POSSIBLE hint becomes a confident DOUBLE_FREE. The annotation exposes the bug, it does not
-   hide it. This header is >6 lines so @kenbi binds FILE-LEVEL and covers both functions.
+   hide it. This header is >6 lines so @koichiro binds FILE-LEVEL and covers both functions.
    CWE: 415 Double Free (a @frees hand-off plus a caller free). */
 #include <stdlib.h>
 // @frees(p)

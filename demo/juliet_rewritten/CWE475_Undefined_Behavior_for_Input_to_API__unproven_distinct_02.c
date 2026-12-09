@@ -8,7 +8,7 @@
 // @borrows(src)
 void copy_bytes(char *dst, const char *src, unsigned n);
 
-// @kenbi
+// @koichiro
 // @unique(out)
 // @borrows(out)
 // @borrows(in)

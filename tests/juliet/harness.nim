@@ -1,13 +1,13 @@
-## Juliet (NIST SARD) FP/FN harness for kenbi.
+## Juliet (NIST SARD) FP/FN harness for koichiro.
 ##
-## kenbi is run on each Juliet C testcase and its error-severity findings are
+## koichiro is run on each Juliet C testcase and its error-severity findings are
 ## scored against the case's KNOWN structure, NOT by an exact manifest line:
 ##
 ##   * Juliet packs one `*_bad` function (the flaw) and several `good*` functions
 ##     (no flaw of this CWE's class) into one file.
 ##   * Different defect classes report at different points (double-free at the
 ##     SINK free, leak at the ALLOCATION, UAF at the use), so the manifest's flaw
-##     line and kenbi's report line legitimately differ by several lines. We
+##     line and koichiro's report line legitimately differ by several lines. We
 ##     therefore match at FUNCTION-RANGE granularity, not by line proximity.
 ##   * Scoring is CLASS-SPECIFIC: only findings whose code matches the CWE's class
 ##     count as TP/FP. Other-class errors (e.g. Juliet's documented "POTENTIAL
@@ -22,8 +22,8 @@
 ##
 ## Usage:
 ##   nim c -r tests/juliet/harness.nim <CWE-dir> [CLASS] [--limit=N] [--juliet=PATH]
-## CLASS defaults from the CWE number. PATH defaults to $KENBI_JULIET or ../juliet.
-## Run from the kenbi repo root (uses ./kenbi). Build ./kenbi first.
+## CLASS defaults from the CWE number. PATH defaults to $KOICHIRO_JULIET or ../juliet.
+## Run from the koichiro repo root (uses ./koichiro). Build ./koichiro first.
 
 import std/[sequtils, os, osproc, json, strutils, tables, algorithm, sequtils, sets, re]
 
@@ -39,14 +39,14 @@ type
     goodFuncs: int           ## total good functions seen (FP denominator)
     fpAny: int               ## good functions flagged by ANY error class (SARD-strict FP:
                              ## a good function should stay completely silent). Distinct from
-                             ## `fp` (same-class only) — kenbi's safety-bias UAF-on-freed-pass
+                             ## `fp` (same-class only) — koichiro's safety-bias UAF-on-freed-pass
                              ## fires on Juliet-"good" funcs that pass a freed pointer to a
                              ## no-op sink: strict-C UB, but Juliet labels them clean.
     fpDefensible: int        ## any-class-flagged good funcs whose findings are ONLY
                              ## USE_AFTER_FREE / DANGLING_RETURN — by construction a use/return
                              ## of an already-freed pointer's value (UB per C11 6.2.4/7.22.3/J.2) —
                              ## or a delete of a derived object through a base without a virtual
-                             ## destructor (UB per [expr.delete]). kenbi stricter than Juliet here,
+                             ## destructor (UB per [expr.delete]). koichiro stricter than Juliet here,
                              ## not wrong.
     fpLeakAcked: int         ## any-class-flagged good funcs with a LEAK finding that JULIET
                              ## ITSELF documents in the function body — "POTENTIAL INCIDENTAL -
@@ -72,7 +72,7 @@ type
                              ## parser cannot attribute. The code does not pass review, so it is
                              ## not a false GREEN; it is not the labelled function either.
     fnOtherClass: int        ## missed bad functions that ARE flagged, under a different class:
-                             ## the bug is caught and the code is RED, but the reason kenbi can
+                             ## the bug is caught and the code is RED, but the reason koichiro can
                              ## prove modularly is not the label Juliet files the testcase
                              ## under (a freed pointer passed to an uncontracted cross-file sink
                              ## is a USE_AFTER_FREE here — that the sink then frees it again is
@@ -330,7 +330,7 @@ proc derivesOwnedReturn(body: string): tuple[owns: bool, isNew: bool] =
     if body.find(re(r"\b" & v & r"\s*=\s*(?:\([^)]*\)\s*)?(malloc|calloc|realloc|strdup|strndup|wcsdup|new)\b"), m) >= 0 and
        body.find(re(r"\b(?:free\s*\(\s*|delete\s*(?:\[\s*\])?\s*)" & v & r"\b")) < 0:
       # (a function that FREES the value it returns hands out a dangling pointer — no reviewer
-      # writes `@owns` on it; kenbi reports the DANGLING_RETURN in that function itself)
+      # writes `@owns` on it; koichiro reports the DANGLING_RETURN in that function itself)
       return (true, m[0] == "new")
     pos = i + 1
   (false, false)
@@ -409,7 +409,7 @@ proc injectAnnotations(src: string, sibling: string, st: var CweStats): string =
   ## Behavior-accurate contract injection — the declared contracts a developer would
   ## write, derived from what the code DOES, applied IDENTICALLY to bad and good
   ## functions (no bug-marking). Two stages, together the realistic annotation a
-  ## reviewer adds so kenbi can verify (default-red otherwise):
+  ## reviewer adds so koichiro can verify (default-red otherwise):
   ##   * @mem — for every `<var> = malloc/calloc/strdup/… (…)` allocation site, declare
   ##     the resource (owner = the LHS var, freed by `free`) right above it. Without this
   ##     every allocation in a covered file is UNKNOWN_RESOURCE (the dominant good-func
@@ -447,7 +447,7 @@ proc injectAnnotations(src: string, sibling: string, st: var CweStats): string =
         "#ifdef __cplusplus", "}", "#endif"]
       break
   # A class whose CONSTRUCTOR allocates into a member owns that resource, and its destructor is
-  # what must release it: declare the class `@raii` so kenbi verifies the promise. This is its
+  # what must release it: declare the class `@raii` so koichiro verifies the promise. This is its
   # own scan because the per-function derivation below works from `funcRanges`, which — by the
   # corpus's own lexical rule — only sees signatures at column 0. A class written with its
   # members defined INLINE (every `_01` testcase) therefore had no ownership vocabulary at all,
@@ -646,15 +646,15 @@ proc annotateHeaders(srcPath, src, tmpDir: string) =
       outLines.add l
     writeFile(tmpDir / hname, outLines.join("\n"))
 
-proc runKenbi(file, support, incDir: string): seq[JsonNode] =
-  ## Run kenbi --format=json on one file; return its findings array (empty on
+proc runKoichiro(file, support, incDir: string): seq[JsonNode] =
+  ## Run koichiro --format=json on one file; return its findings array (empty on
   ## parse trouble — the caller treats a PARSE_ERROR / empty as errored). `incDir` = the
   ## testcase's own directory (an annotated copy lives in tmp/, its `#include "..._81.h"`
   ## must still resolve). C++ is analysed with -fno-exceptions: Juliet's C-style C++ is not an
   ## exception-safety corpus, and the CWE under measurement is the memory class, not
   ## LEAK_ON_THROW.
   let extra = (if file.endsWith(".cpp"): " -fno-exceptions" else: "")
-  let (outp, _) = execCmdEx("./kenbi --format=json " & quoteShell(file) &
+  let (outp, _) = execCmdEx("./koichiro --format=json " & quoteShell(file) &
                             " -- -I " & quoteShell(support) & " -I " & quoteShell(incDir) & extra)
   try:
     let j = parseJson(outp)
@@ -669,7 +669,7 @@ proc main() =
   var annotate = false
   var lang = "c"           # c (the default) | cpp | all
   var fnList = false       # --fn-list: print every missed bad function (FN) and flagged good (FP)
-  julietRoot = getEnv("KENBI_JULIET", "../juliet")
+  julietRoot = getEnv("KOICHIRO_JULIET", "../juliet")
   for i in 1 .. paramCount():
     let a = paramStr(i)
     if a.startsWith("--limit="): limit = parseInt(a[8 .. ^1])
@@ -745,7 +745,7 @@ proc main() =
     let sibLines = sibling.splitLines()
     for r in ranges:
       if r.kind == fkGood: inc st.goodFuncs
-    let findings = runKenbi(analyzePath, support, parentDir(f))
+    let findings = runKoichiro(analyzePath, support, parentDir(f))
     # collect matching-class error hits per function index
     var badHit = initTable[int, bool]()
     var goodFlagged = initTable[int, bool]()       ## good func -> flagged by same-class error
@@ -755,7 +755,7 @@ proc main() =
                                                       ## SILENT or flagged under another class
     for fnd in findings:
       if fnd{"severity"}.getStr != "error": continue
-      # A delete through a base without a virtual destructor, of an object kenbi saw constructed
+      # A delete through a base without a virtual destructor, of an object koichiro saw constructed
       # as a derived class, is undefined behaviour ([expr.delete]) — Juliet's `_82` / `_84`
       # polymorphic sinks do it in good functions too. Kept apart from the unverifiable form
       # (dynamic type not in view), which is not known to be UB.
@@ -785,7 +785,7 @@ proc main() =
     # score: one expectation per bad function; categorize each flagged good func.
     const defensible = ["USE_AFTER_FREE", "DANGLING_RETURN", "DELETE_NONVIRTUAL_BASE(derived)"].toHashSet
     # Juliet's own words for "this function abandons the block on purpose". A LEAK reported in a
-    # good function carrying one of these is the corpus agreeing with kenbi, not a false alarm:
+    # good function carrying one of these is the corpus agreeing with koichiro, not a false alarm:
     # the testcase is filed under its own CWE and simply tolerates the leak. Matched against the
     # function's OWN body so a neighbouring testcase's comment cannot be read as this one's.
     const leakAcknowledged = ["POSSIBLE MEMORY LEAK", "THIS CALL TO FREE() WAS REMOVED"]
@@ -794,7 +794,7 @@ proc main() =
         if badHit.getOrDefault(idx, false): inc st.tp
         else:
           inc st.fn
-          # A miss is not one thing. Either the bad function is COMPLETELY SILENT — kenbi
+          # A miss is not one thing. Either the bad function is COMPLETELY SILENT — koichiro
           # proved nothing and the code would pass, the one outcome soundness forbids — or it
           # is RED under a different class, which is a question of what the label says, not of
           # whether the bug was caught. Separate them: only the first is a false GREEN.
@@ -868,7 +868,7 @@ proc main() =
   echo "  recall          : ", recall.formatFloat(ffDecimal, 1), "%"
   let silentRate = (if total > 0: st.fnSilent.float / total.float * 100 else: 0.0)
   echo "  SILENT rate     : ", silentRate.formatFloat(ffDecimal, 1),
-       "%  [the soundness number: defects kenbi reports nowhere in their testcase]"
+       "%  [the soundness number: defects koichiro reports nowhere in their testcase]"
   let fpAnyRate = (if st.goodFuncs > 0: st.fpAny.float / st.goodFuncs.float * 100 else: 0.0)
   echo "good functions    : ", st.goodFuncs
   echo "  FP same-class   : ", st.fp, "  (", fprate.formatFloat(ffDecimal, 1), "%)"

@@ -9,7 +9,7 @@ static jmp_buf retry_point;
 // @longjmps_to(retry_point)
 void attempt(int n);
 
-// @kenbi
+// @koichiro
 int CWE758_Undefined_Behavior__setjmp_local_01_bad(void)
 {
     int tries = 0;

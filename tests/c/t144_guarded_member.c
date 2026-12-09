@@ -1,7 +1,7 @@
 // @threadsafe
 // CONCURRENCY v2 — single-arg `@guarded_by(lock)` on a STRUCT MEMBER (the enclosing-struct bind).
 // The natural idiom: annotate the data field at its declaration, naming a SIBLING lock field by
-// simple name. kenbi binds it per TYPE (the field's declaration USR), so an access `base->data`
+// simple name. koichiro binds it per TYPE (the field's declaration USR), so an access `base->data`
 // requires `base->lock` (the same instance's sibling) held — the per-instance version of the
 // two-arg `@guarded_by(field: lock)`. Gates (UNGUARDED_ACCESS) only in a `@threadsafe` scope;
 // otherwise advisory. Uses the same held-set as t134/t143, so it composes with lock() and trylock.

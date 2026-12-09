@@ -20,7 +20,7 @@ int cond(void);
 void use(const char *p);
 
 // --- 1. the fall-back chain: each overwrite is guarded by the field being NULL --------------
-// @kenbi
+// @koichiro
 // @borrows(b)
 void fallback_chain(struct box *b) {
   b->blob = NULL;
@@ -33,7 +33,7 @@ void fallback_chain(struct box *b) {
 }
 
 // --- 2. the plain-variable twin, which always worked ------------------------------------------
-// @kenbi
+// @koichiro
 void plain_variable_twin(void) {
   char *p = NULL;
   if (cond()) p = (char *)malloc(16);
@@ -45,7 +45,7 @@ void plain_variable_twin(void) {
 }
 
 // --- 3. the truth form (`if (b->blob)`) narrows too -------------------------------------------
-// @kenbi
+// @koichiro
 // @borrows(b)
 void truth_form(struct box *b) {
   b->blob = NULL;
@@ -57,7 +57,7 @@ void truth_form(struct box *b) {
 }
 
 // --- 4. an UNGUARDED overwrite of a field that still owns is still a leak ----------------------
-// @kenbi
+// @koichiro
 // @borrows(b)
 void unguarded_overwrite(struct box *b) {
   b->blob = (char *)malloc(16);   //EXPECT LEAK
@@ -66,7 +66,7 @@ void unguarded_overwrite(struct box *b) {
 }
 
 // --- 5. …and a guard on a DIFFERENT field does not narrow this one -----------------------------
-// @kenbi
+// @koichiro
 // @borrows(b)
 void guard_on_another_field(struct box *b) {
   b->blob = (char *)malloc(16);   //EXPECT LEAK
@@ -76,7 +76,7 @@ void guard_on_another_field(struct box *b) {
 }
 
 // --- 6. a compound guard proves the field non-null on the fall-through -------------------------
-// @kenbi
+// @koichiro
 // @borrows(b)
 void compound_guard(struct box *b, int n) {
   b->blob = (char *)malloc(n);

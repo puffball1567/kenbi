@@ -18,7 +18,7 @@ typedef struct { char *f; } Box;
 
 // RED, but for the RIGHT reason — and at the RIGHT line. The growth is not a leak of the buffer
 // it grows; what it is, is a self-assignment that loses the only handle if the resize fails.
-// @kenbi
+// @koichiro
 void build_then_grow(Box *b, int n) {
   b->f = (char *) acq(16, 1);
   b->f = (char *) resz(b->f, n, 1);   //EXPECT REALLOC_SELF_REASSIGN
@@ -28,7 +28,7 @@ void build_then_grow(Box *b, int n) {
 // A self-reassigning resize is unconditionally broken — `@realloc` vouches the FRESH-dest form,
 // not this one — so only `@unsafe` silences it, and then the block is still verified to be
 // released exactly once.
-// @kenbi
+// @koichiro
 void build_then_grow_vouched(Box *b, int n) {
   b->f = (char *) acq(16, 1);
   b->f = (char *) resz(b->f, n, 1);   // @unsafe
@@ -36,7 +36,7 @@ void build_then_grow_vouched(Box *b, int n) {
 }
 
 // the plain-variable twin, which has always behaved this way — the two now agree.
-// @kenbi
+// @koichiro
 void build_then_grow_var(int n) {
   /* @mem t::v { free: rel, owner: p } */
   char *p = (char *) acq(16, 1);
@@ -46,7 +46,7 @@ void build_then_grow_var(int n) {
 
 // RED: resizing something ELSE into the field is a fresh value, not a continuation — the field's
 // own buffer is orphaned by the store.
-// @kenbi
+// @koichiro
 void replace_field(Box *b, char *other, int n) {
   b->f = (char *) acq(16, 1);   //EXPECT LEAK
   b->f = (char *) resz(other, n, 1);

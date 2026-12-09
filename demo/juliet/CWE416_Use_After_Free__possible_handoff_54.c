@@ -1,4 +1,4 @@
-/* STATE A — un-annotated. `release` frees its argument, but with no @frees contract kenbi cannot
+/* STATE A — un-annotated. `release` frees its argument, but with no @frees contract koichiro cannot
    see the hand-off: the later use of `p` is only a POSSIBLE use-after-free (the callee MAY already
    have freed it), not yet a decided one.
    CWE: 416 Use After Free (a callee frees the buffer, then the caller uses it). */

@@ -1,7 +1,7 @@
 #include <stdlib.h>
 // WHAT A CLEANUP MACRO DOES WAS INVISIBLE. C projects put their error-path cleanup in a macro —
 // ImageMagick's `ThrowGaussJordanException()` / `CheckPathExtent()` are exactly this — and
-// libclang collapses every cursor inside a macro expansion onto the invocation. kenbi recovers a
+// libclang collapses every cursor inside a macro expansion onto the invocation. koichiro recovers a
 // binary operator from its tokens (libclang-14 has no accessor), and it did so by comparing the
 // operands' source offsets, which in an expansion are identical for both operands and often
 // inverted. So no operator was ever found inside a macro, and with it went:
@@ -70,7 +70,7 @@ static long together(int n) {
         b = (long *) Relinquish(b);
       return -1;
     }
-  const long v = a[0] + b[0];   /* both are non-null here, and kenbi knows it */
+  const long v = a[0] + b[0];   /* both are non-null here, and koichiro knows it */
   a = (long *) Relinquish(a);
   b = (long *) Relinquish(b);
   return v;

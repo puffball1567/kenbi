@@ -1,10 +1,10 @@
-// The configured checks (`kenbi --safety=project.json`): run them, and say in a few lines what
+// The configured checks (`koichiro --safety=project.json`): run them, and say in a few lines what
 // the result does and does not establish. As for the ordinary check, an agent may read only
 // the summary, so the summary carries the scope: what was asked, what was decided, and what a
 // result that passes rests on.
 
 import { spawnSync } from "node:child_process";
-import { defaultTimeoutMs, resolveKenbiBin } from "./kenbi.js";
+import { defaultTimeoutMs, resolveKoichiroBin } from "./koichiro.js";
 
 export interface SafetyFinding {
   code: string;
@@ -51,15 +51,15 @@ export const SAFETY_FIXES: Record<string, string> = {
   UNRESOLVED_EFFECT_CALL:
     "A call through a function pointer whose targets the source does not settle. The finding " +
     "names the pointer's symbol. If the pointer is a parameter, pass the function by name at " +
-    "the call sites (kenbi follows what is passed). Otherwise declare an effect contract for " +
+    "the call sites (koichiro follows what is passed). Otherwise declare an effect contract for " +
     "that symbol — a struct field (`c:@S@config@FI@read`) or a parameter " +
     "(`c:@F@walk@param:visit`): it covers every function the pointer may hold, and is checked " +
     "against every function the sources store in it.",
   INCOMPLETE_EFFECT_CONTRACT:
-    "kenbi knows this function allocates, but not whether it also blocks or waits. Declare a " +
+    "koichiro knows this function allocates, but not whether it also blocks or waits. Declare a " +
     "contract for it that lists `heap_allocate` and whatever else it does.",
   UNSUPPORTED_EFFECT_MODEL:
-    "A construct whose effects kenbi does not model (inline assembly, a `sizeof` of a variable " +
+    "A construct whose effects koichiro does not model (inline assembly, a `sizeof` of a variable " +
     "length array, a cleanup attribute, C++ implicit calls). The obligation stays unverified " +
     "rather than passing. Move the construct out of the checked closure.",
   CONTRACT_EFFECT_MISMATCH:
@@ -82,8 +82,8 @@ export const SAFETY_FIXES: Record<string, string> = {
     "checked. Fix the file the message names.",
 };
 
-export function runKenbiSafety(project: string, opts: { cwd?: string; timeoutMs?: number } = {}): SafetyResult {
-  const bin = resolveKenbiBin();
+export function runKoichiroSafety(project: string, opts: { cwd?: string; timeoutMs?: number } = {}): SafetyResult {
+  const bin = resolveKoichiroBin();
   const timeout = opts.timeoutMs && opts.timeoutMs > 0 ? opts.timeoutMs : defaultTimeoutMs();
   const res = spawnSync(bin, ["--format=json", `--safety=${project}`], {
     encoding: "utf8",
@@ -94,19 +94,19 @@ export function runKenbiSafety(project: string, opts: { cwd?: string; timeoutMs?
   });
   if (res.error) {
     const code = (res.error as NodeJS.ErrnoException).code;
-    if (code === "ETIMEDOUT") throw new Error(`kenbi timed out after ${timeout}ms on ${project}`);
-    throw new Error(`failed to run kenbi (${bin}): ${res.error.message}`);
+    if (code === "ETIMEDOUT") throw new Error(`koichiro timed out after ${timeout}ms on ${project}`);
+    throw new Error(`failed to run koichiro (${bin}): ${res.error.message}`);
   }
-  if (res.signal) throw new Error(`kenbi was killed by signal ${res.signal}`);
+  if (res.signal) throw new Error(`koichiro was killed by signal ${res.signal}`);
   const out = (res.stdout ?? "").trim();
   if (out.length === 0) {
     const err = res.stderr ? `: ${res.stderr.trim()}` : "";
-    throw new Error(`kenbi produced no output (exit ${res.status})${err}`);
+    throw new Error(`koichiro produced no output (exit ${res.status})${err}`);
   }
   try {
     return JSON.parse(out) as SafetyResult;
   } catch (e) {
-    throw new Error(`could not parse kenbi output: ${(e as Error).message}`);
+    throw new Error(`could not parse koichiro output: ${(e as Error).message}`);
   }
 }
 
@@ -123,7 +123,7 @@ export function summarizeSafety(r: SafetyResult): string {
   const lines: string[] = [];
   const obligations = r.obligations ?? [];
   if (obligations.length === 0) {
-    lines.push("kenbi --safety checked NOTHING: the input was refused.");
+    lines.push("koichiro --safety checked NOTHING: the input was refused.");
     for (const f of r.findings) lines.push(`  ${f.code}: ${f.message}`);
     if (r.findings.some((f) => f.code in SAFETY_FIXES)) lines.push("", SAFETY_FIXES.SAFETY_INPUT_ERROR);
     return lines.join("\n");
@@ -132,7 +132,7 @@ export function summarizeSafety(r: SafetyResult): string {
   const verified = by("verified"), conditional = by("conditional");
   const unverified = by("unverified"), violation = by("violation");
   lines.push(
-    `kenbi --safety: ${r.accepted ? "ACCEPTED" : "NOT ACCEPTED"} — ${obligations.length} obligation(s): ` +
+    `koichiro --safety: ${r.accepted ? "ACCEPTED" : "NOT ACCEPTED"} — ${obligations.length} obligation(s): ` +
       `${violation.length} violation, ${unverified.length} unverified, ` +
       `${conditional.length} conditional, ${verified.length} verified.`
   );
@@ -143,7 +143,7 @@ export function summarizeSafety(r: SafetyResult): string {
     if (list.length > 20) lines.push(`  - … and ${list.length - 20} more (see the JSON)`);
   };
   show("Violations — the code does what the profile forbids:", violation);
-  show("Unverified — kenbi could not decide; this is NOT a pass:", unverified);
+  show("Unverified — koichiro could not decide; this is NOT a pass:", unverified);
 
   const codes = new Map<string, SafetyFinding[]>();
   for (const f of r.findings) codes.set(f.code, [...(codes.get(f.code) ?? []), f]);
@@ -180,7 +180,7 @@ export function summarizeSafety(r: SafetyResult): string {
         ? `  - ${conditional.length} obligation(s) are \`conditional\`: they hold IF these declared ` +
           "assumptions do. "
         : "  - the result uses these declared assumptions. ") +
-        "kenbi checks a contract against the code wherever the sources contain it; what is " +
+        "koichiro checks a contract against the code wherever the sources contain it; what is " +
         "outside the sources is taken as declared:"
     );
     for (const a of [...assumptions].sort()) lines.push(`      ${a}`);

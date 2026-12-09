@@ -1,6 +1,6 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: a type declared `@refcounted` is shared by counting references. Every
-// holder of a pointer owns one share; kenbi follows the shares each function holds.
+// holder of a pointer owns one share; koichiro follows the shares each function holds.
 // Here `main` gives back a share twice and then uses the object, and `cache_set` replaces a
 // stored pointer without releasing the one it held.
 #include <stdlib.h>

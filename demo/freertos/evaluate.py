@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Measure the execution-context check of `kenbi --safety` on the FreeRTOS kernel against a
-ground truth kenbi has no part in.
+"""Measure the execution-context check of `koichiro --safety` on the FreeRTOS kernel against a
+ground truth koichiro has no part in.
 
 FreeRTOS divides its API by where it may be called from: the functions whose names end in
 `FromISR` may be called from an interrupt service routine, and the others may not, because
 they enter a critical section the way a task does, yield, or use the heap - operations of the
-port layer that are for tasks only. This script asks kenbi, for every function the kernel
+port layer that are for tasks only. This script asks koichiro, for every function the kernel
 exports, whether it may run in an interrupt, with the port layer declared by contracts, and
 compares each verdict with what the compiler's own call graph says (gcc -fcallgraph-info at
 -O0): a function may run in an interrupt exactly when its call closure contains none of the
@@ -13,10 +13,10 @@ port operations that are for tasks only.
 
 One run on the source as released, then a seeded-fault run: one function at a time, among
 those the interrupt-safe functions run, is given a call that enters a critical section the
-task way, or yields, and every exported function is checked again. A verdict is wrong when kenbi accepts a function whose closure
+task way, or yields, and every exported function is checked again. A verdict is wrong when koichiro accepts a function whose closure
 reaches a task-only operation, or reports a violation in one whose closure does not.
 
-Usage:  python3 demo/freertos/evaluate.py --kernel=PATH [--kenbi=./kenbi] [--mutants=20]
+Usage:  python3 demo/freertos/evaluate.py --kernel=PATH [--koichiro=./koichiro] [--mutants=20]
 PATH is a checkout of https://github.com/FreeRTOS/FreeRTOS-Kernel (MIT; the numbers in
 README.md are for tag V11.1.0). The kernel is built with its own
 examples/template_configuration/FreeRTOSConfig.h and the headers of its POSIX port. Needs
@@ -27,12 +27,12 @@ import argparse, collections, json, os, re, shutil, subprocess, sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 parser = argparse.ArgumentParser()
 parser.add_argument('--kernel', required=True)
-parser.add_argument('--kenbi', default=os.path.join(REPO, 'kenbi'))
+parser.add_argument('--koichiro', default=os.path.join(REPO, 'koichiro'))
 parser.add_argument('--mutants', type=int, default=20)
 parser.add_argument('--detail', action='store_true', help='list every verdict that differs or is undecided')
 args = parser.parse_args()
 SRC = os.path.abspath(args.kernel)
-KENBI = os.path.abspath(args.kenbi)
+KOICHIRO = os.path.abspath(args.koichiro)
 WORK = os.path.join(REPO, 'tmp', 'freertos-eval')
 UNITS = ('tasks', 'queue', 'timers', 'event_groups', 'stream_buffer', 'list')
 INCLUDES = ['include', 'portable/ThirdParty/GCC/Posix', 'portable/ThirdParty/GCC/Posix/utils',
@@ -123,7 +123,7 @@ def copy_sources(directory):
         shutil.copytree(os.path.join(SRC, inc), os.path.join(directory, inc), dirs_exist_ok=True)
 
 
-def run_kenbi(directory, truth, called):
+def run_koichiro(directory, truth, called):
     contracts = integration_contracts(called)
     json.dump(contracts, open(os.path.join(directory, 'integration.contracts.json'), 'w'), indent=1)
     checks = [{"file": truth[f]['unit'] + '.c', "function": f, "profile": "isr"} for f in sorted(truth)]
@@ -136,10 +136,10 @@ def run_kenbi(directory, truth, called):
                "checks": checks}
     path = os.path.join(directory, 'project.json')
     json.dump(project, open(path, 'w'), indent=1)
-    r = subprocess.run([KENBI, '--format=json', '--safety=' + path], capture_output=True, text=True)
+    r = subprocess.run([KOICHIRO, '--format=json', '--safety=' + path], capture_output=True, text=True)
     result = json.loads(r.stdout)
     if 'obligations' not in result or not result['obligations']:
-        sys.exit('kenbi refused the input: ' + json.dumps(result.get('findings', [])[:3], indent=1))
+        sys.exit('koichiro refused the input: ' + json.dumps(result.get('findings', [])[:3], indent=1))
     return result
 
 
@@ -161,14 +161,14 @@ def released():
     directory = os.path.join(WORK, 'released')
     copy_sources(directory)
     truth, called, _ = ground_truth(directory)
-    result = run_kenbi(directory, truth, called)
+    result = run_koichiro(directory, truth, called)
     c = score(result, truth)
     print('released               %3d functions: %s' % (len(truth), dict(c)))
-    # the naming rule against the ground truth and against kenbi
+    # the naming rule against the ground truth and against koichiro
     status = {o['function']: o['status'] for o in result['obligations']}
     isr = sorted(f for f in truth if f.endswith('FromISR'))
     print('  ...FromISR functions: %d, of which the call graph finds a task-only operation in %d '
-          'and kenbi accepts %d' % (len(isr), sum(bool(truth[f]['task_only']) for f in isr),
+          'and koichiro accepts %d' % (len(isr), sum(bool(truth[f]['task_only']) for f in isr),
                                     sum(status[f] in ('verified', 'conditional') for f in isr)))
     if args.detail:
         codes = collections.Counter()
@@ -177,7 +177,7 @@ def released():
             got = o['status']
             if (want == 'violation') != (got == 'violation') or got == 'unverified':
                 print('   ', o['function'], 'truth:', want, truth[o['function']]['task_only'][:3],
-                      'kenbi:', got, sorted({f['code'] for f in o['findings']}))
+                      'koichiro:', got, sorted({f['code'] for f in o['findings']}))
                 for f in o['findings'][:2]: print('       ', f['code'], f['message'][:150])
             for f in o['findings']: codes[f['code']] += 1
         print('  finding codes:', dict(codes))
@@ -216,7 +216,7 @@ def seeded(count):
             open(path, 'w').write('\n'.join(src))
             truth, called, _ = ground_truth(directory)
             became += sum(1 for f in truth if truth[f]['task_only'] and not before[f]['task_only'])
-            result = run_kenbi(directory, truth, called)
+            result = run_koichiro(directory, truth, called)
             total.update(score(result, truth))
     print('seeded                 %3d faults, %d verdicts: %s' % (
         len(picked) * len(SEEDS), sum(total.values()), dict(total)))

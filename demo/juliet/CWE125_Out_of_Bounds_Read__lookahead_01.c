@@ -2,7 +2,7 @@
 /* STATE A — adopted for spatial checking (@spatial + @counted_by), but the look-ahead read
    has NO bound guard. This is the spatial analogue of the Juliet "bad sink": a binary parser
    reads a fixed-width 4-byte value at `buf + pos + 1` (reaching index pos + 4) with nothing
-   constraining the untrusted `pos`. kenbi default-reds it — UNVALIDATED_INDEX ("no bound check
+   constraining the untrusted `pos`. koichiro default-reds it — UNVALIDATED_INDEX ("no bound check
    is present"). NOTE: spatial is an OPT-IN axis, so unlike the temporal cases state A must
    still carry the @spatial adoption; the progression here is no-check -> wrong-check -> right
    -check rather than unannotated -> annotated -> fixed. */

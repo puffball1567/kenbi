@@ -19,14 +19,14 @@ struct box { char *f; };
 void use(const char *p);
 
 // --- 1. the `T**` out-parameter sink ---------------------------------------------------------
-// @kenbi
+// @koichiro
 // @frees(*pp)
 void destroy_out_direct(char **pp) {
   free(*pp);
 }
 
 // The same sink written through a local — the Juliet / real-C shape.
-// @kenbi
+// @koichiro
 // @frees(*pp)
 void destroy_out_local(char **pp) {
   char *d = *pp;
@@ -34,13 +34,13 @@ void destroy_out_local(char **pp) {
 }
 
 // --- 2. the struct-field sink -----------------------------------------------------------------
-// @kenbi
+// @koichiro
 // @frees(p.f)
 void destroy_field_direct(struct box *p) {
   free(p->f);
 }
 
-// @kenbi
+// @koichiro
 // @frees(p.f)
 void destroy_field_local(struct box *p) {
   char *d = p->f;
@@ -48,14 +48,14 @@ void destroy_field_local(struct box *p) {
 }
 
 // --- 3. a declared accessor release the body does not perform ---------------------------------
-// @kenbi
+// @koichiro
 // @frees(*pp)
 void promises_but_reads(char **pp) {   //EXPECT CONTRACT_NOT_HONORED
   use(*pp);
 }
 
 // --- 4. releasing the same slot twice ---------------------------------------------------------
-// @kenbi
+// @koichiro
 // @frees(*pp)
 void releases_twice(char **pp) {
   char *d = *pp;
@@ -64,23 +64,23 @@ void releases_twice(char **pp) {
 }
 
 // --- 5. no contract: every accessor release stays default-red ---------------------------------
-// @kenbi
+// @koichiro
 void no_contract_field(struct box *p) {
   free(p->f);   //EXPECT UNCONTRACTED_RELEASE
 }
 
-// @kenbi
+// @koichiro
 void no_contract_field_local(struct box *p) {
   char *d = p->f;
   free(d);   //EXPECT UNCONTRACTED_RELEASE
 }
 
-// @kenbi
+// @koichiro
 void no_contract_out(char **pp) {
   free(*pp);   //EXPECT UNCONTRACTED_RELEASE
 }
 
-// @kenbi
+// @koichiro
 void no_contract_out_local(char **pp) {
   char *d = *pp;
   free(d);   //EXPECT UNCONTRACTED_RELEASE
@@ -88,7 +88,7 @@ void no_contract_out_local(char **pp) {
 
 // --- 6. the caller's side still transfers ------------------------------------------------------
 // `sink(&data)` with `@frees(*pp)` releases `data` here: a second release is a double free.
-// @kenbi
+// @koichiro
 void caller_transfers(void) {
   /* @mem t::b { free: free, owner: data } */
   char *data = (char *)malloc(16);
@@ -100,7 +100,7 @@ void caller_transfers(void) {
 // --- 7. the slot survives a pointer copy / cast ------------------------------------------------
 // `void *v` cast into `char **p` derefs to the same object, so the contract seeded on `*v`
 // reaches the `free(*p)` the body actually writes.
-// @kenbi
+// @koichiro
 // @frees(*v)
 void destroy_out_through_cast(void *v) {
   char **pp = (char **)v;

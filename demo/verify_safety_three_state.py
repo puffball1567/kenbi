@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Verify the three-state examples of the configured checks (demo/safety_three_state).
 
-Each entry of manifest.json is one finding code of `kenbi --safety`, shown as three small
+Each entry of manifest.json is one finding code of `koichiro --safety`, shown as three small
 projects:
 
     A  what triggers it                 -> not accepted, with that finding
     B  a half-fix                       -> not accepted, still with that finding
     C  the fix                          -> accepted, no findings
 
-Every state is run through ./kenbi and must give exactly that. The MCP server's
+Every state is run through ./koichiro and must give exactly that. The MCP server's
 `explain_finding` answers for these codes (mcp/src/generated/safety_findings.ts) are generated
 from the same files, and this script fails when that file is out of date.
 
-Usage, from the repository root with ./kenbi built:
+Usage, from the repository root with ./koichiro built:
     python3 demo/verify_safety_three_state.py            # verify, and check the generated file
     python3 demo/verify_safety_three_state.py --write    # verify, then regenerate it
 """
@@ -41,7 +41,7 @@ export const SAFETY_FINDINGS: Record<string, SafetyEntry> =
 
 
 def run(project):
-    out = subprocess.run([os.path.join(ROOT, "kenbi"), "--format=json", "--safety=" + project],
+    out = subprocess.run([os.path.join(ROOT, "koichiro"), "--format=json", "--safety=" + project],
                          capture_output=True, text=True, cwd=ROOT).stdout
     try:
         d = json.loads(out)

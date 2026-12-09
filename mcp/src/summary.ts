@@ -3,10 +3,10 @@
 // result rests on without having checked it, and what was not analysed at all. "No findings"
 // is never phrased as "safe".
 
-import type { KenbiResult, FileScope } from "./kenbi.js";
+import type { KoichiroResult, FileScope } from "./koichiro.js";
 
 const AXES: { key: string; label: string }[] = [
-  { key: "ownership", label: "ownership, lifetime and null (`@kenbi`, or a file with no marker)" },
+  { key: "ownership", label: "ownership, lifetime and null (`@koichiro`, or a file with no marker)" },
   { key: "bounds", label: "bounds (`@spatial`)" },
   { key: "locks", label: "locks (`@threadsafe`)" },
   { key: "initialisation", label: "initialisation (`@initcheck`)" },
@@ -41,12 +41,12 @@ function axisLine(label: string, key: string, scope: FileScope[]): { line: strin
 }
 
 /** The scope block appended to every summary. */
-export function scopeSummary(result: KenbiResult): string {
+export function scopeSummary(result: KoichiroResult): string {
   const lines: string[] = [];
   const scope = result.scope;
   if (!scope || scope.length === 0) {
     lines.push(
-      "Scope: this kenbi did not report which checks ran. Treat the result as covering only the " +
+      "Scope: this koichiro did not report which checks ran. Treat the result as covering only the " +
         "checks and functions you opted into."
     );
     return lines.join("\n");
@@ -62,7 +62,7 @@ export function scopeSummary(result: KenbiResult): string {
   const blocks = scope.reduce((n, s) => n + s.ownershipBlocks.length, 0);
   if (blocks > 0) {
     lines.push(
-      `  - ownership is also checked in ${blocks} \`@kenbi\` block(s) inside functions that are ` +
+      `  - ownership is also checked in ${blocks} \`@koichiro\` block(s) inside functions that are ` +
         "otherwise unchecked; the rest of those functions is not"
     );
   }
@@ -71,7 +71,7 @@ export function scopeSummary(result: KenbiResult): string {
   if (c) {
     if (c.adopted === 0) {
       lines.push(
-        "  - trust: no function is adopted with `@kenbi`, so nothing here is `verified`; calls into " +
+        "  - trust: no function is adopted with `@koichiro`, so nothing here is `verified`; calls into " +
           "code that was not analysed rely on its declared contracts"
       );
     } else {
@@ -94,15 +94,15 @@ export function scopeSummary(result: KenbiResult): string {
   return lines.join("\n");
 }
 
-export function summarize(result: KenbiResult, fileCount: number): string {
+export function summarize(result: KoichiroResult, fileCount: number): string {
   const f = result.findings;
   const errors = f.filter((d) => d.severity === "error").length;
   const warnings = f.filter((d) => d.severity === "warning").length;
   const head =
     f.length === 0
-      ? `kenbi: no findings in ${fileCount} file(s) from the checks that ran. This is not a ` +
+      ? `koichiro: no findings in ${fileCount} file(s) from the checks that ran. This is not a ` +
         "statement about anything outside the scope below."
-      : `kenbi: ${errors} error(s), ${warnings} warning(s) across ${fileCount} file(s):\n` +
+      : `koichiro: ${errors} error(s), ${warnings} warning(s) across ${fileCount} file(s):\n` +
         f.map((d) => `  ${d.file}:${d.line}: ${d.severity}: ${d.message} [${d.code}]`).join("\n");
   return head + "\n\n" + scopeSummary(result);
 }

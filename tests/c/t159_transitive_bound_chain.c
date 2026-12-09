@@ -2,7 +2,7 @@
 // SPATIAL transitive bound chaining. An index bounded by a VARIABLE (`i < count`) is validated
 // against a buffer when that variable is itself bounded by the buffer's own count (`count <= n`)
 // — the everyday `i < count <= capacity` idiom (a parser validates a count against the buffer
-// size, then iterates up to it). kenbi chains `i < count` with count's OWN validated runtime
+// size, then iterates up to it). koichiro chains `i < count` with count's OWN validated runtime
 // bound `count <= n` to reach `i < n`. Only WRAP-SAFE bounds chain: an unrelated or wrap-prone
 // `count` bound does not (it may not hold at runtime). This header keeps @spatial file-level so
 // every function below is analysed.

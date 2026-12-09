@@ -1,5 +1,5 @@
 // @threadsafe
-/* STATE C — the callable target is DECLARED with @calls; kenbi resolves it and verifies its lock
+/* STATE C — the callable target is DECLARED with @calls; koichiro resolves it and verifies its lock
    behaviour (safe_cb takes no lock), so the indirect call under the lock is safe. GREEN. Long
    header for file-level binding. padding seven. */
 /* CWE: 667 Improper Locking — fixed by declaring the callable targets. */

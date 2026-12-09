@@ -5,7 +5,7 @@
 // yet — hiding the leak when the lambda was never called — and it counted only one, so calling a
 // cleanup lambda twice reported nothing at all. The body is now stored at the definition and
 // spliced at each call. A lambda used in any other way (handed to a callee, kept in a
-// std::function) runs at a time kenbi cannot place, so one that allocates or releases is refused
+// std::function) runs at a time koichiro cannot place, so one that allocates or releases is refused
 // rather than silently ignored.
 
 // @borrows(s)
@@ -45,7 +45,7 @@ static void immediately_invoked() {
   [&] { free(p); }();
 }
 
-// handed to a callee: it runs at a time kenbi cannot place
+// handed to a callee: it runs at a time koichiro cannot place
 static void handed_off() {
   /* @mem t::e { free: free, owner: p } */
   char *p = (char *)malloc(8);

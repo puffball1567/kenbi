@@ -5,14 +5,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        For a finding on correct code, use the **False positive** template. For code kenbi passes
+        For a finding on correct code, use the **False positive** template. For code koichiro passes
         although it has a defect of a class that was checked, please report privately (see
         SECURITY.md).
   - type: input
     id: version
     attributes:
-      label: kenbi version
-      description: The output of `kenbi --version`, or the commit you built.
+      label: koichiro version
+      description: The output of `koichiro --version`, or the commit you built.
     validations:
       required: true
   - type: input

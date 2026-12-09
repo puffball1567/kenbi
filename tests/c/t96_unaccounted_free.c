@@ -1,8 +1,8 @@
 #include <stdlib.h>
-// Generalised intake-side default-red: freeing a pointer whose ownership kenbi cannot
+// Generalised intake-side default-red: freeing a pointer whose ownership koichiro cannot
 // account for — an untracked local (assigned from `*outparam` or a non-@owns factory),
 // or a direct deref — is UNCONTRACTED_RELEASE in covered scope. This closes the "free
-// kenbi can't see" soundness hole: an unseen free could not be caught as a double-free
+// koichiro can't see" soundness hole: an unseen free could not be caught as a double-free
 // even once the code is correctly annotated.
 
 char *make(void);
@@ -24,7 +24,7 @@ void from_factory(void) {
   free(data);              //EXPECT UNCONTRACTED_RELEASE
 }
 
-// (4) freeing NULL is not a release of a pointer kenbi lost track of -> clean
+// (4) freeing NULL is not a release of a pointer koichiro lost track of -> clean
 void free_null(void) {
   free(NULL);
 }

@@ -6,7 +6,7 @@
 // @borrows(src)
 void combine(char *dst, const char *src, unsigned n);
 
-// @kenbi
+// @koichiro
 void CWE475_Undefined_Behavior_for_Input_to_API__maybe_same_05_bad(char *out, const char *in)
 {
     char *dst = out;

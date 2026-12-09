@@ -7,7 +7,7 @@ void *arena_alloc(arena_t *a, int n);
 void arena_destroy(arena_t *a);
 // @moves(item)
 void chan_send(item_t *item);
-// @kenbi
+// @koichiro
 void f(void) {
   arena_t *R = arena_create();
   item_t *p = arena_alloc(R, sizeof(item_t));

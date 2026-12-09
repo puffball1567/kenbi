@@ -1,6 +1,6 @@
 // @spatial
 /* STATE A — adopted, but an untrusted length flows into memcpy with NO bound check (the classic
-   overflow; kenbi follows the scalar through the local copy). kenbi default-reds it:
+   overflow; koichiro follows the scalar through the local copy). koichiro default-reds it:
    UNVALIDATED_SIZE. Progression: no-check -> wrong-variable -> right. */
 /* CWE: 120 Buffer Copy without Checking Size of Input */
 #include <string.h>

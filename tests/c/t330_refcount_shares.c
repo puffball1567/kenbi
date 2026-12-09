@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: what a function may do with the shares it holds. Each function below is
 // either correct (no marker) or shows one way of breaking the discipline.
 #include <stdlib.h>

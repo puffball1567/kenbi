@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: a pointer that gave up its share may stay where it is stored when the
 // storage itself is deallocated next — nothing can read it again. That holds for the object
 // (`free(h)`) and for a table reached through it (`free(a->table)`), and for nothing else: a

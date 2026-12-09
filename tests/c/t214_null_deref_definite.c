@@ -1,5 +1,5 @@
 #include <stdlib.h>
-// DEREFERENCING A POINTER KENBI KNOWS IS NULL IS THE BUG, NOT A RISK. The null state has three
+// DEREFERENCING A POINTER KOICHIRO KNOWS IS NULL IS THE BUG, NOT A RISK. The null state has three
 // values, and only the middle one was reported: a POSSIBLY-null pointer drew `NULL_DEREF`, a
 // pointer known NON-null drew nothing (correctly), and a pointer known NULL drew nothing
 // either — the two idioms that produce that knowledge are the defensive `free(p); p = NULL;`

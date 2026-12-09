@@ -1,8 +1,8 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated (the bug is still here). buf->data is a @mem resource owned by the
    field. The len==0 path frees it (realloc(0) semantics) and the cleanup frees it again: with the
-   field ownership declared kenbi proves the DOUBLE_FREE through buf->data. The annotation exposes
-   the bug, it does not hide it. This header is >6 lines so @kenbi binds FILE-LEVEL.
+   field ownership declared koichiro proves the DOUBLE_FREE through buf->data. The annotation exposes
+   the bug, it does not hide it. This header is >6 lines so @koichiro binds FILE-LEVEL.
    CWE: 415 Double Free. Provenance: curl CVE-2016-8619 (commit 3d6460ed). */
 #include <stdlib.h>
 struct krb5buffer { char *data; };

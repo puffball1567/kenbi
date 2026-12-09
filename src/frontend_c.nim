@@ -582,7 +582,7 @@ const releasedResName = "unique_ptr::released"
 
 proc ensureReleasedResource(ctx: var Ctx) =
   ## The raw pointer a built-in owner hands out through `.release()` is a KNOWN resource kind
-  ## (kenbi's own vocabulary, like the owner itself): freed by `delete`. Registered so that a
+  ## (koichiro's own vocabulary, like the owner itself): freed by `delete`. Registered so that a
   ## released pointer that nobody frees is a definite LEAK, not merely an undeclared resource.
   if releasedResName notin ctx.prog.resources:
     ctx.prog.resources[releasedResName] = Resource(name: releasedResName, freeId: "delete",
@@ -739,7 +739,7 @@ const containerReaders = ["operator[]", "at", "front", "back", "top"].toHashSet
 
 proc containerSlot(ctx: Ctx, obj: CXCursor): tuple[has: bool, key, disp: string] =
   ## The synthetic element slot of a STANDARD container object: `<objKey>::[]`, one slot for
-  ## all its elements (index-insensitive — `v[0]` and `v[1]` share it, so kenbi never claims a
+  ## all its elements (index-insensitive — `v[0]` and `v[1]` share it, so koichiro never claims a
   ## precise per-element fact it cannot know).
   let r = ownerRef(obj)
   if not r.has: return (false, "", "")
@@ -931,7 +931,7 @@ proc isFuncLikeKind(k: auto): bool =
   ## Every cursor kind that is a function-like DEFINITION carrying a body: a free function, a
   ## member function (ctor / dtor / method / conversion), or a function template (its
   ## uninstantiated body is still a real AST and lowers like any other). Anything here that
-  ## the collector skipped would be a body kenbi never looked at — silently GREEN.
+  ## the collector skipped would be a body koichiro never looked at — silently GREEN.
   k == ckFunctionDecl or k == ckCXXMethod or k == ckConstructor or k == ckDestructor or
   k == ckConversionFunction or k == ckFunctionTemplate
 
@@ -1849,7 +1849,7 @@ proc lowerAssignInner(ctx: var Ctx, targetName, targetKey: string, value: CXCurs
     # A `@owns` FACTORY is a trusted boundary like any other declared contract: this GREEN
     # rests on that function really returning a fresh owned object. Record the ownership edge
     # so the trusted frontier lists it until its body is covered too (a plain malloc / new is
-    # kenbi's own vocabulary — a flow leaf, not a body to cover).
+    # koichiro's own vocabulary — a flow leaf, not a body to cover).
     if vk == ckCallExpr and rc[0] and rc[1] == rcOwned and spelling(v) notin allocators:
       ctx.callEdges.add CallEdge(callee: spelling(v), line: line, kind: ckContracted)
     # a `@allocator`-declared wrapper names its resource directly; otherwise the nearest `@mem`
@@ -1914,7 +1914,7 @@ proc lowerAssignInner(ctx: var Ctx, targetName, targetKey: string, value: CXCurs
       ctx.tracked[targetKey] = true
       return
     # `cur = cur->next` where `next` is a resource's declared `link:` field: a WALK STEP along
-    # an intrusive collection, not a read of an object kenbi cannot place. The engine confirms
+    # an intrusive collection, not a read of an object koichiro cannot place. The engine confirms
     # the base's own resource declares this link (some unrelated struct's `next` field is a
     # plain unplaceable read) and binds the target as another cursor on the same collection.
     if vk == ckMemberRefExpr and spelling(v) in ctx.linkFields:
@@ -3481,7 +3481,7 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
         outp.add emit(ikLowBound, line, a = lin.disp, aKey = lin.key, off = lin.off)
         lin.off = 0
       elif not lin.ok:
-        # a length kenbi cannot read as `variable ± constant`: no bound check can be matched
+        # a length koichiro cannot read as `variable ± constant`: no bound check can be matched
         # to it, so the sink carries no key and is reported
         lin = (true, "", ctx.cursorTokens(unwrap(kids[pos])).join(""), 0)
       block:
@@ -3859,7 +3859,7 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
         continue
     if clang_getCursorKind(a) != ckDeclRefExpr:
       # The freed argument is not a plain variable: `free(*dataPtr)` (release through
-      # an out-parameter) / `free(arr[i])`. kenbi cannot bind it to a tracked origin,
+      # an out-parameter) / `free(arr[i])`. koichiro cannot bind it to a tracked origin,
       # so in covered scope it is an unaccounted release (default-red). A `free(NULL)`
       # / `free(0)` literal is NOT a release of a pointer we lost track of, so only an
       # actual deref / subscript fires (never a literal).
@@ -3909,7 +3909,7 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
     if not ctx.tracked.getOrDefault(key, false):
       # A non-tracked pointer being released. Two kinds, both default-red in covered
       # scope: an undeclared incoming parameter (UNCONTRACTED_RELEASE naming @frees /
-      # @borrows), or an untracked LOCAL whose provenance kenbi cannot account for
+      # @borrows), or an untracked LOCAL whose provenance koichiro cannot account for
       # (assigned from `*outparam` / a non-@owns factory) -> ikUnaccountedFree. Using /
       # passing either emits nothing (no ownership claim), so a pure reader/forwarder
       # stays non-memory-relevant; only the RELEASE is recorded.
@@ -4067,7 +4067,7 @@ proc lowerExprCalls(ctx: var Ctx, c: CXCursor, outp: var seq[Stmt]) =
       return
   if clang_getCursorKind(cu) == ckLambdaExpr:
     # A lambda appearing anywhere OTHER than `auto v = [..]{..}` (passed to a callee, returned,
-    # stored in a std::function): kenbi cannot tell when — or how often — its body runs, so it
+    # stored in a std::function): koichiro cannot tell when — or how often — its body runs, so it
     # must not be lowered here as if it ran now. Inert if it touches no memory; refused if it
     # allocates or releases (silently ignoring that free could hide a later double free).
     if ctx.holdsMemoryOp(cu):
@@ -4327,7 +4327,7 @@ proc scanInvariantWrites(ctx: Ctx, c: CXCursor, outp: var seq[Stmt]) =
     if pk.len > 0:
       if startLine(c) in ctx.maintainsLines:
         # The RHS as a linear form `term ± off` (shared by the upper establish + the lower
-        # check); "@opaque" if kenbi cannot read it. A field may carry an UPPER invariant, a
+        # check); "@opaque" if koichiro cannot read it. A field may carry an UPPER invariant, a
         # LOWER invariant, or BOTH — one `@maintains` is verified against every one.
         let lin = (if isSet and kids.len >= 2: ctx.parseLinear(kids[1])
                    else: (ok: false, key: "", disp: "", off: 0))
@@ -4440,7 +4440,7 @@ proc scanStableScalars(ctx: var Ctx, fn: CXCursor) =
   ## it, so a branch that learns one is a fact every later statement on that path keeps.
   ##
   ## Restricted to locals and parameters on purpose. A FIELD (`c->verbose`) looks just as stable
-  ## in the source and is not: any call in between can write it through the pointer, and kenbi
+  ## in the source and is not: any call in between can write it through the pointer, and koichiro
   ## would have to prove none does. A local's value can only change by an assignment here or
   ## through a pointer to it, and both are visible in this body.
   ctx.stableScalars = initHashSet[string]()
@@ -4473,7 +4473,7 @@ proc scanStableScalars(ctx: var Ctx, fn: CXCursor) =
 
 proc stablePredKey(ctx: Ctx, c: CXCursor): string =
   ## `c` as a test of a stable scalar, or "" — a bare read of a local / parameter the function
-  ## never writes. Deliberately narrow: anything else is a condition kenbi cannot correlate.
+  ## never writes. Deliberately narrow: anything else is a condition koichiro cannot correlate.
   let u = unwrap(c)
   if clang_getCursorKind(u) != ckDeclRefExpr: return ""
   let k = referencedUsr(u)
@@ -4945,7 +4945,7 @@ proc lowerScalarAssign(ctx: Ctx, name, key: string, rhs: CXCursor, line: int,
     # ring-buffer idiom `i & buffer_mask`). ANDing only clears bits, so for a non-negative mask
     # `0 <= x & mask <= mask`, i.e. `result < mask + 1` AND `result >= 0`. The mask IS the
     # runtime bounds check, so recognising it is consistent with the existing `& const` / `% const`
-    # validation (kenbi confirms a present check; it never proves one unnecessary). A runtime `%`
+    # validation (koichiro confirms a present check; it never proves one unnecessary). A runtime `%`
     # is NOT bounded this way (left tainted). The named operand must be unsigned (>= 0).
     if ctx.binOperator(v) == "&" and kids.len == 2:
       for mi in [1, 0]:                          # prefer the right operand (the usual `x & mask`)
@@ -5353,7 +5353,7 @@ proc lowerStmt(ctx: var Ctx, c: CXCursor, outp: var seq[Stmt]) =
         # the boundary: `status &= AppendValueToLinkedList(cache, log_info);` hands the object to
         # the container exactly as the plain-statement form does. Without this the escape went
         # unreported and the pointer looked abandoned — a false LEAK, and worse, an ownership
-        # hand-off kenbi never asked about (ImageMagick's log.c / locale.c build their caches
+        # hand-off koichiro never asked about (ImageMagick's log.c / locale.c build their caches
         # this way).
         if clang_getCursorKind(c) == ckCompoundAssign:      # a REAL `&=` / `+=` …, by kind:
           for kid in collectChildren(c)[1 .. ^1]:            # an unreadable operator inside a
@@ -5363,7 +5363,7 @@ proc lowerStmt(ctx: var Ctx, c: CXCursor, outp: var seq[Stmt]) =
           # as if it were a statement of its own (`free(p), p = NULL;`).
           for kid in collectChildren(c): ctx.lowerStmt(kid, outp)
         elif ctx.holdsMemoryOp(c):
-          # Any other operator at statement level — a comparison, or an operator kenbi could
+          # Any other operator at statement level — a comparison, or an operator koichiro could
           # not read — is not lowered here, so an allocation or a release inside it would vanish
           # with it. Refuse it instead.
           outp.add emit(ikUnsupportedConstruct, startLine(c), a = "expression")
@@ -5499,7 +5499,7 @@ proc lowerStmt(ctx: var Ctx, c: CXCursor, outp: var seq[Stmt]) =
         let key = referencedUsr(a)
         if ctx.tracked.getOrDefault(key, false):
           outp.add emit(ikFree, startLine(c), a = spelling(a), b = "delete", aKey = key)
-        # A release of something kenbi cannot account for is default-red whichever spelling it
+        # A release of something koichiro cannot account for is default-red whichever spelling it
         # has. `free(p)` on an untracked operand already lowered to the intake ladder — an
         # undeclared incoming parameter to UNCONTRACTED_RELEASE, any other untracked handle to
         # ikUnaccountedFree — but `delete p` emitted NOTHING, so the engine never saw a release
@@ -5874,7 +5874,7 @@ proc lowerStmt(ctx: var Ctx, c: CXCursor, outp: var seq[Stmt]) =
       s.handlerTypes.add ctx.catchType(kids[i])
     outp.add s
   else:
-    # A statement kind kenbi does not model. Dropping its subtree silently would hide any
+    # A statement kind koichiro does not model. Dropping its subtree silently would hide any
     # allocation / release inside it (the false-GREEN failure), so: inert constructs stay
     # quiet, but one that CONTAINS a memory operation is refused (UNSUPPORTED_CONSTRUCT).
     if k >= 200 and ctx.holdsMemoryOp(c):
@@ -5912,7 +5912,7 @@ proc trivialDestructors(idx: CXIndex, path: string, args: seq[string], text: str
   ## constant is evaluated. libclang does not expose the members of a template instantiation
   ## (`std::vector<int>`), so a structural answer would have to guess. A type whose constant
   ## does not evaluate is left out — it counts as non-trivial.
-  var probe = text & "\nnamespace __kenbi_probe {\n"
+  var probe = text & "\nnamespace __koichiro_probe {\n"
   for i, t in types:
     probe.add "constexpr bool t" & $i & " = __is_trivially_destructible(" & t & ");\n"
   probe.add "}\n"
@@ -5924,7 +5924,7 @@ proc trivialDestructors(idx: CXIndex, path: string, args: seq[string], text: str
   if tu.isNil: return
   defer: clang_disposeTranslationUnit(tu)
   for ns in collectChildren(clang_getTranslationUnitCursor(tu)):
-    if spelling(ns) != "__kenbi_probe": continue
+    if spelling(ns) != "__koichiro_probe": continue
     for v in collectChildren(ns):
       let name = spelling(v)
       if name.len < 2 or name[0] != 't': continue
@@ -6152,7 +6152,7 @@ proc resolveContracts(ctx: var Ctx) =
 
 proc resolveNamedContracts(ctx: var Ctx) =
   ## Bind every `@contract <Fn> { … }` to the signatures of that name. The by-NAME form exists
-  ## because the inline annotations have to sit above a declaration, and a project kenbi may not
+  ## because the inline annotations have to sit above a declaration, and a project koichiro may not
   ## edit offers nowhere to put one; this form lives in a comment-only overlay header instead.
   ## It goes through exactly the same binding as the inline form — including the BODY obligation,
   ## so a `frees:` contract on a function whose body is in this translation unit is still
@@ -6188,13 +6188,13 @@ proc resolveNamedContracts(ctx: var Ctx) =
         msg: "`@contract " & nc.fn & "` names '" & nc.param & "', but '" & nc.fn &
              "' has no such parameter here — the contract is not applied, so the boundary it " &
              "was meant to declare stays uncontracted. Check the parameter name against the " &
-             "declaration kenbi sees.")
+             "declaration koichiro sees.")
 
 proc resolveRaiiTypes(ctx: var Ctx) =
   ## Bind each `@raii` marker to the class / struct / union / class template declared at or
   ## below it (nearest, within annBindWindow, same file): instances of that type OWN a resource
   ## their destructor releases at scope exit (unique_ptr / KIR's kir_owned_scalar). This is a
-  ## DECLARED contract about the type — kenbi trusts the RAII release the class promises, it does
+  ## DECLARED contract about the type — koichiro trusts the RAII release the class promises, it does
   ## not infer it from the class body. The bound bare class name feeds the local-decl lowering.
   ctx.raiiTypes = initHashSet[string]()
   ctx.structOwnerFields = initTable[string, seq[tuple[name, cls: string]]]()
@@ -6236,7 +6236,7 @@ proc resolveRaiiTypes(ctx: var Ctx) =
         ctx.structOwnerFields.mgetOrPut(d.name, @[]).add (spelling(ch), ft)
 
 proc collectBlocks(ctx: Ctx): seq[tuple[file: string, first, last: int]] =
-  ## Every statement inside a function body that a `@kenbi` marker can cover: a compound
+  ## Every statement inside a function body that a `@koichiro` marker can cover: a compound
   ## statement and the control-flow statements that own one. Their line ranges are what
   ## block-level adoption is expressed in.
   var found: seq[tuple[file: string, first, last: int]]  # a closure cannot capture `var ctx`
@@ -6251,8 +6251,8 @@ proc collectBlocks(ctx: Ctx): seq[tuple[file: string, first, last: int]] =
     walk(top)
   found
 
-proc resolveKenbiCoverage(ctx: var Ctx) =
-  ## Bind each `@kenbi` opt-in marker to what it covers, at the granularity it was written at:
+proc resolveKoichiroCoverage(ctx: var Ctx) =
+  ## Bind each `@koichiro` opt-in marker to what it covers, at the granularity it was written at:
   ##   * the nearest FUNCTION at/below it within a 2-line window — function-level opt-in;
   ##   * failing that, the nearest STATEMENT at/below it in the same window — BLOCK-level
   ##     opt-in, for adopting one part of a function too large to clean up at once. The
@@ -6262,7 +6262,7 @@ proc resolveKenbiCoverage(ctx: var Ctx) =
   ##   * failing both (a marker at the top of a file), file-level: every function in the TU.
   ctx.prog.coveredFuncs = initHashSet[string]()
   let blocks = ctx.collectBlocks()
-  for site in ctx.kenbiSites:
+  for site in ctx.koichiroSites:
     var bestLine = high(int)
     var best = -1
     for i, fn in ctx.funcSigs:
@@ -6286,7 +6286,7 @@ proc resolveKenbiCoverage(ctx: var Ctx) =
 
 proc resolveSpatialCoverage(ctx: var Ctx) =
   ## Bind each `@spatial` opt-in marker to the function it covers, exactly like
-  ## resolveKenbiCoverage but for the independent bounds axis.
+  ## resolveKoichiroCoverage but for the independent bounds axis.
   ctx.prog.spatialFuncs = initHashSet[string]()
   for site in ctx.spatialSites:
     var bestLine = high(int)
@@ -6407,7 +6407,7 @@ proc resolveGuardedMembers(ctx: var Ctx) =
       ctx.prog.advisories.add Advisory(line: site.line, code: "GUARDED_BY",
         msg: "advisory: the annotated data must be accessed only while holding '" & site.lockName &
              "'. Reviewer: verify no read/write of it happens without that lock held. " &
-             "(Mark the enclosing code `@threadsafe` to have kenbi verify this.)")
+             "(Mark the enclosing code `@threadsafe` to have koichiro verify this.)")
     return
   # Collect every field declaration in the TU (records can nest, so recurse).
   var fields: seq[tuple[file: string, line: int, usr: string]]
@@ -6520,7 +6520,7 @@ proc resolveFnptrTargets(ctx: var Ctx) =
   ## STAGE 4 (v3): bind each `@calls(f, g, ...)` to the nearest function-pointer DECLARATION at/below
   ## it (a var, param, or struct field), mapping that decl's USR to the declared target-name set. An
   ## indirect call resolves through it; assignments and calls are then CHECKED against the set
-  ## (declare-don't-infer: the implementer names the callable targets, kenbi verifies conformance).
+  ## (declare-don't-infer: the implementer names the callable targets, koichiro verifies conformance).
   ctx.fnptrTargets = initTable[string, HashSet[string]]()
   if ctx.fnCallsSites.len == 0: return
   var decls: seq[tuple[file: string, line: int, usr: string]]
@@ -6561,7 +6561,7 @@ proc resolveLockContracts(ctx: var Ctx) =
     else: ctx.prog.advisories.add Advisory(line: site.line, code: "ACQUIRES",
       msg: "advisory: this acquires '" & site.expr & "'. Reviewer: verify it is released on " &
            "every path (including early returns / errors) and not re-acquired while held. " &
-           "(Mark the function `@threadsafe` to have kenbi verify this.)")
+           "(Mark the function `@threadsafe` to have koichiro verify this.)")
   for site in ctx.releaseSites:
     let fn = ctx.siteFuncName(site.file, site.line)
     if ctx.covered(fn): ctx.releasesExprs.mgetOrPut(fn, @[]).add site.expr
@@ -7098,7 +7098,7 @@ proc scanOwnerCopySites(ctx: var Ctx) =
     if sites.len > 0: ctx.copyGaps[usr(fn)] = sites
 
 proc scanSelfAssignSafety(ctx: var Ctx) =
-  ## SELF-ASSIGNMENT SAFETY, checked the way kenbi checks anything: is the check on the path?
+  ## SELF-ASSIGNMENT SAFETY, checked the way koichiro checks anything: is the check on the path?
   ##
   ## `x = x` is legal C++ and the assignment operator must survive it. An operator that
   ## RELEASES a member and only afterwards reads the source's members has, on self-assignment,
@@ -7642,7 +7642,7 @@ proc blankParallelPragmas*(src: string): tuple[text: string, count: int] =
   (outp, count)
 
 proc checkContractPackages(ctx: var Ctx, args: seq[string]) =
-  ## Check each `@contracts_for` package's `requires:` against the compile line kenbi was
+  ## Check each `@contracts_for` package's `requires:` against the compile line koichiro was
   ## given. A requirement the build CONTRADICTS means the contracts may not describe this build
   ## at all; one the compile line does not settle (the macro comes from a config header, say) is
   ## recorded as unverified — never as satisfied. `version:` is not checkable from source and is
@@ -7804,7 +7804,7 @@ proc parseCFile*(path: string, extraArgs: seq[string] = @[], collectEffects = fa
   ctx.scanSelfAssignSafety()                                    # `x = x` must not read freed memory
   ctx.scanOwnerCopySites()                                      # ...and where either one is reached
   ctx.scanFoldableStatics()                                     # provably-constant statics / fns
-  ctx.resolveKenbiCoverage()                                    # bind `@kenbi` opt-in markers
+  ctx.resolveKoichiroCoverage()                                    # bind `@koichiro` opt-in markers
   ctx.resolveSpatialCoverage()                                  # bind `@spatial` opt-in markers
   ctx.resolveThreadsafeCoverage()                               # bind `@threadsafe` opt-in markers
   ctx.resolveInitCoverage()                                     # bind `@initcheck` opt-in markers

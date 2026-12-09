@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 #include <stdlib.h>
 // RED: the second fresh-dest residual — `q = realloc(p, n); free(p);`. On success realloc has moved
 // the block to q and `p` is a stale (dangling) handle, so free(p) is a double-free / use-after-free.

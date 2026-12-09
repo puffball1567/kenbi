@@ -1,5 +1,5 @@
 /* The library's declared interface: the contracts callers compile against. The same
-   contracts appear on the definitions in lib.c — kenbi checks the bodies honour them. */
+   contracts appear on the definitions in lib.c — koichiro checks the bodies honour them. */
 // @frees(p)
 void lib_release(char *p);
 // @owns

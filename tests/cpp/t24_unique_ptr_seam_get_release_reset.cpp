@@ -7,7 +7,7 @@
 //               receiver, and the unique_ptr no longer owns it;
 //   .reset(p)   TAKES ownership of a raw p (the owner releases it later).
 // A borrow given to a freeing library double-frees with the destructor; an owned release given
-// to a borrowing library is never freed. Both are exactly the seam mismatches kenbi checks
+// to a borrowing library is never freed. Both are exactly the seam mismatches koichiro checks
 // against the library's declared contract on its prototype.
 
 // @frees(p)

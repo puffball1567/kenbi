@@ -1,7 +1,7 @@
 #include <stdlib.h>
 // EXCLUSIVE PARAMETERS. `@unique(p)` above a function declares that, during a call, nothing
 // else the call is given reaches the object `p` points into — what C's `restrict` promises and
-// no compiler checks. kenbi verifies it on both sides. At every call, the argument passed for
+// no compiler checks. koichiro verifies it on both sides. At every call, the argument passed for
 // `p` is compared with each other pointer argument: the same object is UNIQUE_ALIASED, and a
 // pair nothing shows to be distinct is UNIQUE_UNPROVEN. Distinct variables, distinct members
 // of one struct, separate allocations made in the calling function, a local whose address
@@ -20,26 +20,26 @@ char g_buf[16];
 void copy_into(char *dst, const char *src, unsigned n);
 
 // the same pointer twice
-// @kenbi
+// @koichiro
 void same_pointer(char *p) {
   copy_into(p, p, 4);                             //EXPECT UNIQUE_ALIASED
 }
 
 // ... or an offset into the same object
-// @kenbi
+// @koichiro
 void offset_into_same(char *p) {
   copy_into(p, p + 4, 4);                         //EXPECT UNIQUE_ALIASED
 }
 
 // a struct and one of its own members
-// @kenbi
+// @koichiro
 void whole_and_member(void) {
   struct Pair s;
   copy_into((char *)&s, (const char *)&s.b, 4);   //EXPECT UNIQUE_ALIASED
 }
 
 // an interior pointer of the allocation passed beside it
-// @kenbi
+// @koichiro
 void allocation_and_interior(void) {
   /* @mem t::a { alloc: malloc, free: free, owner: b } */
   char *b = malloc(8);
@@ -50,25 +50,25 @@ void allocation_and_interior(void) {
 }
 
 // two parameters of a caller that declares nothing about them
-// @kenbi
+// @koichiro
 void two_parameters(char *p, const char *q) {
   copy_into(p, q, 4);                             //EXPECT UNIQUE_UNPROVEN
 }
 
 // a global beside a pointer that may point at it
-// @kenbi
+// @koichiro
 void global_and_parameter(const char *q) {
   copy_into(g_buf, q, 8);                         //EXPECT UNIQUE_UNPROVEN
 }
 
 // two pointers loaded from fields
-// @kenbi
+// @koichiro
 void two_fields(struct Ctx *c) {
   copy_into(c->buf, c->tmp, 4);                   //EXPECT UNIQUE_UNPROVEN
 }
 
 // distinct local arrays
-// @kenbi
+// @koichiro
 void two_locals(void) {
   char a[8];
   char b[8];
@@ -76,7 +76,7 @@ void two_locals(void) {
 }
 
 // distinct members of one struct, directly or through a pointer
-// @kenbi
+// @koichiro
 void two_members(struct Pair *s) {
   struct Pair t;
   copy_into((char *)&t.a, (const char *)&t.b, 4);
@@ -84,27 +84,27 @@ void two_members(struct Pair *s) {
 }
 
 // the caller declares its own parameter exclusive: it cannot be the other parameter
-// @kenbi
+// @koichiro
 // @unique(p)
 void caller_declares(char *p, const char *q) {
   copy_into(p, q, 4);
 }
 
 // a literal shares nothing
-// @kenbi
+// @koichiro
 void with_literal(char *p) {
   copy_into(p, "abcd", 4);
 }
 
 // a local cannot be what the function was handed
-// @kenbi
+// @koichiro
 void local_and_parameter(const char *q) {
   char a[8];
   copy_into(a, q, 8);
 }
 
 // ... nor can an allocation made here
-// @kenbi
+// @koichiro
 void allocation_and_parameter(const char *q) {
   /* @mem t::b { alloc: malloc, free: free, owner: b } */
   char *b = malloc(8);
@@ -114,7 +114,7 @@ void allocation_and_parameter(const char *q) {
 }
 
 // ... and a local object is not a block allocated here, however often its address is taken
-// @kenbi
+// @koichiro
 void local_and_allocation(void) {
   /* @mem t::c { alloc: malloc, free: free, owner: b } */
   char *b = malloc(8);
@@ -126,7 +126,7 @@ void local_and_allocation(void) {
 }
 
 // ... but a pointer that may be anything can point at the local
-// @kenbi
+// @koichiro
 void local_and_unknown_pointer(struct Ctx *c) {
   char tmp[8];
   char *p = c->buf;
@@ -135,14 +135,14 @@ void local_and_unknown_pointer(struct Ctx *c) {
 }
 
 // the body keeps the pointer
-// @kenbi
+// @koichiro
 // @unique(p)
 void keeps(char *p) {
   g_saved = p;                                    //EXPECT UNIQUE_ESCAPES
 }
 
 // ... or a copy derived from it
-// @kenbi
+// @koichiro
 // @unique(p)
 void keeps_a_copy(char *p, struct Ctx *c) {
   char *q = p + 1;
@@ -150,7 +150,7 @@ void keeps_a_copy(char *p, struct Ctx *c) {
 }
 
 // local copies are fine
-// @kenbi
+// @koichiro
 // @unique(p)
 void uses_locally(char *p) {
   char *q = p;

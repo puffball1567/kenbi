@@ -6,14 +6,14 @@
 // the allocation in comparison_holding_a_release is not reported as a leak.
 #include <stdlib.h>
 
-// @kenbi
+// @koichiro
 void comma_of_releases(void) {
   /* @mem t::a { free: free, owner: p } */
   char *p = malloc(4);
   free(p), free(p);                  //EXPECT DOUBLE_FREE
 }
 
-// @kenbi
+// @koichiro
 void comma_holding_an_allocation(void) {
   /* @mem t::b { free: free, owner: q } */
   char *q;
@@ -22,7 +22,7 @@ void comma_holding_an_allocation(void) {
   (void)x;
 }
 
-// @kenbi
+// @koichiro
 void comparison_holding_a_release(void) {
   /* @mem t::d { free: free, owner: s } */
   char *s = malloc(4);
@@ -30,7 +30,7 @@ void comparison_holding_a_release(void) {
   x == (free(s), 0);                 //EXPECT UNSUPPORTED_CONSTRUCT
 }
 
-// @kenbi
+// @koichiro
 void comma_without_memory_ops(void) {
   /* @mem t::c { free: free, owner: r } */
   char *r = malloc(4);

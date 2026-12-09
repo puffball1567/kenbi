@@ -1,13 +1,13 @@
 #include <stdlib.h>
 #include "lib.h"
 
-// @kenbi
+// @koichiro
 // @frees(p)
 void lib_release(char *p) {
   free(p);
 }
 
-// @kenbi
+// @koichiro
 // @owns
 char *lib_make(int n) {
   /* @mem lib::buf { free: free, owner: q } */

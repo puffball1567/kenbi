@@ -1,5 +1,5 @@
 /* STATE A — un-annotated. The owned pointer escapes to `sink` twice with no @move contract, so
-   kenbi cannot see the ownership transfer: a generic UNCONTRACTED_ESCAPE, not yet a double-move. */
+   koichiro cannot see the ownership transfer: a generic UNCONTRACTED_ESCAPE, not yet a double-move. */
 /* CWE: 672 Operation on a Resource after Release (moved twice) */
 #include <stdlib.h>
 void sink(void *p);

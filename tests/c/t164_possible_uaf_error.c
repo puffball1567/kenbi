@@ -1,7 +1,7 @@
 #include <stdlib.h>
 // ADVISORY PROMOTION (#B): an uncontracted callee whose VISIBLE body frees a pointer makes a later
-// USE / FREE of that pointer unverifiable. kenbi no longer defers this to an advisory hint — the
-// missing @frees contract means the ownership transfer's intent is undeclared, and kenbi treats an
+// USE / FREE of that pointer unverifiable. koichiro no longer defers this to an advisory hint — the
+// missing @frees contract means the ownership transfer's intent is undeclared, and koichiro treats an
 // unverifiable transfer as an ERROR (declare-don't-infer / default-red). Declaring @frees on the
 // callee resolves it: the use/free becomes a confirmed bug, or @borrows clears it. (Twin of t86,
 // which covers the free-after side as POSSIBLE_DOUBLE_FREE.)

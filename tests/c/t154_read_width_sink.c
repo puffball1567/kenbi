@@ -1,7 +1,7 @@
 // SPATIAL: fixed-width binary read/write helpers (cutils.h `get_u32` / `put_u32` etc.)
 // access `width` bytes at their `buf + idx` argument. The classic binary-parser OOB is
 // `get_u32(buf + pos + 1)` guarded only by `pos < len` — the 4-byte read still reaches
-// index `pos + 4`, past the end. kenbi models it as an index at the highest byte
+// index `pos + 4`, past the end. koichiro models it as an index at the highest byte
 // (`idx + width - 1`), so the loop bound `pos < len` is INAPPROPRIATE for the `pos + 4`
 // access; the overflow-safe headroom `len >= 5 && pos <= len - 5` makes it GREEN (the naive
 // `pos + 5 <= len` wraps on pos and is RED — see t155). Pilot: quickjs JS_ReadFunctionBytecode.

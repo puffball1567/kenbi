@@ -1,12 +1,12 @@
 # 設定による操作制約の検証
 
-`kenbi --safety=project.json` は、指定した C 関数・ブロックとその呼び出し先に対し、
+`koichiro --safety=project.json` は、指定した C 関数・ブロックとその呼び出し先に対し、
 設定された操作制約を必須検証する。この操作制約の能力 ID は `source-effects.c.v1`。
 [状態遷移検証](configured_protocols.md)をプロファイルに追加することもできる。
 所有ポインタを引数に渡さない関数呼び出し、条件式や return 式の呼び出しも追跡する。
 
 ```sh
-kenbi --format=json --safety=demo/safety/project.json
+koichiro --format=json --safety=demo/safety/project.json
 ```
 
 付属例は、純粋な関数を `verified`、ヘルパー経由で待機APIを呼ぶ関数を `violation` と報告し、
@@ -232,7 +232,7 @@ conditional でも全前提が project に明示的に許容されていれば 0
 全体と個々の義務の status を別々に記録する。違反と未検証が同時にあっても各診断を残す。
 
 JSON には対象ソース・関数/ブロック範囲・profile・能力 ID・呼び出し列・前提・契約の出典と宣言版、
-Clang 版・Kenbi 版と実行バイナリの fingerprint・有効引数・作業ディレクトリを出力する。
+Clang 版・Koichiro 版と実行バイナリの fingerprint・有効引数・作業ディレクトリを出力する。
 設定、契約、ソースと Clang が読んだヘッダの内容 fingerprint は `inputs` に保持する。
 この版は SHA-1 を変更追跡に使用し、署名や外部証明の検証には使用しない。
 毎回すべての設定済み翻訳単位を解析し、過去の結果やキャッシュを証明として再利用しない。

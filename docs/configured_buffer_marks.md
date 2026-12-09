@@ -84,8 +84,8 @@ conditional の前提に残る。マークが実際のキャッシュ状態と�
 - `device-b.*`: 32バイト整列、コヒーレント（マーク要求なし）。
 
 ```bash
-./kenbi --format=json --safety=demo/dma/device-a.project.json
-./kenbi --format=json --safety=demo/dma/device-b.project.json
+./koichiro --format=json --safety=demo/dma/device-a.project.json
+./koichiro --format=json --safety=demo/dma/device-b.project.json
 ```
 
 初期化前の開始・転送中の再開始・転送中の CPU 書き込み/読み出し・完了前の寿命切れ・

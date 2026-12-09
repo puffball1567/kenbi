@@ -9,8 +9,8 @@ import tempfile
 
 repo = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
-parser.add_argument('--kenbi', default=str(repo / 'kenbi'))
-binary = str(Path(parser.parse_args().kenbi).resolve())
+parser.add_argument('--koichiro', default=str(repo / 'koichiro'))
+binary = str(Path(parser.parse_args().koichiro).resolve())
 fixture = str(repo / 'tests/c/t236_configured_effects.c')
 count = 0
 with tempfile.TemporaryDirectory(prefix='safety-', dir=repo / 'tmp') as temporary:

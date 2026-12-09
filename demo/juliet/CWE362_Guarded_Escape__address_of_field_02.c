@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — the address of a @guarded_by field ESCAPES into an alias; a later write through it
-   races after the lock is dropped — invisible to the held-set check. kenbi flags GUARDED_ESCAPE
+   races after the lock is dropped — invisible to the held-set check. koichiro flags GUARDED_ESCAPE
    at the address-taking (unconditional: holding the lock cannot protect later aliased uses).
    Progression: alias-escape -> callee-escape -> inline access. Long header for file-level binding. */
 /* CWE: 362 Race Condition (address of a guarded field escapes) */

@@ -1,4 +1,4 @@
-// @kenbi file
+// @koichiro file
 // REFERENCE COUNTING: pointers kept in storage (fields, globals). The location holds the
 // share; reading the pointer out gives no share, replacing it must account for the one it
 // held, and copying a holder whole duplicates pointers without shares.

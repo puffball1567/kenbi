@@ -1,20 +1,20 @@
 name: False positive
-description: kenbi reports a finding on code that keeps the rule it names.
+description: koichiro reports a finding on code that keeps the rule it names.
 labels: ["false positive"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. kenbi reports what it cannot show to be safe, so some findings on
+        Thanks for reporting. koichiro reports what it cannot show to be safe, so some findings on
         correct code are intended: an allocation with no `@mem`, a call into a function with no
-        contract (`UNCONTRACTED_ESCAPE`), or a construct kenbi reports as unsupported. Please check
+        contract (`UNCONTRACTED_ESCAPE`), or a construct koichiro reports as unsupported. Please check
         the finding against the annotation reference first; if the code and its annotations are
-        right and kenbi still reports it, that is a false positive we want to fix.
+        right and koichiro still reports it, that is a false positive we want to fix.
   - type: input
     id: version
     attributes:
-      label: kenbi version
-      description: The output of `kenbi --version` (it includes the libclang that was loaded).
+      label: koichiro version
+      description: The output of `koichiro --version` (it includes the libclang that was loaded).
     validations:
       required: true
   - type: input
@@ -38,7 +38,7 @@ body:
     id: command
     attributes:
       label: Command and output
-      description: The command line (or `compile_commands.json` entry) and kenbi's full output.
+      description: The command line (or `compile_commands.json` entry) and koichiro's full output.
       render: console
     validations:
       required: true
@@ -46,6 +46,6 @@ body:
     id: why
     attributes:
       label: Why the code is correct
-      description: Which path or property kenbi got wrong, and why the rule holds on it.
+      description: Which path or property koichiro got wrong, and why the rule holds on it.
     validations:
       required: true

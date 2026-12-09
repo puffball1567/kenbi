@@ -1,7 +1,7 @@
 # Nim build artifacts
 nimcache/
 *.exe
-/kenbi
+/koichiro
 /tests/run_tests
 bin/
 scratch/

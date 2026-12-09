@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 /* STATE B — honestly annotated (the bug is still here).
    Same logic as the Juliet original; we add ONLY the ownership/intent that a
    conscientious developer would honestly write for THIS code:

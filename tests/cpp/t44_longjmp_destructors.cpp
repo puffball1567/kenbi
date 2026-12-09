@@ -103,10 +103,10 @@ void own_landing_loop(int n) {
   }
 }
 
-// a jump from a lambda handed to another function: kenbi does not follow when it runs — refused
+// a jump from a lambda handed to another function: koichiro does not follow when it runs — refused
 template <class F> void run(F f) { f(); }
 // @longjmps
 void in_lambda(int c) {
   run([c] { fail(c); });                        //EXPECT UNSUPPORTED_CONSTRUCT
 }
-// @kenbi
+// @koichiro

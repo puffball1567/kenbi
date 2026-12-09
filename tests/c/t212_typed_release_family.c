@@ -3,7 +3,7 @@
 // generic wrapper and release through typed destructors around it: ImageMagick builds a
 // KernelInfo with `AcquireQuantumMemory` and releases it with `DestroyKernelInfo`, whose own
 // body ends `kernel = RelinquishMagickMemory(kernel); return kernel;`. Three things were in the
-// way of declaring that, and each one is a line of vocabulary or a fact kenbi was assuming.
+// way of declaring that, and each one is a line of vocabulary or a fact koichiro was assuming.
 
 typedef struct Map { char *name; int *levels; } Map;
 

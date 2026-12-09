@@ -1,5 +1,5 @@
 /* STATE A — `log_buf` has no body here and no contract: it may only read the object, or it may
-   keep the pointer or release a share. kenbi does not guess: COUNT_UNPROVEN. */
+   keep the pointer or release a share. koichiro does not guess: COUNT_UNPROVEN. */
 /* CWE: 911 Improper Update of Reference Count */
 // @refcounted Buf { count: refs, retain: buf_retain, release: buf_release }
 struct Buf { int refs; int len; };

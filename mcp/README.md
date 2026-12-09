@@ -1,41 +1,41 @@
-# kenbi-mcp
+# koichiro-mcp
 
-An [MCP](https://modelcontextprotocol.io) server that exposes the **kenbi**
+An [MCP](https://modelcontextprotocol.io) server that exposes the **koichiro**
 deterministic memory-safety checker as a callable tool, so an agent can verify
 annotated C/C++ *while it writes it*.
 
 The agent writes annotated C/C++, calls `check_memory_safety`, and fixes until
-kenbi reports no findings. The deterministic checker stays the judge: annotations are claims it
+koichiro reports no findings. The deterministic checker stays the judge: annotations are claims it
 verifies against the implementation, which catches mistakes (and LLM
 hallucinations) a comment alone would hide.
 
 ## Loose coupling
 
-This server is a thin wrapper that **spawns the built `kenbi` binary** and
-parses its stable `--format=json` output. It imports no kenbi source. The core
+This server is a thin wrapper that **spawns the built `koichiro` binary** and
+parses its stable `--format=json` output. It imports no koichiro source. The core
 checker (CLI, `nimble build`, the GitHub Action under `integrations/ci/`) has
 zero dependency on this directory — people who only want the CI/CD checker can
 ignore `mcp/` entirely; no Node or `npm install` required.
 
 ## Trust boundary
 
-This server generates nothing for your code: `check_memory_safety` returns kenbi's
+This server generates nothing for your code: `check_memory_safety` returns koichiro's
 findings and nothing else, and `explain_finding` returns fixed worked examples whose every
-state is checked against kenbi. Annotation *suggestions* and fix *proposals* for your code
-are intentionally **not** here: writing them is the agent's job, and kenbi then checks what
-the agent wrote, so the verdict stays deterministic. The `kenbi://annotations` resource is
+state is checked against koichiro. Annotation *suggestions* and fix *proposals* for your code
+are intentionally **not** here: writing them is the agent's job, and koichiro then checks what
+the agent wrote, so the verdict stays deterministic. The `koichiro://annotations` resource is
 reference documentation, not a suggestion engine.
 
 ## Tools
 
-- **`check_memory_safety`** — run kenbi over C/C++ files and return its findings.
+- **`check_memory_safety`** — run koichiro over C/C++ files and return its findings.
   - `files: string[]` — source paths (`.c/.cc/.cpp/.cxx`).
   - `compileCommands?: string` — path to a `compile_commands.json` (auto-discovered upward if omitted).
   - `clangArgs?: string[]` — extra clang args (e.g. `["-Iinclude"]`), passed after `--`.
   - `cwd?: string` — directory to resolve relative paths against, so results don't depend on where the client launched the server.
-  - `timeoutMs?: number` — hard wall-clock limit; a runaway analysis is killed, not left hanging (default 60000, or `$KENBI_TIMEOUT_MS`).
+  - `timeoutMs?: number` — hard wall-clock limit; a runaway analysis is killed, not left hanging (default 60000, or `$KOICHIRO_TIMEOUT_MS`).
 
-  The result is a text summary followed by kenbi's JSON document. The summary always
+  The result is a text summary followed by koichiro's JSON document. The summary always
   states the scope of the result, with or without findings, because an agent may read
   only the summary:
   - which checks ran (ownership, bounds, locks, initialisation, tagged unions, references) and, where
@@ -47,14 +47,14 @@ reference documentation, not a suggestion engine.
   A result without findings is reported as "no findings from the checks that ran", never
   as "clean" or "safe".
 
-- **`check_configured_safety`** — run the configured checks (`kenbi --safety`) on a project file:
+- **`check_configured_safety`** — run the configured checks (`koichiro --safety`) on a project file:
   for each function or block the project names, or the source marks with `// @verify(profile)`,
   that the function and everything it calls stay clear of the effects its profile forbids
   (heap allocation, recursion, blocking, waiting).
   - `project: string` — path to the project JSON file.
   - `cwd?: string`, `timeoutMs?: number` — as above.
 
-  The summary lists the violations and the obligations kenbi could not decide (`unverified` is
+  The summary lists the violations and the obligations koichiro could not decide (`unverified` is
   not a pass), each finding with what resolves it, and the declared assumptions a `conditional`
   result rests on. The attached JSON holds the decisions and up to 200 findings; run the CLI
   for the full document.
@@ -65,26 +65,26 @@ reference documentation, not a suggestion engine.
   [three-state corpus](../demo/README_three_state.md); for a code it does not cover, the tool
   lists the codes it does. A finding of `check_configured_safety` (`"FORBIDDEN_EFFECT"`,
   `"UNRESOLVED_EFFECT_CALL"`, …) is answered the same way, with three small projects — project
-  file, source, contracts — and the answer kenbi gives for each.
-  - `code: string` — a kenbi finding code or a CWE id.
+  file, source, contracts — and the answer koichiro gives for each.
+  - `code: string` — a koichiro finding code or a CWE id.
 
 ## Resources
 
-- **`kenbi://annotations`** — the annotation reference (markdown): how to write
+- **`koichiro://annotations`** — the annotation reference (markdown): how to write
   the `@`-directives the checker verifies.
-- **`kenbi://patterns`** — kenbi-verified safe C/C++ idioms (markdown): the canonical
-  shapes kenbi declares GREEN, paired with the unsafe shapes it rejects and why, per
+- **`koichiro://patterns`** — koichiro-verified safe C/C++ idioms (markdown): the canonical
+  shapes koichiro declares GREEN, paired with the unsafe shapes it rejects and why, per
   bug class (double-free / use-after-free / leak / non-heap / interior / cross-function
   ownership). Grounding for writing or fixing C/C++ that passes the checker; distilled
   from the repo's three-state Juliet demonstration (`demo/juliet*`).
 
 ## Build & run
 
-Requires Node ≥ 22 and a built `kenbi` binary.
+Requires Node ≥ 22 and a built `koichiro` binary.
 
 ```bash
 # from the repo root: build the checker
-nimble build            # or: nim c -d:release -o:kenbi src/kenbi.nim
+nimble build            # or: nim c -d:release -o:koichiro src/koichiro.nim
 
 # build the server
 cd mcp
@@ -93,8 +93,8 @@ npm run build
 npm test                # end-to-end: drives the server as an MCP client
 ```
 
-The server locates the checker via `$KENBI_BIN`, then the repo-root `kenbi`
-build, then `kenbi` on `PATH`.
+The server locates the checker via `$KOICHIRO_BIN`, then the repo-root `koichiro`
+build, then `koichiro` on `PATH`.
 
 ## Configure in an MCP client
 
@@ -103,10 +103,10 @@ Clients that read an `mcpServers` JSON config (Claude Desktop and others):
 ```json
 {
   "mcpServers": {
-    "kenbi": {
+    "koichiro": {
       "command": "node",
-      "args": ["/absolute/path/to/kenbi/mcp/dist/index.js"],
-      "env": { "KENBI_BIN": "/absolute/path/to/kenbi/kenbi" }
+      "args": ["/absolute/path/to/koichiro/mcp/dist/index.js"],
+      "env": { "KOICHIRO_BIN": "/absolute/path/to/koichiro/koichiro" }
     }
   }
 }
@@ -115,6 +115,6 @@ Clients that read an `mcpServers` JSON config (Claude Desktop and others):
 Claude Code:
 
 ```sh
-claude mcp add kenbi -e KENBI_BIN=/absolute/path/to/kenbi/kenbi \
-  -- node /absolute/path/to/kenbi/mcp/dist/index.js
+claude mcp add koichiro -e KOICHIRO_BIN=/absolute/path/to/koichiro/koichiro \
+  -- node /absolute/path/to/koichiro/mcp/dist/index.js
 ```

@@ -31,7 +31,7 @@ extends で同名 profile を合成すると、小さい上限を採用する。
 
 root → external_api でこの契約を使うと上限は3。
 外部 bound は、API内の入れ子や呼び戻しを含む深さについての外部前提であり、
-Kenbi が実装を証明した事実ではない。受け入れても conditional として記録する。
+Koichiro が実装を証明した事実ではない。受け入れても conditional として記録する。
 既知のアロケータや effects: [] から深さ1と推定しない。
 外部上限の欠落は MISSING_CALL_DEPTH_CONTRACT で未検証となる。
 

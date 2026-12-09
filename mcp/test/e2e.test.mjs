@@ -1,6 +1,6 @@
 // End-to-end: spawn the built MCP server over stdio and exercise it as a real
-// MCP client. Requires `npm run build` and a built kenbi binary at <repo>/kenbi
-// (or $KENBI_BIN). Run with: node --test test/
+// MCP client. Requires `npm run build` and a built koichiro binary at <repo>/koichiro
+// (or $KOICHIRO_BIN). Run with: node --test test/
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -10,17 +10,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const here = dirname(fileURLToPath(import.meta.url)); // mcp/test
-const repoRoot = resolve(here, "..", ".."); // kenbi/
+const repoRoot = resolve(here, "..", ".."); // koichiro/
 const serverEntry = resolve(here, "..", "dist", "index.js");
-const kenbiBin = resolve(repoRoot, "kenbi");
+const koichiroBin = resolve(repoRoot, "koichiro");
 
 async function connect() {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [serverEntry],
-    env: { ...process.env, KENBI_BIN: kenbiBin },
+    env: { ...process.env, KOICHIRO_BIN: koichiroBin },
   });
-  const client = new Client({ name: "kenbi-mcp-test", version: "0.0.0" });
+  const client = new Client({ name: "koichiro-mcp-test", version: "0.0.0" });
   await client.connect(transport);
   return client;
 }
@@ -106,16 +106,16 @@ async function summaryOf(file) {
 
 test("a finding-free result states its scope, never just 'clean'", async () => {
   const s = await summaryOf(resolve(repoRoot, "tests/c/t07_ok.c"));
-  assert.match(s, /^kenbi: no findings in 1 file\(s\) from the checks that ran/);
+  assert.match(s, /^koichiro: no findings in 1 file\(s\) from the checks that ran/);
   assert.doesNotMatch(s, /\bclean\b|\bsafe\b/);
   assert.match(s, /ownership, lifetime and null .*: checked in every function/);
   assert.match(s, /NOT checked anywhere: bounds \(`@spatial`\); locks \(`@threadsafe`\); initialisation/);
-  assert.match(s, /no function is adopted with `@kenbi`, so nothing here is `verified`/);
+  assert.match(s, /no function is adopted with `@koichiro`, so nothing here is `verified`/);
 });
 
-test("functions outside @kenbi are named as unchecked", async () => {
+test("functions outside @koichiro are named as unchecked", async () => {
   const s = await summaryOf(resolve(here, "fixtures", "partly_adopted.c"));
-  assert.match(s, /^kenbi: no findings/);
+  assert.match(s, /^koichiro: no findings/);
   assert.match(s, /checked in 1 of 2 functions; NOT checked in partly_adopted\.c: not_adopted/);
 });
 
@@ -135,8 +135,8 @@ test("a result with findings carries the scope too", async () => {
 test("exposes the annotations resource", async () => {
   const c = await connect();
   const { resources } = await c.listResources();
-  assert.ok(resources.some((r) => r.uri === "kenbi://annotations"), "resource listed");
-  const r = await c.readResource({ uri: "kenbi://annotations" });
+  assert.ok(resources.some((r) => r.uri === "koichiro://annotations"), "resource listed");
+  const r = await c.readResource({ uri: "koichiro://annotations" });
   assert.match(r.contents[0].text, /@must_use/);
   await c.close();
 });
@@ -147,7 +147,7 @@ test("tells the agent not to restate annotations in ordinary comments", async ()
     const { tools } = await c.listTools();
     const tool = tools.find((t) => t.name === "check_memory_safety");
     assert.match(tool.description, /Do not repeat in ordinary comments what an annotation already declares/);
-    const r = await c.readResource({ uri: "kenbi://annotations" });
+    const r = await c.readResource({ uri: "koichiro://annotations" });
     assert.match(r.contents[0].text, /not `free\(p\);  \/\* release the buffer \*\/`/);
   } finally {
     await c.close();
@@ -157,8 +157,8 @@ test("tells the agent not to restate annotations in ordinary comments", async ()
 test("exposes the safe-patterns resource", async () => {
   const c = await connect();
   const { resources } = await c.listResources();
-  assert.ok(resources.some((r) => r.uri === "kenbi://patterns"), "patterns resource listed");
-  const r = await c.readResource({ uri: "kenbi://patterns" });
+  assert.ok(resources.some((r) => r.uri === "koichiro://patterns"), "patterns resource listed");
+  const r = await c.readResource({ uri: "koichiro://patterns" });
   assert.match(r.contents[0].text, /FREE_INTERIOR/);
   // the resource is the curated intro/deep-dive + the generated intent-indexed catalogue
   // (single corpus); it grounds the agent for every axis/class, indexed by intent.
@@ -221,8 +221,8 @@ test("lists the check_configured_safety tool and the safety reference", async ()
   const { tools } = await c.listTools();
   assert.ok(tools.some((t) => t.name === "check_configured_safety"), "tool present");
   const { resources } = await c.listResources();
-  assert.ok(resources.some((r) => r.uri === "kenbi://safety"), "resource present");
-  const ref = await c.readResource({ uri: "kenbi://safety" });
+  assert.ok(resources.some((r) => r.uri === "koichiro://safety"), "resource present");
+  const ref = await c.readResource({ uri: "koichiro://safety" });
   assert.match(ref.contents[0].text, /@verify\(interrupt\)/);
   assert.match(ref.contents[0].text, /acceptedAssumptions/);
   await c.close();
@@ -270,14 +270,14 @@ test("explains a finding of the configured checks", async () => {
   const c = await connect();
   const r = await c.callTool({ name: "explain_finding", arguments: { code: "UNRESOLVED_EFFECT_CALL" } });
   assert.match(text(r), /function pointer/);
-  assert.match(text(r), /kenbi:\/\/safety/);
-  // the answer is a worked example: three projects, each with kenbi's own verdict
+  assert.match(text(r), /koichiro:\/\/safety/);
+  // the answer is a worked example: three projects, each with koichiro's own verdict
   assert.match(text(r), /A — what triggers it \(not accepted\)/);
   assert.match(text(r), /B — why a half-fix is still not accepted/);
   assert.match(text(r), /C — the fix \(accepted\)/);
   assert.match(text(r), /`project\.json`/);
-  assert.match(text(r), /kenbi: not accepted \(unverified\): UNRESOLVED_EFFECT_CALL/);
-  assert.match(text(r), /kenbi: accepted \(verified\)/);
+  assert.match(text(r), /koichiro: not accepted \(unverified\): UNRESOLVED_EFFECT_CALL/);
+  assert.match(text(r), /koichiro: accepted \(verified\)/);
   await c.close();
 });
 
@@ -288,7 +288,7 @@ test("every finding of the configured checks it explains has a verified example"
                       "CONTRACT_STORE_UNKNOWN", "UNACCEPTED_ASSUMPTION", "SAFETY_INPUT_ERROR"]) {
     const r = await c.callTool({ name: "explain_finding", arguments: { code } });
     assert.match(text(r), /C — the fix \(accepted\)/, code);
-    assert.match(text(r), new RegExp("kenbi: not accepted \\([a-z]+\\): " + code), code);
+    assert.match(text(r), new RegExp("koichiro: not accepted \\([a-z]+\\): " + code), code);
   }
   await c.close();
 });

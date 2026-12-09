@@ -360,7 +360,7 @@ proc rcCall(ctx: Ctx, rc: var RcFn, call: CXCursor, outp: var seq[Stmt]) =
                          aKey = d.key, b = name)
     elif d.kind notin {rdNull}:
       outp.add rc.rcEmit(rcUnmodeled, line,
-        a = "'" & name & "' is called on an expression kenbi cannot name as one pointer")
+        a = "'" & name & "' is called on an expression koichiro cannot name as one pointer")
     return
   let isDealloc = name == "free" or name in ctx.deallocators
   if (roleOf == 3 or isDealloc) and nargs >= 1 and
@@ -563,7 +563,7 @@ proc rcExpr(ctx: Ctx, rc: var RcFn, e: CXCursor, outp: var seq[Stmt]) =
         outp.add rc.rcEmit(rcCall, line, a = d.disp, b = "delete")
       elif d.kind != rdNull:
         outp.add rc.rcEmit(rcUnmodeled, line,
-          a = "a reference-counted object is deleted directly through an expression kenbi " &
+          a = "a reference-counted object is deleted directly through an expression koichiro " &
               "cannot name as one pointer")
     else:
       for ch in kids: ctx.rcExpr(rc, ch, outp)

@@ -1,5 +1,5 @@
 // Companion header for t137: the SPATIAL contracts are declared HERE (on the prototypes);
-// kenbi resolves them against the implementation's params in t137_xfile_spatial.c (a different
+// koichiro resolves them against the implementation's params in t137_xfile_spatial.c (a different
 // TU), so @counted_by / @invariant bind cross-file (operands resolved by name, not USR).
 typedef struct { int *data; unsigned int cap; unsigned int len; } Vec137;
 

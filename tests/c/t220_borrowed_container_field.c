@@ -13,7 +13,7 @@ typedef struct node_t { struct node_t *child; int *buf; } node_t;
 typedef struct { node_t *root; } tree_t;
 
 // GREEN: the node belongs to the tree, which outlives the call.
-// @kenbi
+// @koichiro
 void store_through_borrowed(tree_t *tree, int n) {
   node_t *cur = tree->root;
   /* @mem demo::nbuf { free: free, owner: buf } */
@@ -21,7 +21,7 @@ void store_through_borrowed(tree_t *tree, int n) {
 }
 
 // GREEN: still a borrowed handle after a walk.
-// @kenbi
+// @koichiro
 void store_after_walk(tree_t *tree, int n) {
   node_t *cur = tree->root;
   while (cur->child != (node_t *) 0)
@@ -32,7 +32,7 @@ void store_after_walk(tree_t *tree, int n) {
 
 // RED: a heap container this function DOES own still leaks its field — the handle is tracked, so
 // the object is ours and dies here with the field unreleased.
-// @kenbi
+// @koichiro
 void owned_container(int n) {
   /* @mem demo::node { free: free, owner: own } */
   node_t *own = (node_t *) malloc(sizeof(node_t));   //EXPECT LEAK

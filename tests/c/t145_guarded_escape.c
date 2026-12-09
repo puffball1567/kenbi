@@ -34,7 +34,7 @@ void aliased_race(counter *c) {
   *p = 5;
 }
 
-// (3) RED: the address is passed to an uncontracted callee — kenbi can't verify it stays guarded.
+// (3) RED: the address is passed to an uncontracted callee — koichiro can't verify it stays guarded.
 void via_escape(counter *c) {
   sink(&c->data);                      //EXPECT GUARDED_ESCAPE
 }

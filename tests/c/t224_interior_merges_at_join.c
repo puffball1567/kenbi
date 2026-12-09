@@ -14,7 +14,7 @@ void pf(void *p);
 int cond(void);
 
 // RED: advanced on the THEN path only.
-// @kenbi
+// @koichiro
 void then_only(void) {
   double *p = (double *) acq(16, sizeof(double));   //EXPECT LEAK
   if (cond())
@@ -23,7 +23,7 @@ void then_only(void) {
 }
 
 // RED: advanced on the ELSE path only.
-// @kenbi
+// @koichiro
 void else_only(void) {
   double *p = (double *) acq(16, sizeof(double));   //EXPECT LEAK
   if (cond()) { } else p += 8;
@@ -31,7 +31,7 @@ void else_only(void) {
 }
 
 // RED: advanced unconditionally — the control that always worked.
-// @kenbi
+// @koichiro
 void always(void) {
   double *p = (double *) acq(16, sizeof(double));   //EXPECT LEAK
   p += 8;
@@ -39,7 +39,7 @@ void always(void) {
 }
 
 // GREEN: never advanced — the join must not invent interior-ness either.
-// @kenbi
+// @koichiro
 void never(void) {
   double *p = (double *) acq(16, sizeof(double));
   if (cond())

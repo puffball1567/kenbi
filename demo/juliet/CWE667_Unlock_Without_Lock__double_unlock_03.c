@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — adopted; a lock is released with nothing held on the path — a double-unlock / UB.
-   kenbi flags UNLOCK_WITHOUT_LOCK. Progression: unlock-unheld -> double-unlock -> balanced. Header
+   koichiro flags UNLOCK_WITHOUT_LOCK. Progression: unlock-unheld -> double-unlock -> balanced. Header
    kept long enough for file-level binding. padding seven. */
 /* CWE: 667 Improper Locking (release of a lock that is not held) */
 typedef struct { int dummy; } pthread_mutex_t;

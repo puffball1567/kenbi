@@ -7,7 +7,7 @@
 // @borrows(src)
 void combine(char *dst, const char *src, unsigned n);
 
-// @kenbi
+// @koichiro
 // @distinct(out, in)
 // @borrows(out)
 // @borrows(in)

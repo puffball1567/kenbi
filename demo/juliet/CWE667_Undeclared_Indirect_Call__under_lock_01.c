@@ -1,6 +1,6 @@
 // @threadsafe
 /* STATE A — an indirect call through a function pointer with NO declared targets is made while
-   HOLDING a lock: the callee's lock behaviour is unknown, so a deadlock cannot be ruled out. kenbi
+   HOLDING a lock: the callee's lock behaviour is unknown, so a deadlock cannot be ruled out. koichiro
    flags UNDECLARED_INDIRECT_CALL. Progression: undeclared -> still undeclared -> declared targets.
    Long header for file-level binding. */
 /* CWE: 667 Improper Locking (indirect call with undeclared targets while holding a lock) */

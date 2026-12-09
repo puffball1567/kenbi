@@ -3,7 +3,7 @@
 /* A doubly-linked list with back-references (next AND prev). In safe Rust this
    needs `unsafe` raw pointers (or Rc<RefCell<..>>/Weak, runtime-checked): the
    borrow checker cannot express the shared, cyclic ownership of prev/next.
-   Under kenbi's @arena discipline it is verified memory-safe with no @unsafe:
+   Under koichiro's @arena discipline it is verified memory-safe with no @unsafe:
    every node lives in the arena, cross-pointers share the arena's lifetime, no
    node is freed individually, and nothing is used after the region is destroyed. */
 

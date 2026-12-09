@@ -25,7 +25,7 @@ struct Base {
 void use(char *p);
 
 // --- 1. a malloc local does not take a `delete` resource --------------------------------------
-// @kenbi
+// @koichiro
 void malloc_beside_a_delete_resource() {
   /* @mem t::chars { free: delete, owner: data } */
   char *data = new char[8];
@@ -39,7 +39,7 @@ void malloc_beside_a_delete_resource() {
 // A second `new char[]` local belongs to the `delete`-released resource declared above it: one
 // declaration, several handles of the same kind. Were it not resolved, `fresh` would be an
 // undeclared resource and its release unaccounted.
-// @kenbi
+// @koichiro
 void second_handle_of_the_same_kind() {
   char *data = new char[8];
   delete[] data;
@@ -53,7 +53,7 @@ void second_handle_of_the_same_kind() {
 // resolves to the `delete`-released `t::chars` declared in case 1 — the nearest candidate of its
 // own flavour — which is the fallback working as intended.) Without the check this line was
 // WRONG_DEALLOCATOR against a resource the object has nothing to do with.
-// @kenbi
+// @koichiro
 void new_object_beside_a_malloc_resource() {
   Base *obj = new Base;
   /* @mem t::buf { free: free, owner: data } */
@@ -67,7 +67,7 @@ void new_object_beside_a_malloc_resource() {
 // `@mem { owner: buf }` above `b->buf = malloc(…)`: the declaration names the field, the site
 // spells the path.
 struct box { char *buf; };
-// @kenbi
+// @koichiro
 // @borrows(b)
 void field_owner_resolves(box *b, int n) {
   /* @mem t::fbuf { free: free, owner: buf } */

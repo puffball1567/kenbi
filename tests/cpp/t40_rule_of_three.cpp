@@ -1,7 +1,7 @@
 #include <cstdlib>
 #include <cstring>
 // A CLASS THAT OWNS A RESOURCE HAS TO SAY WHAT COPYING IT MEANS. `@raii` declares that instances
-// own something the destructor releases, and kenbi already verifies the destructor keeps that
+// own something the destructor releases, and koichiro already verifies the destructor keeps that
 // promise. The promise is only worth as much as the class's copy semantics: if the compiler may
 // still copy the object member-wise, the copy hands a second object the same pointer and both
 // destructors release it.
@@ -33,7 +33,7 @@ private:
   char *data;
 };
 
-// @kenbi
+// @koichiro
 static void copies_it(void) {
   NoCopyCtor a("one");
   NoCopyCtor b(a);   //EXPECT MISSING_COPY_CONTROL
@@ -41,7 +41,7 @@ static void copies_it(void) {
 }
 
 // ...but the same class, merely DECLARED and never copied, is not a finding.
-// @kenbi
+// @koichiro
 static void only_uses_it(void) {
   NoCopyCtor a("one");
   (void) a;
@@ -61,7 +61,7 @@ private:
   char *data;
 };
 
-// @kenbi
+// @koichiro
 static void assigns_it(void) {
   NoCopyAssign a, b;
   b = a;   //EXPECT MISSING_COPY_CONTROL
@@ -85,7 +85,7 @@ private:
   char *data;
 };
 
-// @kenbi
+// @koichiro
 static void copies_the_correct_one(void) {
   Correct a;
   Correct b(a);
@@ -106,9 +106,9 @@ public:
   ~SelfUnsafe() { delete[] data; }
   SelfUnsafe(const SelfUnsafe &o) { data = new char[8]; (void) o; }
   // releases first, then reads the source — on a self-assignment that read is of freed memory.
-  // (`@kenbi` binds by NAME, so this marker adopts every `operator=` in the file — which is why
+  // (`@koichiro` binds by NAME, so this marker adopts every `operator=` in the file — which is why
   // the other three report their field-origin advisory below.)
-  // @kenbi
+  // @koichiro
   SelfUnsafe &operator=(const SelfUnsafe &o) {   //EXPECT SELF_ASSIGN_UNSAFE
     delete[] this->data;   //EXPECT UNKNOWN_VAR
     this->data = new char[strlen(o.data) + 1];
@@ -121,7 +121,7 @@ private:
 
 // ...and writing the self-assignment out is reported where it breaks, too. The operator says
 // where to fix it; the call says what this path does.
-// @kenbi
+// @koichiro
 static void assigns_to_itself(void) {
   SelfUnsafe a;
   a = a;   //EXPECT SELF_ASSIGN_UNSAFE

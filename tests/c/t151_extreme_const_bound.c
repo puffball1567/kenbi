@@ -1,6 +1,6 @@
 // Regression: comparing / assigning against an EXTREME integer constant (INT64_MAX,
-// 0x7fff…) must not overflow kenbi's bound-offset arithmetic. Real code (quickjs.c,
-// numeric parsers) is full of such constants; kenbi used to crash (OverflowDefect) in
+// 0x7fff…) must not overflow koichiro's bound-offset arithmetic. Real code (quickjs.c,
+// numeric parsers) is full of such constants; koichiro used to crash (OverflowDefect) in
 // boundWhenTrue / lowerScalarAssign. Now the unrepresentable c+1 upper bound is simply
 // dropped (sound: trivial anyway) and analysis proceeds. No @spatial marker -> the
 // bounds axis is off; this file asserts only that parsing/lowering does not crash and

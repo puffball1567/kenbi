@@ -1,7 +1,7 @@
 # Juliet results — temporal memory safety, C and C++
 
-These are kenbi's results on the temporal-safety classes of the NIST SARD Juliet Test Suite for
-C/C++, measured with the harness in this directory. They were measured with the kenbi and the
+These are koichiro's results on the temporal-safety classes of the NIST SARD Juliet Test Suite for
+C/C++, measured with the harness in this directory. They were measured with the koichiro and the
 harness of the commit that last changed this file; rerun the commands below to reproduce them.
 
 ## What was measured
@@ -14,7 +14,7 @@ harness of the commit that last changed this file; rerun the commands below to r
   included.
 - **Toolchain**: libclang 14 (Ubuntu clang 14.0.0). C++ is analysed with `-fno-exceptions`: the
   class under measurement is the memory defect, not `LEAK_ON_THROW`.
-- **Annotations**: kenbi is default-red — an allocation nobody declared is reported as such — so
+- **Annotations**: koichiro is default-red — an allocation nobody declared is reported as such — so
   an unannotated run mostly measures that the code is undeclared. With `--annotate` the harness
   adds the declarations a developer would write, derived from what each function does and
   applied identically to bad and good functions: `@mem` at every allocation, `@frees` on every
@@ -23,7 +23,7 @@ harness of the commit that last changed this file; rerun the commands below to r
   support functions that only read, `@calls` for function-pointer locals, and `@raii` for classes
   whose constructor allocates into a member. It never marks a defect.
 - **Scoring**: function by function (see [README.md](README.md#scoring-method--function-range--class-specific)).
-  A bad function is detected when kenbi reports the testcase's class in it. Only error-severity
+  A bad function is detected when koichiro reports the testcase's class in it. Only error-severity
   findings count.
 
 ## Reproduce
@@ -31,7 +31,7 @@ harness of the commit that last changed this file; rerun the commands below to r
 ```sh
 nimble build -d:release
 nim c -d:release -o:tests/juliet/harness tests/juliet/harness.nim
-export KENBI_JULIET=/path/to/juliet-test-suite-c
+export KOICHIRO_JULIET=/path/to/juliet-test-suite-c
 ./tests/juliet/harness CWE415_Double_Free    --annotate --lang=c     # or --lang=cpp
 ./tests/juliet/harness CWE416_Use_After_Free --annotate --lang=c
 ./tests/juliet/harness CWE401_Memory_Leak    --annotate --lang=c
@@ -52,7 +52,7 @@ export KENBI_JULIET=/path/to/juliet-test-suite-c
 | 401 Memory Leak | C | 868 | 868 (100%) | **0** | 0 | 0 |
 | 401 Memory Leak | C++ | 830 | 788 (94.9%) | **0** | 41 | 1 |
 
-**SILENT** is the number kenbi's soundness is judged on: defects about which kenbi reports nothing
+**SILENT** is the number koichiro's soundness is judged on: defects about which koichiro reports nothing
 anywhere in their testcase, so that the code would pass. It is zero in all six. Every miss is
 therefore one of two kinds, and in both the code is RED:
 
@@ -84,7 +84,7 @@ any-class column splits as follows:
   corpus does not count as a defect: using the value of a freed pointer (`free(p); sink(p);`,
   C11/C17 6.2.4, 7.22.3) or deleting an object of a derived class through a base class without a
   virtual destructor (C++ [expr.delete]; Juliet's polymorphic sinks in variants 82 and 84 do
-  this). kenbi is stricter than the corpus here, not wrong.
+  this). koichiro is stricter than the corpus here, not wrong.
 - **leak Juliet documents** — the function leaks, and the testcase says so in a comment
   (`POTENTIAL INCIDENTAL - Possible memory leak here`). A true finding of a class the testcase
   is not filed under.
@@ -96,13 +96,13 @@ any-class column splits as follows:
   boundary the generated annotations do not declare. These are default-red refusals, not claims
   of a defect.
 
-## Defects in kenbi found by this measurement
+## Defects in koichiro found by this measurement
 
-Measuring is how kenbi's own false GREENs have been found. Each was fixed in the engine with a
+Measuring is how koichiro's own false GREENs have been found. Each was fixed in the engine with a
 regression test, never by adjusting the scoring. The most recent:
 
 - An assignment from `new struct S` (an elaborated type name after `new`) has no valid source
-  extent in libclang 14, so kenbi could not read the assignment's operator and dropped the
+  extent in libclang 14, so koichiro could not read the assignment's operator and dropped the
   statement with the allocation in it: 41 CWE-401 C++ testcases were SILENT.
   (`tests/cpp/t42_new_elaborated_type.cpp`)
 - The same path dropped any statement that is an operator expression other than an assignment:
@@ -116,10 +116,10 @@ regression test, never by adjusting the scoring. The most recent:
 ## What these numbers do not show
 
 - **Juliet is synthetic.** Each testcase is small and written to exhibit one defect; real code
-  has other shapes. kenbi's run on ImageMagick is described in
+  has other shapes. koichiro's run on ImageMagick is described in
   [demo/imagemagick/README.md](../../demo/imagemagick/README.md).
 - **Only the three temporal classes.** Bounds, initialisation, type confusion and locking are
-  checked by kenbi but not measured here.
+  checked by koichiro but not measured here.
 - **The annotations are generated.** They are what the harness can derive mechanically; a
   developer would declare more boundaries, which is what most of the *other* column needs.
 - **Not comparable to published numbers for other tools.** Scoring granularity, Juliet version,

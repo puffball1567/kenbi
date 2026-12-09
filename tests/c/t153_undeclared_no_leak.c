@@ -1,6 +1,6 @@
 // Regression: an UNDECLARED allocation (plain malloc, no @mem) that is never
 // freed emits UNKNOWN_RESOURCE ("declare it") but NOT a definite LEAK. With the ownership
-// model undeclared, kenbi cannot know the pointer must be freed HERE, so asserting a
+// model undeclared, koichiro cannot know the pointer must be freed HERE, so asserting a
 // "definite leak" would be a false accusation stacked on the honest refusal — the crown
 // jewel is to refuse (declare / undecidable), never to false-accuse. Once the resource is
 // declared with @mem, the leak scan verifies it (see the declared-resource LEAK tests).

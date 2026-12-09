@@ -73,7 +73,7 @@ proc parseContractsForComment(ctx: var Ctx, text: string, file: string, line: in
   ## are for, and what build they were written against. Shipping contracts for a library is
   ## only useful if the receiver can tell which version and which build conditions they
   ## describe; `requires` is then checked against the compile line, and `version` is reported
-  ## as declared (kenbi cannot read a library's version out of source).
+  ## as declared (koichiro cannot read a library's version out of source).
   let at = text.find("@contracts_for")
   if at < 0: return
   let braceOpen = text.find('{', at)
@@ -104,7 +104,7 @@ proc parseContractComment(ctx: var Ctx, text: string, line: int) =
   ##
   ## Keys may repeat and may list several parameters (`borrows: image exception`); a key with no
   ## value is the whole-function form (`owns` = the return is owned; `must_use`; `nothrow`).
-  ## Parameter names are matched against the signature kenbi collects, and the accessor forms
+  ## Parameter names are matched against the signature koichiro collects, and the accessor forms
   ## the inline annotations accept (`*p`, `p->f`, `arr[2]`) work here too.
   let at = text.find("@contract")
   if at < 0: return
@@ -121,7 +121,7 @@ proc parseContractComment(ctx: var Ctx, text: string, line: int) =
     if key.len == 0: continue
     if key notin contractKeys:
       ctx.prog.advisories.add Advisory(line: line, code: "UNKNOWN_CONTRACT_KEY",
-        msg: "`@contract " & fn & "` names '" & key & "', which is not a contract kenbi " &
+        msg: "`@contract " & fn & "` names '" & key & "', which is not a contract koichiro " &
              "knows. Keys: frees, borrows, moves, adopts, owns, owns_out, must_use, nothrow, longjmps, " &
              "invalidates, preserves, returns_into.")
       continue
@@ -138,7 +138,7 @@ proc parseAllocatorComment(ctx: var Ctx, text: string, line: int) =
   ## Parse `@allocator <scoped::name> { alloc: f g h, free: r, realloc: z }` — a project's OWN
   ## allocator family, declared once (in the header everyone includes) instead of a `@mem` at
   ## every call site. Nearly every C project wraps malloc; until its wrappers are declared,
-  ## kenbi has no vocabulary for them and says nothing about that memory. Several names may be
+  ## koichiro has no vocabulary for them and says nothing about that memory. Several names may be
   ## listed per field, whitespace-separated. `free:` also registers the deallocator, so the
   ## resource's declared release is checked (a different release fn is WRONG_DEALLOCATOR).
   let at = text.find("@allocator")
@@ -170,7 +170,7 @@ proc parseAllocatorComment(ctx: var Ctx, text: string, line: int) =
       for v in vals: ctx.prog.deepFrees.incl v
     of "free_returns_null":
       # `p = release(p)` — the release hands back NULL (ImageMagick's whole memory API, and a
-      # common house style). Declaring it lets kenbi see that p owns nothing afterwards
+      # common house style). Declaring it lets koichiro see that p owns nothing afterwards
       # instead of treating the next release of p as a double free.
       if vals.len > 0 and res.freeId.len == 0: res.freeId = vals[0]
       res.freeIds.add vals            # every declared release is accepted, not just the first
@@ -221,7 +221,7 @@ proc parseArenaComment(ctx: var Ctx, text: string, line: int) =
 proc parseRefcountedComment(ctx: var Ctx, text: string, line: int) =
   ## Parse `@refcounted <Type> { count: field, retain: f, release: g, destroy: h }` — a type
   ## whose objects are shared by counting references. The declaration names the counter and the
-  ## functions that change it; kenbi then checks those functions against it and every other
+  ## functions that change it; koichiro then checks those functions against it and every other
   ## function against them. `destroy:` is optional.
   let at = text.find("@refcounted")
   if at < 0: return
@@ -249,20 +249,20 @@ const engineCoreDirectives* = [
   ## The directive keywords handled INLINE by the `case kw` in scanCommentTokens
   ## (the engine-core half of the vocabulary; the other half is plugin-registered,
   ## queried via registeredKeywords()). KEEP IN SYNC with the `case kw` below.
-  ## `allKenbiDirectives()` unions both halves; `kenbi strip` uses it so it removes
-  ## exactly the comments kenbi recognises. Internal IR tags (@mask/@opaque/
+  ## `allKoichiroDirectives()` unions both halves; `koichiro strip` uses it so it removes
+  ## exactly the comments koichiro recognises. Internal IR tags (@mask/@opaque/
   ## @backward) are NOT here — they never appear in source comments.
-  "@kenbi", "@verify", "@spatial", "@threadsafe", "@initcheck", "@typecheck", "@variant",
+  "@koichiro", "@verify", "@spatial", "@threadsafe", "@initcheck", "@typecheck", "@variant",
   "@counted_by", "@invariant", "@maintains", "@mem", "@move", "@goto_noreturn",
   "@goto_finally", "@goto_backward", "@copy", "@unsafe", "@escapes", "@realloc", "@raii", "@arena",
   "@allocator", "@lock_order", "@drains", "@list", "@contract", "@contracts_for", "@unique",
   "@refcheck", "@invalidates", "@preserves", "@returns_into", "@distinct", "@refcounted"]
 
-proc allKenbiDirectives*(): HashSet[string] =
-  ## The COMPLETE set of directive keywords kenbi recognises as the first token of
+proc allKoichiroDirectives*(): HashSet[string] =
+  ## The COMPLETE set of directive keywords koichiro recognises as the first token of
   ## a comment body: the plugin-registered ones (registeredKeywords) ∪ the inline
   ## engine-core ones (engineCoreDirectives). The single source of truth for
-  ## `kenbi strip`, so stripping matches recognition exactly (no drift as
+  ## `koichiro strip`, so stripping matches recognition exactly (no drift as
   ## annotations are added/removed). Idempotently ensures plugins are registered.
   registerBuiltinAnnotations()
   for k in registeredKeywords(): result.incl k
@@ -302,14 +302,20 @@ proc scanCommentTokens(ctx: var Ctx, toks: ptr CXToken, n: cuint) =
       ctx.prog.effectMarkers.add (fileOf(loc), pa, line,
         offsetOf(clang_getRangeEnd(clang_getTokenExtent(ctx.tu, arr[i]))))
     of "@kenbi":
-      # opt-in marker: this unit is under kenbi discipline. Resolved later to the
+      # The marker's name before 0.4.0. Reading on without it would leave code its author put
+      # under the discipline unchecked, so the file is refused instead.
+      raise newException(CFrontError, fileOf(loc) & ":" & $line &
+        ": the `@kenbi` marker was renamed `@koichiro` in 0.4.0: write `// " &
+        body.replace("@kenbi", "@koichiro") & "`")
+    of "@koichiro":
+      # opt-in marker: this unit is under koichiro discipline. Resolved later to the
       # function below it (function-level) or, if none is near, the whole file.
-      ctx.kenbiSites.add (fileOf(loc), markLine)
-      ctx.prog.hasKenbiMarker = true
+      ctx.koichiroSites.add (fileOf(loc), markLine)
+      ctx.prog.hasKoichiroMarker = true
     of "@spatial":
       # opt-in marker for the SEPARATE bounds axis: this unit is bounds-checked
       # (an unvalidated value reaching an index / size sink is UNVALIDATED_INDEX).
-      # Independent of @kenbi so temporal-only files are never bounds-checked.
+      # Independent of @koichiro so temporal-only files are never bounds-checked.
       ctx.spatialSites.add (fileOf(loc), markLine)
     of "@threadsafe":
       # opt-in marker for the SEPARATE lock-discipline axis: this unit is lock-checked
@@ -408,7 +414,7 @@ proc scanCommentTokens(ctx: var Ctx, toks: ptr CXToken, n: cuint) =
       ctx.parseContractsForComment(body, fileOf(loc), line)
     of "@contract":
       # `@contract <Fn> { frees: p, … }` — an ownership contract declared by NAME, so a project
-      # kenbi may not edit can be contracted from a comment-only overlay. Resolved through the
+      # koichiro may not edit can be contracted from a comment-only overlay. Resolved through the
       # same binding as the inline form, body obligation included: still checked, not trusted.
       ctx.parseContractComment(body, line)
     of "@list":

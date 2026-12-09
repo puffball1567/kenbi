@@ -107,7 +107,7 @@
 仕様の内容ハッシュは既存の `inputs` に含み、毎回再解析する。
 宣言版は外部ライブラリ実体との一致を証明するものではない。
 
-回帰テスト: `python3 tests/run_tests_protocols.py`（実行前に `kenbi` をビルド）。
+回帰テスト: `python3 tests/run_tests_protocols.py`（実行前に `koichiro` をビルド）。
 フィクスチャとモデルはこのリポジトリ用の架空の例であり、ベンダーのコード・仕様を転用していない。
 新しいパッケージ依存も追加していない。
 
@@ -117,10 +117,10 @@
 
 ```sh
 # 初期化が必要な架空機器: reset_transfer は PROTOCOL_PRECONDITION、終了コード 1
-kenbi --format=json --safety=demo/safety/protocol-strict.project.json
+koichiro --format=json --safety=demo/safety/protocol-strict.project.json
 
 # 初期状態が ready である架空機器: 両関数が conditional、終了コード 0
-kenbi --format=json --safety=demo/safety/protocol-reset-ready.project.json
+koichiro --format=json --safety=demo/safety/protocol-reset-ready.project.json
 ```
 
 この例が示すのは、コードや機器別注釈を変更せず、仕様で状態制約を変更できること。

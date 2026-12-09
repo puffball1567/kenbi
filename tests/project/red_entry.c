@@ -1,4 +1,4 @@
-// @kenbi
+// @koichiro
 // An entry point that calls nothing but has a finding of its own: its flow has no blockers, and
 // must still not be verified. Static-analysis input for tests/run_tests_project.nim.
 #include <stdlib.h>

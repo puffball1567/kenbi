@@ -1,5 +1,5 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN).
    The free-not-at-start is gone: `data` is never advanced — the string is
    traversed with an INDEX, so `data` still addresses the start of the buffer
    when it is freed. The owned heap buffer is freed exactly once, at its start. */

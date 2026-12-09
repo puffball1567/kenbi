@@ -1,7 +1,7 @@
-// @kenbi
-/* STATE C — the kenbi-idiomatic rewrite (GREEN).
+// @koichiro
+/* STATE C — the koichiro-idiomatic rewrite (GREEN).
    The leak is gone: the heap buffer is owned by `data` and freed exactly once
-   before the function returns, discharging the ownership obligation. kenbi
+   before the function returns, discharging the ownership obligation. koichiro
    confirms the function is safe. */
 /*
  * CWE: 401 Memory Leak — fixed.

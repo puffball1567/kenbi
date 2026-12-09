@@ -1,8 +1,8 @@
 # Measuring the execution-context check on the FreeRTOS kernel
 
-`kenbi --safety` can be told that a function runs in an interrupt and then checks, over
+`koichiro --safety` can be told that a function runs in an interrupt and then checks, over
 everything the function calls, that it stays clear of what an interrupt may not do. This
-directory measures that on real code, against a ground truth kenbi has no part in producing.
+directory measures that on real code, against a ground truth koichiro has no part in producing.
 
 The [FreeRTOS kernel](https://github.com/FreeRTOS/FreeRTOS-Kernel) (MIT) divides its API by
 where a function may be called from. The functions whose names end in `FromISR` may be called
@@ -32,7 +32,7 @@ are the boundary, and the project declares them by contract:
 | `xPortSetInterruptMask`, `vPortClearInterruptMask` | `taskENTER_CRITICAL_FROM_ISR()` / `taskEXIT_CRITICAL_FROM_ISR()` | tasks and interrupts |
 | `vPortDisableInterrupts`, `memcpy`, `memset` | `configASSERT`, copying | tasks and interrupts |
 
-For every function the kernel exports — 132 with this configuration — kenbi is asked whether
+For every function the kernel exports — 132 with this configuration — koichiro is asked whether
 it may run in an interrupt: the profile gives the function the context `interrupt`, which also
 forbids blocking and heap allocation. Each verdict is compared with the compiler's call graph
 for the same source (`gcc -fcallgraph-info` at `-O0`): a function may run in an interrupt
@@ -47,12 +47,12 @@ The runs:
   exported function is checked again. The ground truth is taken again from the compiler for
   each variant.
 
-A verdict is wrong when kenbi accepts a function whose closure reaches a task-only operation,
+A verdict is wrong when koichiro accepts a function whose closure reaches a task-only operation,
 or reports a violation in one whose closure does not.
 
 ## Result
 
-FreeRTOS-Kernel V11.1.0, kenbi 0.3.0, libclang 14, gcc 11.4:
+FreeRTOS-Kernel V11.1.0, koichiro 0.3.0, libclang 14, gcc 11.4:
 
 | run | verdicts | violations found | accepted | undecided | wrong |
 |---|---:|---:|---:|---:|---:|
@@ -68,7 +68,7 @@ Over the 40 seeded variants, 48 functions that were safe for an interrupt as rel
 being so; all 48 are among the violations found.
 
 The undecided verdict is `vTaskSuspendAll`. It contains `portMEMORY_BARRIER()`, which this
-port defines as inline assembly; kenbi does not read what assembly does and leaves the
+port defines as inline assembly; koichiro does not read what assembly does and leaves the
 obligation `unverified` rather than accepting it. Its closure reaches no task-only operation,
 so accepting it would have been right; refusing is the designed answer. (It is undecided in 38
 of the 40 seeded variants; in the other two the seeded fault is in its closure and is found.)
@@ -84,19 +84,19 @@ sources and their include paths, the two contexts (`thread`, and `interrupt` for
 context, the functions to check, and the port contracts in the table — two assumptions in
 all, one for the task-only operations and one for those usable anywhere, each accepted by name.
 
-kenbi was not changed for this measurement.
+koichiro was not changed for this measurement.
 
 ## Limits of this measurement
 
 - One port and one configuration. On another port the same operations are reached through
   different functions, or are macros that expand to assembly, and the boundary has to be
   declared for that port.
-- The measurement compares reachability: whether kenbi and the compiler agree on which
+- The measurement compares reachability: whether koichiro and the compiler agree on which
   exported functions can reach a task-only operation. That the operations in the table are
   the right ones to forbid is the FreeRTOS rule as documented, declared by the project; it is
   an assumption of every accepted result, not something measured here.
 - The ground truth is static: it says a call path exists, not that it runs. `xQueueGenericSend`
-  yields only when a higher-priority task is waiting; both kenbi and the call graph count it.
+  yields only when a higher-priority task is waiting; both koichiro and the call graph count it.
 - The compiler's call graph has no edges for calls through function pointers. The kernel makes
   such calls — a timer's callback, a pended function — only from the bodies of its own tasks,
   which are static functions and not entry points, so no checked closure contains one. A code

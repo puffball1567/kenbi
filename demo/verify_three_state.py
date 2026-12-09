@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Verify the kenbi three-state Juliet demonstration (demo/juliet*).
+"""Verify the koichiro three-state Juliet demonstration (demo/juliet*).
 
 For every testcase that exists in demo/juliet/ (the original), demo/juliet_annotated/
-(state B) and demo/juliet_rewritten/ (state C), run ./kenbi and check the three-state
+(state B) and demo/juliet_rewritten/ (state C), run ./koichiro and check the three-state
 property:
 
     A  original (un-annotated)   -> RED   ("you cannot even write it this way")
     B  honestly annotated        -> RED   ("you cannot annotate your way out")
-    C  kenbi-idiomatic rewrite    -> GREEN ("here is how you write it safely")
+    C  koichiro-idiomatic rewrite    -> GREEN ("here is how you write it safely")
 
 It ALSO checks the reason-migration property the demo is really about: as you add
 the honest intent (state B), the RED reason must converge from a GENERIC boundary
@@ -16,8 +16,8 @@ complaint (UNKNOWN_RESOURCE / UNCONTRACTED_ESCAPE …) to the TRUE bug class
 reason in state B is a weakness, not a win, and is flagged.
 
 Usage:  python3 demo/verify_three_state.py [--juliet=PATH]
-PATH defaults to $KENBI_JULIET or ../juliet (only its testcasesupport/ is needed for
-the #include "std_testcase.h"). Run from the kenbi repo root; build ./kenbi first.
+PATH defaults to $KOICHIRO_JULIET or ../juliet (only its testcasesupport/ is needed for
+the #include "std_testcase.h"). Run from the koichiro repo root; build ./koichiro first.
 """
 import json, os, re, subprocess, sys
 
@@ -37,7 +37,7 @@ def driver_files():
 
 # Generic boundary / hygiene reasons: legitimate RED, but NOT a diagnosis of the bug. For
 # spatial, "no bound check at all" (UNVALIDATED_*) is the state-A baseline — a state B that
-# stays there has not converged onto kenbi's PRESENT-but-WRONG-check judgment.
+# stays there has not converged onto koichiro's PRESENT-but-WRONG-check judgment.
 GENERIC = {
     "UNKNOWN_RESOURCE", "UNCONTRACTED_ESCAPE", "UNCONTRACTED_RELEASE",
     "UNSTRUCTURED_GOTO", "UNKNOWN_VAR",
@@ -51,12 +51,12 @@ def support_dir():
     for i, a in enumerate(sys.argv):
         if a.startswith("--juliet="):
             return os.path.join(a.split("=", 1)[1], "testcasesupport")
-    j = os.environ.get("KENBI_JULIET", os.path.join(ROOT, "..", "juliet"))
+    j = os.environ.get("KOICHIRO_JULIET", os.path.join(ROOT, "..", "juliet"))
     return os.path.join(j, "testcasesupport")
 
 
 def run(path, sup):
-    out = subprocess.run(["./kenbi", "--format=json", path, "--", "-I", sup],
+    out = subprocess.run(["./koichiro", "--format=json", path, "--", "-I", sup],
                          capture_output=True, text=True, cwd=ROOT).stdout
     try:
         d = json.loads(out)

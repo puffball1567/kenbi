@@ -1,38 +1,38 @@
 #!/usr/bin/env node
-// kenbi MCP server — exposes the deterministic memory-safety checker as a
+// koichiro MCP server — exposes the deterministic memory-safety checker as a
 // callable tool, plus the annotation reference as a resource, so an agent checks C/C++
 // while it writes it: the agent writes annotated C/C++, calls `check_memory_safety`, and
-// fixes until kenbi reports no findings. The deterministic checker stays the judge;
+// fixes until koichiro reports no findings. The deterministic checker stays the judge;
 // annotations are claims it verifies.
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { runKenbi } from "./kenbi.js";
+import { runKoichiro } from "./koichiro.js";
 import { summarize } from "./summary.js";
 import { ANNOTATIONS } from "./annotations.js";
 import { PATTERNS } from "./patterns.js";
 import { FINDINGS, type FindingEntry } from "./generated/findings.js";
-import { runKenbiSafety, summarizeSafety, SAFETY_FIXES } from "./safety.js";
+import { runKoichiroSafety, summarizeSafety, SAFETY_FIXES } from "./safety.js";
 import { SAFETY_REFERENCE } from "./safety_reference.js";
 import { SAFETY_FINDINGS, type SafetyEntry, type SafetyState } from "./generated/safety_findings.js";
 
-const server = new McpServer({ name: "kenbi-mcp", version: "0.3.4" });
+const server = new McpServer({ name: "koichiro-mcp", version: "0.3.4" });
 
 server.registerTool(
   "check_memory_safety",
   {
-    title: "Check C/C++ memory safety (kenbi)",
+    title: "Check C/C++ memory safety (koichiro)",
     description:
-      "Run the kenbi deterministic memory-safety checker on C/C++ source files and return its findings. " +
-      "kenbi verifies the code against its `@`-annotations (ownership / free / move / copy / nullable / " +
+      "Run the koichiro deterministic memory-safety checker on C/C++ source files and return its findings. " +
+      "koichiro verifies the code against its `@`-annotations (ownership / free / move / copy / nullable / " +
       "must_use / frees-contract) — the annotations are NOT trusted; the implementation is checked against " +
       "them. Run this after writing or editing annotated C/C++ to confirm the declared intent holds, and " +
       "re-run until it reports no findings. A result without findings covers only the scope its summary " +
       "lists — which checks ran on which functions, and what it rests on without checking. Do not " +
       "repeat in ordinary comments what an annotation already declares: the annotation is checked, " +
-      "the prose copy is not. Read the `kenbi://annotations` resource for how to annotate, and " +
-      "`kenbi://patterns` for the canonical safe shapes kenbi declares GREEN (and the unsafe " +
+      "the prose copy is not. Read the `koichiro://annotations` resource for how to annotate, and " +
+      "`koichiro://patterns` for the canonical safe shapes koichiro declares GREEN (and the unsafe " +
       "ones it rejects) for each bug class.",
     inputSchema: {
       files: z
@@ -56,13 +56,13 @@ server.registerTool(
         .int()
         .positive()
         .optional()
-        .describe("Hard wall-clock limit in ms; a runaway analysis is killed instead of hanging the client (default 60000, or $KENBI_TIMEOUT_MS)."),
+        .describe("Hard wall-clock limit in ms; a runaway analysis is killed instead of hanging the client (default 60000, or $KOICHIRO_TIMEOUT_MS)."),
     },
   },
   async ({ files, compileCommands, clangArgs, cwd, timeoutMs }) => {
     let result;
     try {
-      result = runKenbi(files, { compileCommands, clangArgs, cwd, timeoutMs });
+      result = runKoichiro(files, { compileCommands, clangArgs, cwd, timeoutMs });
     } catch (e) {
       return {
         isError: true,
@@ -82,16 +82,16 @@ server.registerTool(
 server.registerTool(
   "check_configured_safety",
   {
-    title: "Check configured low-level rules (kenbi --safety)",
+    title: "Check configured low-level rules (koichiro --safety)",
     description:
-      "Run kenbi's configured checks on a project file: for each function or block the project " +
+      "Run koichiro's configured checks on a project file: for each function or block the project " +
       "names (or the source marks with `// @verify(profile)`), verify that the function and " +
       "everything it calls stay clear of the effects its profile forbids — heap allocation, " +
       "recursion, blocking, waiting. Use it for interrupt handlers, no-heap code paths and " +
       "similar rules that are not memory safety. Contracts are not trusted where the sources can " +
       "settle them: a contract is checked against the function it describes and against every " +
       "function stored in a pointer it describes. `unverified` is NOT a pass, and `conditional` " +
-      "holds only under the assumptions the summary lists. Read the `kenbi://safety` resource " +
+      "holds only under the assumptions the summary lists. Read the `koichiro://safety` resource " +
       "for the project file, contracts and `@verify`; re-run after each change until the result " +
       "is accepted.",
     inputSchema: {
@@ -105,13 +105,13 @@ server.registerTool(
         .int()
         .positive()
         .optional()
-        .describe("Hard wall-clock limit in ms (default 60000, or $KENBI_TIMEOUT_MS)."),
+        .describe("Hard wall-clock limit in ms (default 60000, or $KOICHIRO_TIMEOUT_MS)."),
     },
   },
   async ({ project, cwd, timeoutMs }) => {
     let result;
     try {
-      result = runKenbiSafety(project, { cwd, timeoutMs });
+      result = runKoichiroSafety(project, { cwd, timeoutMs });
     } catch (e) {
       return { isError: true, content: [{ type: "text", text: (e as Error).message }] };
     }
@@ -141,9 +141,9 @@ server.registerTool(
 
 server.registerResource(
   "safety",
-  "kenbi://safety",
+  "koichiro://safety",
   {
-    title: "kenbi configured checks reference (--safety, @verify)",
+    title: "koichiro configured checks reference (--safety, @verify)",
     description:
       "How to declare and check low-level rules that are not memory safety: profiles of forbidden " +
       "effects, `// @verify(profile)`, the project file, effect contracts and function pointers.",
@@ -156,10 +156,10 @@ server.registerResource(
 
 server.registerResource(
   "annotations",
-  "kenbi://annotations",
+  "koichiro://annotations",
   {
-    title: "kenbi annotation reference",
-    description: "How to annotate C/C++ for kenbi (the directives the checker verifies).",
+    title: "koichiro annotation reference",
+    description: "How to annotate C/C++ for koichiro (the directives the checker verifies).",
     mimeType: "text/markdown",
   },
   async (uri) => ({
@@ -169,11 +169,11 @@ server.registerResource(
 
 server.registerResource(
   "patterns",
-  "kenbi://patterns",
+  "koichiro://patterns",
   {
-    title: "kenbi-verified safe patterns (C/C++)",
+    title: "koichiro-verified safe patterns (C/C++)",
     description:
-      "Canonical memory-safe C/C++ idioms kenbi declares GREEN, paired with the unsafe shapes " +
+      "Canonical memory-safe C/C++ idioms koichiro declares GREEN, paired with the unsafe shapes " +
       "it rejects and why, per bug class (double-free / use-after-free / leak / non-heap / " +
       "interior / cross-function ownership). Grounding for writing or fixing C/C++ that passes " +
       "check_memory_safety. Distilled from the three-state Juliet demonstration.",
@@ -203,21 +203,21 @@ function renderEntry(code: string, e: FindingEntry): string {
 }
 
 // The same for a finding of the configured checks: each state is a small project (the project
-// file, the source, the contract files), every one of them run through `kenbi --safety`.
+// file, the source, the contract files), every one of them run through `koichiro --safety`.
 function renderSafetyEntry(e: SafetyEntry, resolves: string): string {
   const lang = (name: string) => (name.endsWith(".json") ? "json" : "c");
   const state = (label: string, s: SafetyState) =>
     `## ${label}\n` +
     s.files.map((f) => `\`${f.name}\`\n\`\`\`${lang(f.name)}\n${f.text}\`\`\`\n`).join("") +
-    `kenbi: ${s.verdict}\nWhy: ${s.why}\n`;
+    `koichiro: ${s.verdict}\nWhy: ${s.why}\n`;
   return (
     `# Resolving \`${e.code}\`  (configured checks, \`check_configured_safety\`)\n` +
     `Intent: ${e.intent}. ${e.title}.\n\n${resolves}\n\n` +
     state("A — what triggers it (not accepted)", e.A) + "\n" +
     state("B — why a half-fix is still not accepted", e.B) + "\n" +
     state("C — the fix (accepted)", e.C) +
-    `\nEvery state above was run through kenbi. Apply the C shape, then re-run ` +
-    `\`check_configured_safety\` to confirm. See \`kenbi://safety\` for the project file, ` +
+    `\nEvery state above was run through koichiro. Apply the C shape, then re-run ` +
+    `\`check_configured_safety\` to confirm. See \`koichiro://safety\` for the project file, ` +
     `contracts and function pointers.`
   );
 }
@@ -225,21 +225,21 @@ function renderSafetyEntry(e: SafetyEntry, resolves: string): string {
 server.registerTool(
   "explain_finding",
   {
-    title: "Explain & fix a kenbi finding",
+    title: "Explain & fix a koichiro finding",
     description:
-      "Given a kenbi finding CODE from check_memory_safety (e.g. \"WRONG_DEALLOCATOR\", " +
+      "Given a koichiro finding CODE from check_memory_safety (e.g. \"WRONG_DEALLOCATOR\", " +
       "\"LOCK_ORDER_VIOLATION\", \"UNVALIDATED_INDEX\") or a CWE id (\"CWE-762\"), return a worked " +
       "three-state example: A what triggers it (RED), B why a half-fix stays RED, C the fix " +
       "(GREEN), plus the contract to declare. Call this whenever check_memory_safety reports a " +
       "finding you need to resolve; write to the C shape and re-run check_memory_safety until " +
       "it reports no findings. The examples come from the three-state corpus, whose every state " +
-      "is checked against kenbi; for a code the corpus does not cover it lists the codes it does. " +
+      "is checked against koichiro; for a code the corpus does not cover it lists the codes it does. " +
       "A finding code of check_configured_safety (e.g. \"FORBIDDEN_EFFECT\") is answered the same " +
-      "way, with three small projects that were each run through kenbi --safety.",
+      "way, with three small projects that were each run through koichiro --safety.",
     inputSchema: {
       code: z
         .string()
-        .describe("A kenbi finding code (e.g. \"NULL_DEREF\") or a CWE id (e.g. \"CWE-476\")."),
+        .describe("A koichiro finding code (e.g. \"NULL_DEREF\") or a CWE id (e.g. \"CWE-476\")."),
     },
   },
   async ({ code }) => {
@@ -267,7 +267,7 @@ server.registerTool(
             text: example
               ? renderSafetyEntry(example, SAFETY_FIXES[key])
               : `# Resolving \`${key}\` (configured checks, \`check_configured_safety\`)\n` +
-                `${SAFETY_FIXES[key]}\n\nSee \`kenbi://safety\` for the project file, contracts and ` +
+                `${SAFETY_FIXES[key]}\n\nSee \`koichiro://safety\` for the project file, contracts and ` +
                 `function pointers. Re-run \`check_configured_safety\` to confirm.`,
           },
         ],
@@ -280,9 +280,9 @@ server.registerTool(
           {
             type: "text",
             text:
-              `No worked A/B/C example for \`${code}\`. kenbi has fix examples for these finding ` +
-              `codes:\n${known}\n\nSee \`kenbi://annotations\` for the directive reference and ` +
-              `\`kenbi://patterns\` for the safe shapes by intent.`,
+              `No worked A/B/C example for \`${code}\`. koichiro has fix examples for these finding ` +
+              `codes:\n${known}\n\nSee \`koichiro://annotations\` for the directive reference and ` +
+              `\`koichiro://patterns\` for the safe shapes by intent.`,
           },
         ],
       };
