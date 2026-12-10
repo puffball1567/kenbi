@@ -8,6 +8,18 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reference counting (C++): `delete` / `delete[]` of storage that still holds pointers to
+  counted objects was not reported. It is `COUNT_LEAK`, as with `free`. A class that declares
+  its own destructor gives its members up there: `delete` of such an object asks nothing of
+  the caller, and the destructor is `COUNT_LEAK` where a member may still hold a pointer with
+  its share when it returns. Code that 0.4.0 accepted with such a `delete` or destructor will
+  draw the finding (#25).
+- Reference counting (C++): a release in a destructor, or right before the `delete` of the
+  object that stores the pointer, was reported as `COUNT_SLOT_DANGLING`. The storage cannot be
+  read again (#26).
+
 ## [0.4.0] - 2026-12-10
 
 ### Changed

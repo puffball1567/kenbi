@@ -789,6 +789,9 @@ type
                                  ## counted type; `takes`: declared to take over a share
                                  ## (`@frees` / `@moves` / `@adopts`), otherwise borrowed
     countScoped*: HashSet[string] ## names of its automatic aggregates
+    countEnded*: seq[seq[string]] ## the places holding pointers to counted objects inside the
+                                 ## object whose lifetime this function ends (a destructor):
+                                 ## each as the token spellings that may name it in the body
     countEnd*: int               ## the line its body ends at: where it returns without a
                                  ## `return` statement
     countTypes*: Table[string, string] ## designator key -> the counted type it points to
