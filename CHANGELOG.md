@@ -8,6 +8,20 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-10
+
+### Fixed
+
+- Reference counting (C++): `delete` / `delete[]` of storage that still holds pointers to
+  counted objects was not reported. It is `COUNT_LEAK`, as with `free`. A class that declares
+  its own destructor gives its members up there: `delete` of such an object asks nothing of
+  the caller, and the destructor is `COUNT_LEAK` where a member may still hold a pointer with
+  its share when it returns. Code that 0.4.0 accepted with such a `delete` or destructor will
+  draw the finding (#25).
+- Reference counting (C++): a release in a destructor, or right before the `delete` of the
+  object that stores the pointer, was reported as `COUNT_SLOT_DANGLING`. The storage cannot be
+  read again (#26).
+
 ## [0.4.0] - 2026-12-10
 
 ### Changed
@@ -372,7 +386,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/puffball1567/koichiro/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/puffball1567/koichiro/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/puffball1567/koichiro/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/puffball1567/koichiro/compare/v0.3.2...v0.3.3

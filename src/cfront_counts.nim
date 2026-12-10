@@ -230,6 +230,15 @@ proc rcHoldsCounted(ctx: Ctx, t: CXType, depth = 0): bool =
     let ft = clang_getCursorType(f)
     if ctx.rcTypeName(ft).len > 0 or ctx.rcHoldsCounted(ft, depth + 1): return true
 
+proc rcOwnDestructor(t: CXType): bool =
+  ## A class that declares a destructor of its own: giving up what its members hold is that
+  ## destructor's to do, and is checked there.
+  let ct = clang_getCanonicalType(t)
+  if ct.kind != tyRecord: return false
+  for ch in collectChildren(clang_getTypeDeclaration(ct)):
+    if clang_getCursorKind(ch) == ckDestructor and clang_CXXMethod_isDefaulted(ch) == 0:
+      return true
+
 proc rcHeldPlaces(ctx: Ctx, t: CXType, lead: seq[string], places: var seq[string], depth = 0) =
   ## The places inside an object of record type `t` that hold a pointer to a counted object,
   ## each as the tokens that name it after `lead`.
@@ -237,6 +246,11 @@ proc rcHeldPlaces(ctx: Ctx, t: CXType, lead: seq[string], places: var seq[string
   let ct = clang_getCanonicalType(t)
   if ct.kind != tyRecord: return
   for f in collectChildren(clang_getTypeDeclaration(ct)):
+    if clang_getCursorKind(f) == ckCXXBaseSpecifier:
+      # the members of a base class are named like the class's own
+      let bt = clang_getCursorType(f)
+      if not rcOwnDestructor(bt): ctx.rcHeldPlaces(bt, lead, places, depth + 1)
+      continue
     if clang_getCursorKind(f) != ckFieldDecl: continue
     let ft = clang_getCanonicalType(clang_getCursorType(f))
     let here = lead & @[spelling(f)]
@@ -245,7 +259,8 @@ proc rcHeldPlaces(ctx: Ctx, t: CXType, lead: seq[string], places: var seq[string
       let et = clang_getArrayElementType(ft)
       if ctx.rcTypeName(et).len > 0 or ctx.rcHoldsCounted(et):
         places.add (here & @["["]).join(rcTokSep)
-    elif ft.kind == tyRecord: ctx.rcHeldPlaces(ft, here & @["."], places, depth + 1)
+    elif ft.kind == tyRecord and not rcOwnDestructor(ft):
+      ctx.rcHeldPlaces(ft, here & @["."], places, depth + 1)
 
 proc rcHolderFreed(ctx: Ctx, rc: var RcFn, arg: CXCursor, name: string, line: int,
                    outp: var seq[Stmt]) =
@@ -260,7 +275,7 @@ proc rcHolderFreed(ctx: Ctx, rc: var RcFn, arg: CXCursor, name: string, line: in
   if toks.len == 0: return
   var places: seq[string]
   if ctx.rcTypeName(pointee).len > 0: places.add (toks & @["["]).join(rcTokSep)   # a table
-  else: ctx.rcHeldPlaces(pointee, toks & @["->"], places)
+  elif not rcOwnDestructor(pointee): ctx.rcHeldPlaces(pointee, toks & @["->"], places)
   if places.len > 0:
     outp.add rc.rcEmit(rcHolderFreed, line, a = toks.join(""), b = name,
                        cKey = places.join(rcPathSep))
@@ -567,7 +582,18 @@ proc rcExpr(ctx: Ctx, rc: var RcFn, e: CXCursor, outp: var seq[Stmt]) =
               "cannot name as one pointer")
     else:
       for ch in kids: ctx.rcExpr(rc, ch, outp)
-      outp.add rc.rcEmit(rcCall, line, b = "delete")
+      # the storage is gone after it, as with a deallocator: see `rcCall`
+      var freedBase, freedPath = ""
+      var names: seq[string]
+      if kids.len == 1:
+        let du = refStrip(kids[0])
+        if clang_getCursorKind(du) == ckDeclRefExpr: freedBase = spelling(du)
+        elif clang_getCursorKind(du) in [ckMemberRefExpr, ckArraySubscriptExpr]:
+          freedPath = ctx.cursorTokens(du).join(rcTokSep)
+        names = rcIdentTokens(ctx.cursorTokens(kids[0]))
+        ctx.rcHolderFreed(rc, kids[0], "delete", line, outp)
+      outp.add rc.rcEmit(rcCall, line, a = freedBase, b = "delete", bKey = freedPath,
+                         cKey = names.join(rcTokSep))
   of ckDeclStmt:
     for ch in kids: ctx.rcExpr(rc, ch, outp)
   of ckVarDecl:
@@ -586,7 +612,8 @@ proc rcExpr(ctx: Ctx, rc: var RcFn, e: CXCursor, outp: var seq[Stmt]) =
         ctx.rcAggregateCopy(rc, init, line, outp)
       if ty.kind != tyPointer:
         if isArrayType(u) or ty.kind == tyRecord:
-          rc.scoped.incl spelling(u)
+          # an object of a class with its own destructor gives its members up there
+          if not rcOwnDestructor(ty): rc.scoped.incl spelling(u)
           outp.add rc.rcEmit(rcFreshBase, line, a = spelling(u), off2 = 1)
       elif hasInit and ctx.rcIsAlloc(init):
         outp.add rc.rcEmit(rcFreshBase, line, a = spelling(u))
@@ -1044,6 +1071,13 @@ proc rcLower(ctx: var Ctx, fnCur, body: CXCursor, fn: var Func) =
     inc pos
   rc.any = false
   for ch in collectChildren(body): ctx.rcStmt(rc, ch, events)
+  if clang_getCursorKind(fnCur) == ckDestructor and cls notin ctx.prog.counted:
+    # a destructor ends the object: what its members hold has to be given up by then
+    var places: seq[string]
+    ctx.rcHeldPlaces(clang_getCursorType(clang_getCursorSemanticParent(fnCur)), @[], places)
+    for p in places:
+      fn.countEnded.add @[p, ["this", "->", p].join(rcTokSep)]
+    if places.len > 0: rc.any = true
   if not rc.any and fn.countRole == 0 and fn.countParams.len == 0: return
   fn.countBody = events
   fn.countScoped = rc.scoped
