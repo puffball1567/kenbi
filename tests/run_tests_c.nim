@@ -21,7 +21,7 @@
 ## (e.g. `-fopenmp`, which changes the AST shape rather than just the warnings).
 
 import std/[os, strutils, algorithm]
-import "../src/frontend_c", "../src/analyze", "../src/cfront_core", "../src/ir"
+import "../src/frontend_c", "../src/analyze", "../src/cfront_core"
 
 type Expect = tuple[code: string, line: int]   ## line: -1 = any, N = exact line N
 

@@ -122,6 +122,17 @@ proc rcSlotState(st: RcSt, key: string): int =
   if key in st.slots: return st.slots[key]
   if rcSlotRoot(key) in st.fresh: rcSlotEmpty else: 0
 
+proc rcGivenUp(st: RcSt, place: string): bool =
+  ## Whether the place (its tokens; ending in `[` for the elements of an array or table) is
+  ## known to hold no pointer with a share: nothing was stored there, it was released, it is
+  ## null, or — the elements — a loop released them one by one.
+  if rcSlotRoot(rcSlotMark & place) in st.fresh: return true
+  if place.endsWith("["):
+    for lead in st.swept:
+      if lead == place or lead.startsWith(place & rcTokSep): return true
+    return false
+  st.rcSlotState(rcSlotMark & place) in [rcSlotEmpty, rcSlotDangling]
+
 proc rcIsSlot(key: string): bool = key.startsWith(rcSlotMark)
 
 proc rcSlotObject(st: RcSt, key, disp: string, line: int): string =
@@ -458,20 +469,14 @@ proc rcApply(r: var RcRun, st: RcSt, s: Stmt) =
     for place in s.cKey.split(rcPathSep):
       if place.len == 0: continue
       let toks = place.split(rcTokSep)
-      let root = rcSlotRoot(rcSlotMark & place)
-      if root in st.fresh: continue          # nothing was ever stored there
+      if st.rcGivenUp(place): continue
       if toks[^1] == "[":
-        # the elements: released one by one through an index that has since changed
-        var released = false
-        for lead in st.swept:
-          if lead == place or lead.startsWith(place & rcTokSep): released = true
-        if released: continue
         r.rcDiag(s.line, "COUNT_LEAK",
           "'" & s.a & "' is deallocated with '" & s.b & "' while the elements of '" &
           toks[0 ..< toks.len - 1].join("") & "' may still hold pointers with their shares: " &
           "those shares are never given back. Release each element with '" & r.decl.release &
           "' in a loop first.")
-      elif st.rcSlotState(rcSlotMark & place) notin [rcSlotEmpty, rcSlotDangling]:
+      else:
         r.rcDiag(s.line, "COUNT_LEAK",
           "'" & s.a & "' is deallocated with '" & s.b & "' while '" & toks.join("") &
           "' may still hold a pointer with its share: that share is never given back. " &
@@ -542,6 +547,26 @@ proc rcExit(r: var RcRun, st: RcSt, line: int) =
       (if o.outOf.len > 0: ". ('" & o.outOf & "' writes it through an out-parameter: on a " &
          "path where it did not, the pointer is NULL — test the pointer itself, which is " &
          "what tells koichiro there is nothing to release.)" else: ""))
+  # the object a destructor ends: its members are gone with it, and each of them that holds
+  # a pointer has to have given its share up
+  var ended: HashSet[string]
+  for alts in fn.countEnded:
+    var given = false
+    for place in alts:
+      ended.incl rcSlotRoot(rcSlotMark & place)
+      if st.rcGivenUp(place): given = true
+    if given or alts.len == 0: continue
+    let toks = alts[0].split(rcTokSep)
+    if toks[^1] == "[":
+      r.rcDiag(here, "COUNT_LEAK",
+        "the elements of '" & toks[0 ..< toks.len - 1].join("") & "' may still hold pointers " &
+        "with their shares when the object is destroyed" & at & ": those shares are never " &
+        "given back. Release each element with '" & r.decl.release & "' in a loop first.")
+    else:
+      r.rcDiag(here, "COUNT_LEAK",
+        "'" & toks.join("") & "' may still hold a pointer with its share when the object is " &
+        "destroyed" & at & ": that share is never given back. Release it with '" &
+        r.decl.release & "' first.")
   for key, state in st.slots:
     if state == rcSlotHolds and rcSlotRoot(key) in fn.countScoped:
       let id = st.slotObj.getOrDefault(key, "")
@@ -551,12 +576,13 @@ proc rcExit(r: var RcRun, st: RcSt, line: int) =
           "its share when '" & rcSlotRoot(key) & "' goes out of scope" & at & ": that share " &
           "is never given back. Release it before the function returns.")
     if state != rcSlotDangling or rcSlotRoot(key) in fn.countScoped: continue
+    if rcSlotRoot(key) in ended: continue
     r.rcDiag(st.slotLine.getOrDefault(key, here), "COUNT_SLOT_DANGLING",
       "'" & key[rcSlotMark.len .. ^1].replace(rcTokSep, "") & "' gives up its share here " &
       "and still holds the pointer when the function returns" & at & ": the next reader " &
       "uses a released object. Set it to NULL or assign it.")
   for root, ln in st.dang:
-    if root in fn.countScoped: continue
+    if root in fn.countScoped or root in ended: continue
     r.rcDiag(ln, "COUNT_SLOT_DANGLING",
       "a pointer reached through '" & root & "' gives up its share here and is still stored " &
       "when the function returns" & at & ": free '" & root & "', or clear its elements")
@@ -710,7 +736,7 @@ proc rcRunBody(r: var RcRun, body: seq[Stmt], inp: seq[RcSt]): seq[RcSt] =
 
 proc analyzeCounts(prog: Program, fn: Func): seq[Diag] =
   ## The reference-count findings of one function (see the top of this file).
-  if fn.countBody.len == 0 and fn.countRole == 0: return
+  if fn.countBody.len == 0 and fn.countRole == 0 and fn.countEnded.len == 0: return
   var r = RcRun(prog: prog, fn: fn)
   # the declaration the messages name when an event does not say: the one this function has
   # a role in, else the type of the first counted pointer it handles

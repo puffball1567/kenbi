@@ -634,7 +634,9 @@ the shares that function holds:
   moves and are followed as such. Deallocating the storage a pointer is kept in — `free(h)` with
   `h->buf` in place — loses the share the same way and is `COUNT_LEAK`: release each pointer
   first. The elements of an array or table count as released when a loop released them one by
-  one; koichiro does not check that the loop reaches every element.
+    one; koichiro does not check that the loop reaches every element. In C++ the same holds for
+  `delete` and `delete[]`; a class that declares its own destructor gives its members up there,
+  and the destructor is checked for it.
 - The retain and release functions are checked against the declaration: exactly one increment
   (`COUNT_RETAIN_MISMATCH`), exactly one decrement, and the object freed exactly where the
   decremented count is found to be zero (`COUNT_RELEASE_MISMATCH`). The function that
@@ -1022,7 +1024,7 @@ parsing C/C++ is a replaceable part.
 ## Tests
 
 `tests/*.mc` drive the engine directly (17 cases). `tests/c/*.c` and `tests/cpp/*.cpp` carry
-those scenarios plus the annotation-specific checks in real C and C++ (387 cases); the runner
+those scenarios plus the annotation-specific checks in real C and C++ (388 cases); the runner
 lowers each through libclang and asserts the produced diagnostics — **including their source
 line** — against the `//EXPECT CODE` markers in each file (on the line itself, or
 `//EXPECT CODE@LINE`). A wrong line or a missing/extra

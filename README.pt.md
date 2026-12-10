@@ -622,7 +622,9 @@ função, as cotas que essa função detém:
   Desalocar o armazenamento onde um ponteiro é guardado — `free(h)` com `h->buf` ainda no
   lugar — perde a participação do mesmo modo e é `COUNT_LEAK`: libere antes cada ponteiro. Os
   elementos de um array ou de uma tabela contam como liberados quando um laço os liberou um a
-  um; o koichiro não verifica se o laço alcança todos os elementos.
+  um; o koichiro não verifica se o laço alcança todos os elementos. Em C++ vale o mesmo para
+  `delete` e `delete[]`; uma classe que declara o próprio destrutor libera ali os seus membros,
+  e é o destrutor que é verificado.
 - As funções de retenção e de liberação são verificadas contra a declaração: exatamente um
   incremento (`COUNT_RETAIN_MISMATCH`), exatamente um decremento, e o objeto liberado
   exatamente onde a contagem decrementada é constatada como zero (`COUNT_RELEASE_MISMATCH`). A
@@ -1027,7 +1029,7 @@ front-end, de modo que analisar C/C++ é uma peça substituível.
 ## Testes
 
 `tests/*.mc` acionam o motor diretamente (17 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
-esses cenários mais as verificações específicas de anotações em C e C++ reais (387 casos); o
+esses cenários mais as verificações específicas de anotações em C e C++ reais (388 casos); o
 runner rebaixa cada um via libclang e verifica os diagnósticos produzidos — **incluindo a sua
 linha de origem** — contra os marcadores `//EXPECT CODE` em cada arquivo (na própria linha, ou
 `//EXPECT CODE@LINE`). Uma linha errada ou um diagnóstico faltante / excedente faz a suíte
