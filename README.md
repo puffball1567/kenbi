@@ -1021,9 +1021,26 @@ parsing C/C++ is a replaceable part.
 | `src/parse.nim` | mini-format parser (engine fixtures) |
 | `src/koichiro.nim` | CLI: dispatch by extension, print diagnostics |
 
+## Other languages: the IR interchange format (experimental)
+
+The engine does not read source code: a front end lowers each function to koichiro's
+intermediate representation, and the engine analyses that. The C/C++ front end is built in. A
+front end for another language can live outside koichiro and hand its functions over as a JSON
+file, which koichiro analyses like a C file:
+
+```sh
+koichiro build/parser.koir.json
+```
+
+The format is experimental (`schemaVersion` 0) and covers ownership only: allocation, release,
+use, copies, moves, returns, branches and loops. koichiro refuses a description it does not
+fully understand, and the front end writes what it could not translate as an `unsupported`
+operation, which is reported. See [docs/ir_interchange.md](docs/ir_interchange.md).
+
 ## Tests
 
-`tests/*.mc` drive the engine directly (17 cases). `tests/c/*.c` and `tests/cpp/*.cpp` carry
+`tests/*.mc` drive the engine directly (17 cases), and `tests/ir/*.koir.json` do so through
+the IR interchange format (24 cases). `tests/c/*.c` and `tests/cpp/*.cpp` carry
 those scenarios plus the annotation-specific checks in real C and C++ (388 cases); the runner
 lowers each through libclang and asserts the produced diagnostics — **including their source
 line** — against the `//EXPECT CODE` markers in each file (on the line itself, or

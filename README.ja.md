@@ -984,9 +984,26 @@ C/C++ のパースは差し替え可能な部品です。
 | `src/parse.nim` | mini-format パーサ（エンジン用フィクスチャ） |
 | `src/koichiro.nim` | CLI: 拡張子で振り分け、診断を出力 |
 
+## ほかの言語: IR 交換形式（実験的）
+
+エンジンはソースコードを読みません。フロントエンドが各関数を koichiro の中間表現（IR）に
+下ろし、エンジンはそれを解析します。C/C++ のフロントエンドは組み込みです。ほかの言語の
+フロントエンドは koichiro の外に置くことができ、関数を JSON ファイルとして渡します。
+koichiro はそれを C のファイルと同じように解析します。
+
+```sh
+koichiro build/parser.koir.json
+```
+
+この形式は実験的（`schemaVersion` 0）で、扱うのは所有権だけです（確保、解放、使用、コピー、
+移動、戻り、分岐、ループ）。koichiro は完全には理解できない記述を拒否し、フロントエンドは
+翻訳できなかった構文を `unsupported` という操作として書きます（これは報告されます）。
+詳しくは [docs/ir_interchange.md](docs/ir_interchange.md)（英語）を参照してください。
+
 ## テスト
 
-`tests/*.mc` はエンジンを直接駆動します（17 ケース）。`tests/c/*.c` と `tests/cpp/*.cpp` は、
+`tests/*.mc` はエンジンを直接駆動し（17 ケース）、`tests/ir/*.koir.json` は IR 交換形式を
+通して駆動します（24 ケース）。`tests/c/*.c` と `tests/cpp/*.cpp` は、
 それらのシナリオに加えて注釈固有のチェックを実際の C / C++ で書いたものです（388 ケース）。ランナーは
 各ファイルを libclang で lowering し、生成された診断を —— **その発生行も含めて** —— 各ファイルの
 `//EXPECT CODE` マーカー（その行自体に書くか、`//EXPECT CODE@LINE`）と突き合わせて検証します。

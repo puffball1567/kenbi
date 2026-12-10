@@ -8,6 +8,16 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+### Added
+
+- **IR interchange format (experimental, `schemaVersion` 0).** A front end for another language
+  can hand its functions to koichiro as a JSON file (`*.koir.json`), which is analysed like a C
+  file by the same engine. Version 0 covers ownership: allocation, release, use, copies, moves,
+  returns, branches and loops, with resources and `frees` / `borrows` / owned-return contracts.
+  A description koichiro does not fully understand is refused, and a construct the front end
+  could not translate is written as an `unsupported` operation and reported. See
+  `docs/ir_interchange.md`.
+
 ## [0.4.1] - 2026-12-10
 
 ### Fixed
