@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 0,
+  "language": "example",
+  "file": "example/src.ex",
+  "resources": [
+    {
+      "name": "demo::heap",
+      "alloc": [
+        "alloc"
+      ],
+      "free": [
+        "dealloc"
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "name": "peek",
+      "line": 1,
+      "params": [
+        {
+          "var": "p",
+          "contract": "borrows"
+        }
+      ],
+      "body": [
+        {
+          "op": "free",
+          "line": 2,
+          "var": "p",
+          "by": "dealloc"
+        }
+      ]
+    }
+  ]
+}

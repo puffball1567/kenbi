@@ -15,6 +15,9 @@ requires "checksums >= 0.2.2"   # SHA-1 of input files, for evidence and artifac
 task test, "run the mini-format engine test suite":
   exec "nim r --hints:off -d:release tests/run_tests.nim"
 
+task testir, "run the IR interchange format suite":
+  exec "nim r --hints:off -d:release tests/run_tests_ir.nim"
+
 task testc, "run the libclang front-end suite on real C / C++ (needs libclang)":
   exec "nim r --hints:off -d:release tests/run_tests_c.nim"
 
@@ -97,6 +100,7 @@ task testsafety, "build and test configured effect and protocol verification":
 task testall, "run every test suite":
   mkDir "tmp"
   exec "nim r --hints:off -d:release tests/run_tests.nim"
+  exec "nim r --hints:off -d:release tests/run_tests_ir.nim"
   exec "nim r --hints:off -d:release tests/run_tests_c.nim"
   exec "nim r --hints:off -d:release tests/run_tests_loop_bindings.nim"
   exec "nim c --hints:off -d:release -o:koichiro src/koichiro.nim"

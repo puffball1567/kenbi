@@ -3,6 +3,8 @@
 ## Front-ends:
 ##   *.c / *.cc / *.cpp / *.cxx  -> libclang (real C / C++), Phase 1
 ##   *.mc                        -> mini-format (walking-skeleton fixtures)
+##   *.koir.json                 -> IR interchange format (docs/ir_interchange.md): functions
+##                                  lowered by a front end outside koichiro
 ##
 ## For C/C++, parse flags are taken from compile_commands.json when present
 ## (searched upward from the source, or passed via --compile-commands=PATH).
@@ -27,7 +29,7 @@
 import std/[os, strutils, json, sets, tables, algorithm]
 import checksums/sha1
 import version
-import ir, parse, analyze, frontend_c, cfront_core, compile_db
+import ir, parse, ir_json, analyze, frontend_c, cfront_core, compile_db
 import strip, cfront_annotations, clang
 import safety_check
 
@@ -61,6 +63,8 @@ proc loadProgram(path, dbOverride: string, extra: seq[string]): Program =
     let db = (if dbOverride.len > 0: dbOverride else: findCompileDb(path))
     let dbArgs = (if db.len > 0: argsForFile(db, path) else: @[])
     parseCFile(path, dbArgs & extra)
+  elif isIrFile(path):
+    parseIrFile(path)
   else:
     parseProgram(readFile(path))
 
@@ -125,6 +129,10 @@ proc analyzeOne(path, dbOverride: string, extra: seq[string]): FileResult =
   except CFrontError as e:
     result.err = e.msg
     return
+  except IrFormatError as e:
+    result.err = e.msg
+    return
+  if isIrFile(path): result.path = irSourceFile(prog, path)   # findings name the source
   result.ok = true
   let full = analyzeFull(prog)
   result.diags = full.diags

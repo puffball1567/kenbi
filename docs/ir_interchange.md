@@ -1,0 +1,181 @@
+# IR interchange format
+
+koichiro's engine does not read source code. A front end reads the source and lowers each
+function to koichiro's intermediate representation (IR), and the engine analyses that. The C/C++
+front end is built in; the interchange format lets a front end for another language live outside
+koichiro. Such a front end writes one JSON file per source file, and koichiro analyses it the way
+it analyses a C file:
+
+```sh
+koichiro build/parser.koir.json
+```
+
+A file is read as an interchange file when its name ends in `.koir.json`. `--format=json` and
+`--format=sarif` work as for C/C++ input, and the exit status is the same: 0 clean, 1 findings,
+2 a description koichiro refuses to read.
+
+> **Experimental.** This is `schemaVersion` 0. It covers ownership only — allocation, release,
+> use, copies, moves, returns, branches and loops — and it will change. A file written for one
+> version is refused by a koichiro that reads another.
+
+## Who is responsible for what
+
+The findings are about the description. koichiro reports what the described functions do with
+the resources they are said to hold; whether the description says what the source does is the
+front end's responsibility, as it is the C/C++ front end's for C. Two rules keep the boundary
+honest:
+
+- **The front end says what it could not translate.** A construct it has no translation for is
+  written as an [`unsupported`](#unsupported) operation, not left out. The engine reports it
+  (`UNSUPPORTED_CONSTRUCT`), so the function is not clean.
+- **koichiro refuses what it does not understand.** An unknown `schemaVersion`, an unknown
+  member or operation, a missing member or a value of the wrong type is an error (exit status
+  2), and nothing is analysed.
+
+## The file
+
+```json
+{
+  "schemaVersion": 0,
+  "language": "example",
+  "file": "src/parser.ex",
+  "adopted": true,
+  "resources": [
+    { "name": "parser::node", "alloc": ["newNode"], "free": ["freeNode"] }
+  ],
+  "functions": [
+    {
+      "name": "parseOne",
+      "line": 12,
+      "body": [
+        { "op": "alloc", "line": 13, "var": "n", "resource": "parser::node" },
+        { "op": "use", "line": 14, "var": "n" },
+        { "op": "free", "line": 15, "var": "n", "by": "freeNode" },
+        { "op": "use", "line": 16, "var": "n" }
+      ]
+    }
+  ]
+}
+```
+
+```
+src/parser.ex:16: error: use of 'n' after free [USE_AFTER_FREE]
+```
+
+| member | | |
+|---|---|---|
+| `schemaVersion` | required | `0` |
+| `functions` | required | the [functions](#functions) of the source file |
+| `language` | optional | the source language, for the reader of the file; koichiro does not interpret it |
+| `file` | optional | the source file the description is about. Findings are reported against it; without it, against the interchange file |
+| `adopted` | optional | `true`: every function is under koichiro's discipline, as with `// @koichiro file` in C. See [adoption](#adoption) |
+| `resources` | optional | the [resources](#resources) the functions allocate |
+
+Every `line` is a line of the source file.
+
+## Resources
+
+A resource is a kind of thing that is allocated and has to be released, as declared with
+`@mem` or `@allocator` in C.
+
+| member | | |
+|---|---|---|
+| `name` | required | a scoped name, unique in the file: `parser::node` |
+| `free` | required | the names of the operations that release it, at least one. The first is the one messages name |
+| `alloc` | optional | the names of the operations that produce it |
+| `line` | optional | where it is declared |
+
+## Functions
+
+| member | | |
+|---|---|---|
+| `name` | required | unique in the file |
+| `line` | required | where the function is declared |
+| `body` | required | its [statements](#statements), in order |
+| `params` | optional | the parameters that carry a contract, each `{ "var": …, "contract": … }` |
+| `ownsReturn` | optional | `true`: the caller takes over what the function returns (`@owns`) |
+| `adopted` | optional | `true`: this function is under koichiro's discipline, as with `// @koichiro` above it |
+| `calls` | optional | the calls through which the function hands a resource on, each `{ "callee": …, "line": …, "kind": … }`, for the [coverage figures](#calls) |
+
+A parameter's `contract` is one of:
+
+- `"frees"` — the function has to release it on every path (`@frees`). Not doing so is
+  `CONTRACT_NOT_HONORED`.
+- `"borrows"` — the function may use it and must not release it (`@borrows`). Releasing it is
+  `BORROW_FREED`.
+
+A parameter without a contract is not listed.
+
+### Variables
+
+A variable is written as its name: `"var": "n"`. The name identifies the variable within its
+function. Where two variables of one function share a name, write each as an object — `name`
+is what messages show, `id` tells them apart:
+
+```json
+{ "op": "alloc", "line": 4, "var": { "name": "n", "id": "n.2" }, "resource": "parser::node" }
+```
+
+## Statements
+
+Each statement is an object with an `op` and a `line`.
+
+| `op` | other members | meaning |
+|---|---|---|
+| `alloc` | `var`, `resource` | `var` now holds a new `resource` |
+| `copy` | `dst`, `src` | `dst` now names what `src` names |
+| `use` | `var` | what `var` names is read or written |
+| `free` | `var`, optional `by` | what `var` names is released; `by` is the releasing operation |
+| `move` | `var` | what `var` names is handed over, and `var` is dead afterwards |
+| `return` | optional `var` | the function returns here, handing back what `var` names if given |
+| `if` | optional `then`, `else`, `nullTest` | a branch; `then` and `else` are statement lists |
+| `loop` | `body`, optional `atLeastOnce` | `body` runs any number of times; with `"atLeastOnce": true`, at least once |
+| `unsupported` | `what` | a construct the front end could not translate; `what` names it |
+
+### Calls
+
+A call is written as what it does to the caller's variables. A call to a function that releases
+its argument is a `free` of that variable; a call that takes the value over is a `move`; a call
+that only reads it is a `use`.
+
+`calls` additionally lists those calls for the coverage figures, with `kind` `"contracted"` for
+a function of the project that declares what it does with the argument, and `"known"` for an
+operation of the language or its standard library. A call to a function about which nothing is
+declared cannot be written as one of the operations above: write it as `unsupported`.
+
+### Null tests
+
+`nullTest` on an `if` says that its condition tests a variable for null, and on which branch
+the variable is not null:
+
+```json
+{ "op": "if", "line": 3,
+  "nullTest": { "var": "p", "nonNullIn": "else" },
+  "then": [ { "op": "return", "line": 3 } ] }
+```
+
+This is `if (p == NULL) return;`. On the branch where `p` is null there is nothing to release,
+so the return is not a leak.
+
+### `unsupported`
+
+```json
+{ "op": "unsupported", "line": 21, "what": "closure" }
+```
+
+A statement the front end cannot express with the operations above. It is reported in a
+function under koichiro's discipline, whatever else the function does.
+
+## Adoption
+
+As for C: with no `adopted` member anywhere, the file is checked throughout as a single-file
+check and counts as not adopted in the coverage figures. `"adopted": true` at the top level
+adopts every function; on a function it adopts that function, and the other functions of the
+file are then outside the discipline.
+
+## What version 0 does not have
+
+Everything koichiro checks beyond the list above: bounds, locks, initialisation, tagged
+unions, references into managed storage, reference counting, arenas, `switch`, `goto`,
+exceptions, the configured `--safety` checks. A front end that needs one of them has to write
+the construct as `unsupported` for now.

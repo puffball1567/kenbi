@@ -1026,9 +1026,26 @@ front-end, de modo que analisar C/C++ é uma peça substituível.
 | `src/parse.nim` | parser de mini-formato (fixtures do motor) |
 | `src/koichiro.nim` | CLI: despacha por extensão, imprime os diagnósticos |
 
+## Outras linguagens: o formato de intercâmbio de IR (experimental)
+
+O motor não lê código-fonte: um front end rebaixa cada função para a representação intermediária
+(IR) do koichiro, e o motor analisa isso. O front end de C/C++ é embutido. Um front end para
+outra linguagem pode viver fora do koichiro e entregar suas funções como um arquivo JSON, que o
+koichiro analisa como um arquivo C:
+
+```sh
+koichiro build/parser.koir.json
+```
+
+O formato é experimental (`schemaVersion` 0) e cobre apenas a posse: alocação, liberação, uso,
+cópias, movimentos, retornos, ramos e laços. O koichiro recusa uma descrição que não entende por
+completo, e o front end escreve o que não conseguiu traduzir como uma operação `unsupported`,
+que é reportada. Veja [docs/ir_interchange.md](docs/ir_interchange.md) (em inglês).
+
 ## Testes
 
-`tests/*.mc` acionam o motor diretamente (17 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
+`tests/*.mc` acionam o motor diretamente (17 casos), e `tests/ir/*.koir.json` o fazem pelo
+formato de intercâmbio de IR (24 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
 esses cenários mais as verificações específicas de anotações em C e C++ reais (388 casos); o
 runner rebaixa cada um via libclang e verifica os diagnósticos produzidos — **incluindo a sua
 linha de origem** — contra os marcadores `//EXPECT CODE` em cada arquivo (na própria linha, ou

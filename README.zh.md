@@ -923,9 +923,24 @@ koichiro 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOT
 | `src/parse.nim` | 迷你格式解析器（引擎夹具） |
 | `src/koichiro.nim` | CLI：按扩展名分派，打印诊断 |
 
+## 其他语言：IR 交换格式（实验性）
+
+引擎不读取源代码：前端把每个函数下降为 koichiro 的中间表示（IR），引擎分析的是它。C/C++ 前端
+是内置的。其他语言的前端可以放在 koichiro 之外，把函数以 JSON 文件的形式交给 koichiro，
+koichiro 像分析 C 文件一样分析它：
+
+```sh
+koichiro build/parser.koir.json
+```
+
+该格式是实验性的（`schemaVersion` 0），只覆盖所有权：分配、释放、使用、复制、移动、返回、
+分支和循环。koichiro 会拒绝它不能完全理解的描述；前端把无法翻译的结构写成 `unsupported`
+操作，该操作会被报告。详见 [docs/ir_interchange.md](docs/ir_interchange.md)（英文）。
+
 ## 测试
 
-`tests/*.mc` 直接驱动引擎（17 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
+`tests/*.mc` 直接驱动引擎（17 个用例），`tests/ir/*.koir.json` 通过 IR 交换格式驱动引擎
+（24 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
 C 和 C++ 承载这些场景外加注解专属的检查（388 个用例）；运行器通过 libclang 下降每个
 文件，并将产生的诊断 —— **连同其源代码行号** —— 与各文件中的 `//EXPECT CODE` 标记进行
 核对（标记位于该行本身，或写作 `//EXPECT CODE@LINE`）。行号错误，或诊断缺失 / 多余，都会
