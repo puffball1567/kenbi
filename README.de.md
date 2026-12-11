@@ -410,7 +410,7 @@ Eine Annotation ist kein Beweis, und das Abdeckungsergebnis sagt das:
 | `GREEN (contracted)` | die Grenzen sind deklariert — sicher *unter der Voraussetzung* der Verträge, auf denen es beruht |
 | `verified` | auch seine gesamte vertragliche Abhängigkeitshülle ist abgedeckt: nichts wird auf Vertrauen angenommen |
 | `trusted frontier` | die nicht abgedeckten Callees, auf denen ein GREEN derzeit beruht — decken Sie diese ab, um sie zu schließen |
-| `@unsafe vouches` | die Stellen, an denen der Autor zugesichert hat, was koichiro nicht prüfen konnte |
+| `@unsafe vouches` | die Stellen, an denen der Autor zugesichert hat, was koichiro nicht prüfen konnte, jeweils mit dem Code des unterdrückten Befunds |
 
 `verified` ist eine echte Teilmenge von `GREEN`. Einen Vertrag auf einem nicht abgedeckten Callee
 zu deklarieren, verschiebt eine Funktion von RED nach GREEN und setzt diesen Callee auf die

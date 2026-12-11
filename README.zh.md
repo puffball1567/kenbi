@@ -388,7 +388,7 @@ koichiro --emit-contracts --project=build/compile_commands.json > imagemagick.co
 | `GREEN (contracted)` | 边界已声明 —— 在其所依赖的契约*成立的前提下*是安全的 |
 | `verified` | 其整个契约化依赖闭包也被覆盖：没有任何内容是基于信任的 |
 | `trusted frontier` | 一个 GREEN 当前所依赖的未覆盖被调用者 —— 覆盖它们即可闭合 |
-| `@unsafe vouches` | 作者对 koichiro 无法检查的内容作出断言的位置 |
+| `@unsafe vouches` | 作者对 koichiro 无法检查的内容作出断言的位置，每处附带被抑制的诊断代码 |
 
 `verified` 是 `GREEN` 的严格子集。在一个未覆盖的被调用者上声明契约，会使函数从 RED 变为
 GREEN，并把该被调用者放到可信前沿上；一个实际抑制了某条结果的 `@unsafe` 会使函数保持

@@ -81,7 +81,7 @@ type
                        ## their declared version and the result of checking their build
                        ## requirements. What a consumer needs to tell "contracts exist for this
                        ## library" from "contracts written for the build in front of me".
-    unsafeVouches*: seq[tuple[fn: string, line: int]]
+    unsafeVouches*: seq[tuple[fn: string, line: int, code: string]]
                        ## every `@unsafe` that actually suppressed a finding, with the function
                        ## it sits in. `@unsafe` is the strongest form of trust residue — the
                        ## author asserting what koichiro could not check — so a function carrying
@@ -108,7 +108,7 @@ type
     funcs*: seq[Func]
     status*: Table[string, tuple[adopted, green, vouched: bool]]
     flows*: seq[FlowInfo]   ## this file's entry-point flows, re-resolved by projectCoverage
-    unsafeVouches*: seq[tuple[fn: string, line: int]]   ## its `@unsafe` trust residue
+    unsafeVouches*: seq[tuple[fn: string, line: int, code: string]]   ## its `@unsafe` trust residue
     blocks*: int            ## its block-level `@koichiro` adoptions
     contractPackages*: seq[ContractPackage]  ## the shipped contract sets it applied
 
@@ -4552,7 +4552,7 @@ proc analyzeFull*(prog: Program): tuple[diags: seq[Diag], cov: CoverageStats, un
           # an `@unsafe` that actually suppresses something: the author is asserting what
           # koichiro could not check. GREEN, because the boundary is declared — never `verified`.
           vouched = true
-          cov.unsafeVouches.add (fn: fn.name, line: a.diags[i].line)
+          cov.unsafeVouches.add (fn: fn.name, line: a.diags[i].line, code: a.diags[i].code)
         else: hasRed = true
       if fn.name.len > 0:
         status[fn.name] = (adopted, adopted and not hasRed, vouched)

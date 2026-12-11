@@ -267,8 +267,8 @@ the declared intent and reports where they disagree.
   covered — nothing taken on trust.
 - \`trustedFrontier\` = the uncovered callees a GREEN rests on. Declaring a contract on an
   uncovered callee moves the caller RED -> GREEN and puts that callee here.
-- \`unsafeVouches\` = every \`@unsafe\` that actually suppressed a finding, with its function and
-  line. Such a function is GREEN but never \`verified\`. An operation koichiro cannot verify can
+- \`unsafeVouches\` = every \`@unsafe\` that actually suppressed a finding, with its function, its
+  line and the code of the finding it suppressed. Such a function is GREEN but never \`verified\`. An operation koichiro cannot verify can
   therefore never read as verified because someone annotated it.
 - All of it is in \`--format=json\`, plus per-entry-point \`flows\` with their \`blockers\`.
 
