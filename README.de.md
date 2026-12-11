@@ -6,7 +6,7 @@
 
 **Gebaut, um C/C++ mit KI-Agenten zu schreiben.** Über seinen [MCP-Server](#mit-ki-coding-agenten-mcp) prüft ein Agent das C/C++, das er gerade geschrieben hat, fragt, warum ein Befund auftritt und wie die Korrektur aussieht, und wiederholt das, bis die Prüfungen nichts mehr melden. Speichersicherheit wird so Teil der Schreibschleife des Agenten statt einer nachträglichen Review, und die Annotationen, die er schreibt, bleiben als Regeln im Code, die koichiro weiter prüft.
 
-> Status: **v0.4.1**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
+> Status: **v0.4.2**, frühe Entwicklungsphase. Die Schnittstellen, das Annotationsvokabular und
 > die JSON-Ausgabe können sich noch ändern.
 >
 > Früher unter dem Namen **kenbi** (bis 0.3.4).
@@ -1063,9 +1063,27 @@ IR, sodass das Parsen von C/C++ ein austauschbarer Teil ist.
 | `src/parse.nim` | Mini-Format-Parser (Engine-Fixtures) |
 | `src/koichiro.nim` | CLI: Verteilung nach Dateiendung, Ausgabe der Diagnosen |
 
+## Andere Sprachen: das IR-Austauschformat (experimentell)
+
+Die Engine liest keinen Quelltext: Ein Frontend senkt jede Funktion auf koichiros
+Zwischendarstellung (IR) ab, und die Engine analysiert diese. Das C/C++-Frontend ist eingebaut.
+Ein Frontend für eine andere Sprache kann außerhalb von koichiro liegen und seine Funktionen als
+JSON-Datei übergeben, die koichiro wie eine C-Datei analysiert:
+
+```sh
+koichiro build/parser.koir.json
+```
+
+Das Format ist experimentell (`schemaVersion` 0) und deckt nur Ownership ab: Allokation,
+Freigabe, Verwendung, Kopien, Moves, Rückgaben, Verzweigungen und Schleifen. koichiro lehnt eine
+Beschreibung ab, die es nicht vollständig versteht, und das Frontend schreibt, was es nicht
+übersetzen konnte, als Operation `unsupported`, die gemeldet wird. Siehe
+[docs/ir_interchange.md](docs/ir_interchange.md) (Englisch).
+
 ## Tests
 
-`tests/*.mc` treiben die Engine direkt an (17 Fälle). `tests/c/*.c` und `tests/cpp/*.cpp` tragen
+`tests/*.mc` treiben die Engine direkt an (17 Fälle), `tests/ir/*.koir.json` über das
+IR-Austauschformat (28 Fälle). `tests/c/*.c` und `tests/cpp/*.cpp` tragen
 diese Szenarien plus die annotationsspezifischen Prüfungen in echtem C und C++ (388 Fälle); der
 Runner überführt jedes über libclang und prüft die erzeugten Diagnosen — **einschließlich ihrer
 Quellzeile** — gegen die `//EXPECT CODE`-Marker in jeder Datei (in der Zeile selbst oder

@@ -8,6 +8,26 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-11
+
+### Added
+
+- **IR interchange format (experimental, `schemaVersion` 0).** A front end for another language
+  can hand its functions to koichiro as a JSON file (`*.koir.json`), which is analysed like a C
+  file by the same engine. Version 0 covers ownership: allocation, release, use, copies, moves,
+  returns, branches and loops, with resources and `frees` / `borrows` / owned-return contracts.
+  A description koichiro does not fully understand is refused, and a construct the front end
+  could not translate is written as an `unsupported` operation and reported. See
+  `docs/ir_interchange.md`.
+- IR interchange format: `deref`, parameters with the contract `"none"` (nothing declared:
+  releasing one is `UNCONTRACTED_RELEASE`), and the `owner` / `size` names of a resource.
+- `tests/run_tests_ir_roundtrip.nim` writes each C/C++ test out as an interchange description,
+  reads it back and compares the findings: 53 of the 388 tests are expressible in
+  `schemaVersion` 0 and round-trip; the writer refuses the others with the reason.
+- Findings about a program read from an interchange description name a contract the way the
+  description does (`frees`, `borrows`) rather than as a C comment annotation, and do not
+  suggest C-only remedies. Findings about C/C++ are unchanged.
+
 ## [0.4.1] - 2026-12-10
 
 ### Fixed
@@ -386,7 +406,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/puffball1567/koichiro/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/puffball1567/koichiro/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/puffball1567/koichiro/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/puffball1567/koichiro/compare/v0.3.3...v0.3.4

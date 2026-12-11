@@ -6,7 +6,7 @@
 
 **Pensado para escribir C/C++ con agentes de IA.** A través de su [servidor MCP](#con-agentes-de-programación-con-ia-mcp), un agente comprueba el C/C++ que acaba de escribir, pregunta por qué aparece un hallazgo y cómo es la corrección, y repite hasta que las comprobaciones no informan de nada. La seguridad de memoria pasa a formar parte del ciclo de escritura del agente en lugar de una revisión posterior, y las anotaciones que escribe quedan en el código como reglas que koichiro sigue comprobando.
 
-> Estado: **v0.4.1**, desarrollo temprano. Las interfaces, el vocabulario de anotaciones y la
+> Estado: **v0.4.2**, desarrollo temprano. Las interfaces, el vocabulario de anotaciones y la
 > salida JSON aún pueden cambiar.
 >
 > Antes se llamaba **kenbi** (hasta la versión 0.3.4).
@@ -1034,9 +1034,27 @@ front-end, de modo que analizar C/C++ es una pieza reemplazable.
 | `src/parse.nim` | parser de mini-formato (fixtures del motor) |
 | `src/koichiro.nim` | CLI: reparte por extensión, imprime los diagnósticos |
 
+## Otros lenguajes: el formato de intercambio de IR (experimental)
+
+El motor no lee código fuente: un front end baja cada función a la representación intermedia
+(IR) de koichiro, y el motor analiza eso. El front end de C/C++ está integrado. Un front end para
+otro lenguaje puede vivir fuera de koichiro y entregar sus funciones como un archivo JSON, que
+koichiro analiza como un archivo C:
+
+```sh
+koichiro build/parser.koir.json
+```
+
+El formato es experimental (`schemaVersion` 0) y cubre solo la propiedad: asignación,
+liberación, uso, copias, movimientos, retornos, ramas y bucles. koichiro rechaza una descripción
+que no entiende por completo, y el front end escribe lo que no pudo traducir como una operación
+`unsupported`, que se reporta. Véase [docs/ir_interchange.md](docs/ir_interchange.md) (en
+inglés).
+
 ## Pruebas
 
-`tests/*.mc` accionan el motor directamente (17 casos). `tests/c/*.c` y `tests/cpp/*.cpp` llevan
+`tests/*.mc` accionan el motor directamente (17 casos), y `tests/ir/*.koir.json` lo hacen a
+través del formato de intercambio de IR (28 casos). `tests/c/*.c` y `tests/cpp/*.cpp` llevan
 esos escenarios más las comprobaciones específicas de anotaciones en C y C++ reales (388 casos); el
 runner baja cada uno vía libclang y verifica los diagnósticos producidos — **incluida su línea de
 origen** — frente a los marcadores `//EXPECT CODE` de cada archivo (en la propia línea, o

@@ -6,7 +6,7 @@
 
 **为与 AI agent 一起编写 C/C++ 而设计。** 通过它的 [MCP 服务器](#与-ai-编程-agent-一起使用-mcp)，agent 检查自己刚写的 C/C++，询问某个结果为何出现、修复应是什么样子，并反复进行，直到检查不再报告任何问题。内存安全由此成为 agent 编写循环的一部分，而不是事后的审查；agent 写下的注解留在代码中，作为 koichiro 持续检查的规则。
 
-> 状态：**v0.4.1**，早期开发阶段。接口、注解词汇以及 JSON 输出仍可能变化。
+> 状态：**v0.4.2**，早期开发阶段。接口、注解词汇以及 JSON 输出仍可能变化。
 >
 > 0.3.4 及之前的版本名为 **kenbi**。
 
@@ -923,9 +923,24 @@ koichiro 无法建模的内容会被拒绝而不是被跳过：`UNSTRUCTURED_GOT
 | `src/parse.nim` | 迷你格式解析器（引擎夹具） |
 | `src/koichiro.nim` | CLI：按扩展名分派，打印诊断 |
 
+## 其他语言：IR 交换格式（实验性）
+
+引擎不读取源代码：前端把每个函数下降为 koichiro 的中间表示（IR），引擎分析的是它。C/C++ 前端
+是内置的。其他语言的前端可以放在 koichiro 之外，把函数以 JSON 文件的形式交给 koichiro，
+koichiro 像分析 C 文件一样分析它：
+
+```sh
+koichiro build/parser.koir.json
+```
+
+该格式是实验性的（`schemaVersion` 0），只覆盖所有权：分配、释放、使用、复制、移动、返回、
+分支和循环。koichiro 会拒绝它不能完全理解的描述；前端把无法翻译的结构写成 `unsupported`
+操作，该操作会被报告。详见 [docs/ir_interchange.md](docs/ir_interchange.md)（英文）。
+
 ## 测试
 
-`tests/*.mc` 直接驱动引擎（17 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
+`tests/*.mc` 直接驱动引擎（17 个用例），`tests/ir/*.koir.json` 通过 IR 交换格式驱动引擎
+（28 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
 C 和 C++ 承载这些场景外加注解专属的检查（388 个用例）；运行器通过 libclang 下降每个
 文件，并将产生的诊断 —— **连同其源代码行号** —— 与各文件中的 `//EXPECT CODE` 标记进行
 核对（标记位于该行本身，或写作 `//EXPECT CODE@LINE`）。行号错误，或诊断缺失 / 多余，都会
