@@ -917,6 +917,10 @@ type
                                  ## WITHOUT routing through the funnel is FINALLY_BYPASSED (route
                                  ## it via `goto <funnel>`). Merge completeness (double-free /
                                  ## leak at the convergence) is the inferred analysis as usual.
+    described*: bool             ## the program was read from an interchange description, not
+                                 ## lowered from C/C++: messages name a contract the way the
+                                 ## description does (`frees`), not as a C comment annotation
+                                 ## (`@frees`), and do not suggest C-only remedies
     body*: seq[Stmt]             ## mini-format single body (legacy / engine fixtures)
     funcs*: seq[Func]            ## C/C++: one entry per function (per-function analysis)
     localPtrVars*: HashSet[string] ## USRs of automatic-storage locals whose declared type is a

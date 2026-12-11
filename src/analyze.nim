@@ -370,6 +370,11 @@ proc dropRepeats(diags: var seq[Diag], mark, caseStart: int) =
         break
     if dup: diags.delete(i) else: inc i
 
+proc contractWord(a: Analyzer, name: string): string =
+  ## How a message names a contract: as the C comment annotation, or — for a program read from
+  ## an interchange description — by the name the description gives it.
+  if a.prog.described: "`" & name & "`" else: "`@" & name & "`"
+
 proc addDiag(a: var Analyzer, line: int, code, msg: string, sev = sevError) =
   if a.silent: return            # a loop-fixpoint dry run — only the final pass emits
   a.diags.add Diag(line: line, code: code, msg: msg, sev: sev)
@@ -895,7 +900,9 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       return
     if o in a.borrowedOrigins:
       a.addDiag(s.line, "BORROW_MOVED",
-        "moves '" & s.a & "' which is only borrowed (a `&` owner parameter / `@borrows`) — the " &
+        "moves '" & s.a & "' which is only borrowed (" &
+        (if a.prog.described: a.contractWord("borrows")
+         else: "a `&` owner parameter / `@borrows`") & ") — the " &
         "caller still owns it, so taking its resource here steals it (the caller releases it too)")
       return
     a.varOrigin[s.keyB] = o
@@ -1141,11 +1148,17 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     # a construct koichiro does not model that CONTAINS an allocation / release: refuse rather than
     # drop it (a free koichiro cannot see can never be caught as a double free / leak later).
     if a.curCovered:
-      a.addDiag(s.line, "UNSUPPORTED_CONSTRUCT",
-        "this " & (if s.a.len > 0: s.a else: "construct") & " contains an allocation or a " &
-        "release that koichiro does not model, so ownership cannot be tracked through it. Move the " &
-        "allocation / release out of it (or mark the line @unsafe if you take responsibility) — " &
-        "silently ignoring it could hide a later double-free or leak.")
+      if a.prog.described:
+        a.addDiag(s.line, "UNSUPPORTED_CONSTRUCT",
+          "the front end could not describe this " & (if s.a.len > 0: s.a else: "construct") &
+          ", so ownership cannot be tracked through it: what it allocates or releases is not " &
+          "known, and ignoring it could hide a later double free or leak.")
+      else:
+        a.addDiag(s.line, "UNSUPPORTED_CONSTRUCT",
+          "this " & (if s.a.len > 0: s.a else: "construct") & " contains an allocation or a " &
+          "release that koichiro does not model, so ownership cannot be tracked through it. Move the " &
+          "allocation / release out of it (or mark the line @unsafe if you take responsibility) — " &
+          "silently ignoring it could hide a later double-free or leak.")
     # What the construct did to the objects held so far is unknown — it may have released any of
     # them — so none of them is asserted about from here (a LEAK claim on memory the construct
     # freed would be false). The refusal above keeps the function RED.
@@ -1609,7 +1622,14 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       if asFreed in cur:
         a.addDiag(s.line, "DOUBLE_FREE", "double free of '" & s.a & "'")
       else:
-        a.addDiag(s.line, "UNCONTRACTED_RELEASE",
+        if a.prog.described:
+          a.addDiag(s.line, "UNCONTRACTED_RELEASE",
+            "'" & s.a & "' is a parameter released here, but nothing is declared about it, so " &
+            "koichiro cannot verify the release is sound (the caller may release it too, or " &
+            "it may be borrowed). Declare it " & a.contractWord("frees") & " if this function " &
+            "takes it over and releases it, or " & a.contractWord("borrows") & " if the " &
+            "caller keeps it (then this release is the defect).")
+        else: a.addDiag(s.line, "UNCONTRACTED_RELEASE",
           "'" & s.a & "' is a pointer parameter freed here, but this function does not " &
           "declare it owns '" & s.a & "' — koichiro cannot verify the release is sound " &
           "(the caller may free it too, or '" & s.a & "' may be borrowed). Declare the " &
@@ -1624,7 +1644,8 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
           "frees arena-managed '" & s.a & "' individually — its arena owns it (free the arena)")
       else:
         a.addDiag(s.line, "BORROW_FREED",
-          "frees '" & s.a & "' which is only borrowed (`@borrows`); the owner frees it")
+          "frees '" & s.a & "' which is only borrowed (" & a.contractWord("borrows") &
+          "); the owner frees it")
       return
     # annotation consistency: the deallocator used (s.b) must match the one the
     # resource declares (checked, not trusted). Empty either side => no claim.
@@ -1714,8 +1735,10 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
           "cannot be handed to a `@moves` sink (which would release it)")
       else:
         a.addDiag(s.line, "BORROW_MOVED",
-          "moves '" & s.a & "' which is only borrowed (`@borrows`) — the owner still holds it, " &
-          "so handing ownership to a `@moves` sink risks a double free (the owner frees it too)")
+          "moves '" & s.a & "' which is only borrowed (" & a.contractWord("borrows") &
+          ") — the owner still holds it, " &
+          "so handing ownership to a " & a.contractWord("moves") &
+          " sink risks a double free (the owner frees it too)")
       return
     elif asMaybeFreed in st.getOrDefault(o):
       # an uncontracted callee whose visible body frees this pointer ran earlier — moving it to a
@@ -1837,7 +1860,8 @@ proc scanLeaks(a: var Analyzer, st: StateMap) =
       elif o in a.contractOrigins:
         a.leakedOrigins.incl o
         a.addDiag(a.originDecl[o], "CONTRACT_NOT_HONORED",
-          "'" & a.originDisp.getOrDefault(o, "?") & "' is declared `@frees` but is not freed")
+          "'" & a.originDisp.getOrDefault(o, "?") & "' is declared " & a.contractWord("frees") &
+          " but is not freed")
       elif a.hasFinally and not a.passedFinally:
         # opt-in single-funnel discipline: this path exits still owning the resource WITHOUT
         # routing through the declared `@goto_finally` cleanup — a bypass, not a bare leak.

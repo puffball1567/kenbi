@@ -22,6 +22,9 @@ and the JSON output may change in any minor version.
 - `tests/run_tests_ir_roundtrip.nim` writes each C/C++ test out as an interchange description,
   reads it back and compares the findings: 53 of the 388 tests are expressible in
   `schemaVersion` 0 and round-trip; the writer refuses the others with the reason.
+- Findings about a program read from an interchange description name a contract the way the
+  description does (`frees`, `borrows`) rather than as a C comment annotation, and do not
+  suggest C-only remedies. Findings about C/C++ are unchanged.
 
 ## [0.4.1] - 2026-12-10
 
