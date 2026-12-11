@@ -287,6 +287,8 @@ proc totalCoverage(results: seq[FileResult]): CoverageStats =
     if r.ok and r.unit.funcs.len > 0: units.add r.unit
   if units.len > 0: result = projectCoverage(units)
 
+var boundaryMatched, boundaryUnmatched: int   ## imports compared with a definition / without one
+
 proc pct(n, d: int): string =
   (if d > 0: $int(n.float / d.float * 100 + 0.5) else: "0") & "%"
 
@@ -344,6 +346,10 @@ proc renderText(results: seq[FileResult], base: BaselineStats) =
           note = "unverified: " & p.unverified.join(", ") & " (not on the compile line)"
         elif p.requires.len == 0: note = "no build conditions declared"
         echo "      ", p.name, ver, " — ", note, "  [version declared, not verified]"
+    if boundaryMatched + boundaryUnmatched > 0:
+      echo "  boundaries stated separately: ", boundaryMatched + boundaryUnmatched, "  (",
+           boundaryMatched, " compared with the definition, ", boundaryUnmatched,
+           " with no definition analysed)"
     if c.unsafeVouches.len > 0:
       # the strongest trust residue: an assertion koichiro could not check. Named, so that
       # "verified" can never quietly include something only an annotation vouches for.
@@ -486,6 +492,7 @@ proc renderJson(results: seq[FileResult], base: BaselineStats) =
     "trustedFrontier": frontierJson,
     "contractPackages": pkgJson,
     "unsafeVouches": vouchJson,
+    "boundaries": {"compared": boundaryMatched, "noDefinitionAnalysed": boundaryUnmatched},
     "flows": flowsJson}
   var scopeJson = newJArray()
   for r in results:
@@ -821,6 +828,20 @@ proc main() =
   var results: seq[FileResult]
   for f in files:
     results.add analyzeOne(f, dbOverride, extra)
+
+  # Files that state their side of a call separately (interchange descriptions) are compared
+  # with the definitions the other files of this run have.
+  block:
+    var units: seq[ProjectUnit]
+    var owner: seq[int]
+    for i, r in results:
+      if r.ok:
+        units.add r.unit
+        owner.add i
+    let boundary = boundaryFindings(units)
+    for (ui, d) in boundary.diags: results[owner[ui]].diags.add d
+    boundaryMatched = boundary.matched
+    boundaryUnmatched = boundary.unmatched
 
   # Publishing the contract set is not a check: it reports what was declared and what this run
   # established about it, and says nothing about whether the code is clean. So it prints the

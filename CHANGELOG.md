@@ -8,6 +8,16 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+### Added
+
+- **Boundaries between languages.** An interchange description states what it takes each
+  function defined elsewhere to do with its arguments and its result (`imports`). Analysed
+  together with the file that defines the function, the two views are compared, and a
+  disagreement is `BOUNDARY_CONTRACT_MISMATCH`: the caller gives an object up that the function
+  only borrows, keeps one the function releases, or the two disagree about who owns the
+  result. The summary counts the imports that were compared and those no analysed file
+  defines.
+
 ### Changed
 
 - The list of `@unsafe` vouches names the finding each one suppressed: `f (line 6):

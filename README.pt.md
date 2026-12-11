@@ -1045,7 +1045,7 @@ que é reportada. Veja [docs/ir_interchange.md](docs/ir_interchange.md) (em ingl
 ## Testes
 
 `tests/*.mc` acionam o motor diretamente (17 casos), e `tests/ir/*.koir.json` o fazem pelo
-formato de intercâmbio de IR (28 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
+formato de intercâmbio de IR (32 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
 esses cenários mais as verificações específicas de anotações em C e C++ reais (388 casos); o
 runner rebaixa cada um via libclang e verifica os diagnósticos produzidos — **incluindo a sua
 linha de origem** — contra os marcadores `//EXPECT CODE` em cada arquivo (na própria linha, ou
