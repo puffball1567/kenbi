@@ -193,6 +193,7 @@ proc parseIr*(text, path: string): Program =
   if "language" in root: discard str(root, "language", top)
   let source = (if "file" in root: str(root, "file", top) else: path)
 
+  result.described = true
   result.resources = initTable[string, Resource]()
   for i, r in list(root, "resources", top):
     let w = "resources[" & $i & "]"
