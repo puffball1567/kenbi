@@ -350,7 +350,7 @@ proc renderText(results: seq[FileResult], base: BaselineStats) =
       echo "  @unsafe vouches           : ", c.unsafeVouches.len,
            "  ← asserted, not verified"
       for v in c.unsafeVouches:
-        echo "      ", v.fn, " (line ", v.line, ")"
+        echo "      ", v.fn, " (line ", v.line, "): ", v.code
     var incomplete: seq[FlowInfo]
     for fl in c.flows:
       if not fl.verified: incomplete.add fl
@@ -468,7 +468,7 @@ proc renderJson(results: seq[FileResult], base: BaselineStats) =
                    "line": p.line, "requires": req, "mismatched": mm, "unverified": uv,
                    "appliesToThisBuild": (p.mismatched.len == 0 and p.unverified.len == 0)}
   var vouchJson = newJArray()
-  for v in c.unsafeVouches: vouchJson.add %*{"function": v.fn, "line": v.line}
+  for v in c.unsafeVouches: vouchJson.add %*{"function": v.fn, "line": v.line, "code": v.code}
   var flowsJson = newJArray()
   for fl in c.flows:
     var bl = newJArray()

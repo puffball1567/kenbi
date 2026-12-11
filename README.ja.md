@@ -403,7 +403,7 @@ findings は通常の `koichiro` 実行で確認してください。
 | `GREEN (contracted)` | 境界が宣言されている —— 依拠するコントラクトを *前提とすれば* 安全 |
 | `verified` | コントラクト付き依存閉包の全体もカバーされている: 信頼に委ねたものがない |
 | `trusted frontier` | GREEN が現在依拠している、カバーされていない callee —— これらをカバーすれば閉じる |
-| `@unsafe vouches` | koichiro が検査できなかった内容を作者が表明した箇所 |
+| `@unsafe vouches` | koichiro が検査できなかった内容を作者が表明した箇所。それぞれ、抑制した指摘のコード付き |
 
 `verified` は `GREEN` の真部分集合です。カバーされていない callee にコントラクトを宣言すると、関数は
 RED から GREEN に移り、その callee は trusted frontier に載ります。実際に finding を抑制している

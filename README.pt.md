@@ -408,7 +408,7 @@ Uma anotação não é uma prova, e o resultado de cobertura diz isso:
 | `GREEN (contracted)` | as fronteiras estão declaradas — seguro *dados* os contratos em que se apoia |
 | `verified` | todo o seu fecho de dependências com contrato também está coberto: nada aceito por confiança |
 | `trusted frontier` | os chamados não cobertos em que um GREEN se apoia atualmente — cubra-os para fechá-lo |
-| `@unsafe vouches` | os locais onde o autor afirmou o que o koichiro não pôde verificar |
+| `@unsafe vouches` | os locais onde o autor afirmou o que o koichiro não pôde verificar, cada um com o código do achado que suprimiu |
 
 `verified` é um subconjunto estrito de `GREEN`. Declarar um contrato em um chamado não coberto
 move uma função de RED para GREEN e coloca esse chamado na fronteira de confiança; um `@unsafe`

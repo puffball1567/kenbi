@@ -427,7 +427,7 @@ An annotation is not a proof, and the coverage result says so:
 | `GREEN (contracted)` | the boundaries are declared — safe *given* the contracts it rests on |
 | `verified` | its whole contracted-dependency closure is covered too: nothing taken on trust |
 | `trusted frontier` | the uncovered callees a GREEN currently rests on — cover these to close it |
-| `@unsafe vouches` | the sites where the author asserted what koichiro could not check |
+| `@unsafe vouches` | the sites where the author asserted what koichiro could not check, each with the code of the finding it suppressed |
 
 `verified` is a strict subset of `GREEN`. Declaring a contract on an uncovered callee moves a
 function from RED to GREEN and puts that callee on the trusted frontier; an `@unsafe` that

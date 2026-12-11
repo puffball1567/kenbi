@@ -8,6 +8,12 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+### Changed
+
+- The list of `@unsafe` vouches names the finding each one suppressed: `f (line 6):
+  UNCONTRACTED_ESCAPE` in the text summary, and a `code` member in each entry of
+  `unsafeVouches` in the JSON output. The MCP server's summary shows it too.
+
 ## [0.4.2] - 2026-12-11
 
 ### Added
