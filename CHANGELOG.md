@@ -24,6 +24,13 @@ and the JSON output may change in any minor version.
   UNCONTRACTED_ESCAPE` in the text summary, and a `code` member in each entry of
   `unsafeVouches` in the JSON output. The MCP server's summary shows it too.
 
+### Fixed
+
+- A use written in the left operand of an overloaded operator, or in the object of a member
+  call, was not seen: `std::cout << *a << "\n"` after `a` was moved from reported nothing,
+  because the outer `<<` has `std::cout << *a` as its left operand and calls there were not
+  examined. They are examined now, so the use is `USE_AFTER_MOVE`. (#37)
+
 ## [0.4.2] - 2026-12-11
 
 ### Added
