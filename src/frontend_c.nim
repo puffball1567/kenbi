@@ -7179,6 +7179,11 @@ proc fnVisitor(c, parent: CXCursor, client: CXClientData): CXChildVisitResult {.
                   isStatic: clang_Cursor_getStorageClass(c) == scStatic,
                   copyGaps: ctx.copyGaps.getOrDefault(usr(c), @[]),
                   selfAssignCls: ctx.selfAssign.getOrDefault(usr(c), ""))
+    # what the function declares about its result, for comparison across files
+    for rkey in [spelling(c), qualName(c)]:
+      if rkey.len > 0 and ctx.returnContracts.hasKey(rkey) and
+         ctx.returnContracts[rkey].kind == rcOwned:
+        fn.ownsReturn = true
     # the key this function's contracts live under: `Class::method` for a member function
     let fnKey = (let q = qualName(c); if q.len > 0 and (ctx.bodyContracts.hasKey(q) or ctx.ownsOut.hasKey(q) or
                  ctx.countedBy.hasKey(q) or ctx.invariants.hasKey(q) or ctx.guardedBy.hasKey(q)): q else: spelling(c))
@@ -7326,6 +7331,8 @@ proc fnVisitor(c, parent: CXCursor, client: CXClientData): CXChildVisitResult {.
       seeded.incl key
       fn.body.add emit(instr, startLine(c), a = disp, aKey = key)
       if instr == ikObligation: fn.freesParams.add (key, disp)
+      if accessor.len == 0 and instr in {ikObligation, ikBorrow}:
+        fn.paramContracts.add (idx, (if instr == ikObligation: "frees" else: "borrows"))
     # Every OTHER pointer parameter enters as an undeclared incoming pointer. Using /
     # passing it stays inert (we don't claim ownership, so a pure reader/forwarder is
     # NOT memory-relevant); only RELEASING it is UNCONTRACTED_RELEASE (intake-side

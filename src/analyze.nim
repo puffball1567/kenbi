@@ -106,6 +106,7 @@ type
     ## GREEN that rests on nothing unverified) can span the project instead of stopping at
     ## every file boundary.
     funcs*: seq[Func]
+    imports*: seq[ImportDecl]  ## functions defined elsewhere, as this file takes them to be
     status*: Table[string, tuple[adopted, green, vouched: bool]]
     flows*: seq[FlowInfo]   ## this file's entry-point flows, re-resolved by projectCoverage
     unsafeVouches*: seq[tuple[fn: string, line: int, code: string]]   ## its `@unsafe` trust residue
@@ -4566,6 +4567,7 @@ proc analyzeFull*(prog: Program): tuple[diags: seq[Diag], cov: CoverageStats, un
     cov.blocks = prog.coveredBlocks.len
     unit.flows = cov.flows
     unit.unsafeVouches = cov.unsafeVouches
+    unit.imports = prog.imports
     unit.blocks = cov.blocks
     unit.contractPackages = prog.contractPackages
   else:
@@ -4616,6 +4618,63 @@ proc analyzeFull*(prog: Program): tuple[diags: seq[Diag], cov: CoverageStats, un
 proc analyze*(prog: Program): seq[Diag] =
   ## Diags-only view (the test harness + callers that don't need coverage).
   analyzeFull(prog).diags
+
+proc boundaryFindings*(units: seq[ProjectUnit]):
+    tuple[diags: seq[tuple[unit: int, diag: Diag]], matched, unmatched: int] =
+  ## BOUNDARIES between files that state their side separately. Each import — a function one
+  ## file takes to be defined elsewhere, with the contract its calls were lowered under — is
+  ## compared with the definition another analysed file has of that name. A disagreement means
+  ## the two sides were checked against different contracts: each can be clean on its own
+  ## while the pair releases an object twice, or never.
+  ##
+  ## `matched` counts the imports a definition was found for, `unmatched` those nothing
+  ## analysed defines (they stay on the trusted frontier).
+  var defs = initTable[string, Func]()
+  for u in units:
+    for fn in u.funcs:
+      if not fn.isStatic and fn.name.len > 0 and fn.name notin defs: defs[fn.name] = fn
+  proc held(params: seq[tuple[index: int, contract: string]], index: int): string =
+    for (i, c) in params:
+      if i == index: return c
+    "borrows"                    # nothing declared: the caller keeps what it passes
+  for ui, u in units:
+    for imp in u.imports:
+      if imp.name notin defs:
+        inc result.unmatched
+        continue
+      inc result.matched
+      let def = defs[imp.name]
+      var indexes: seq[int]
+      for (i, _) in imp.params:
+        if i notin indexes: indexes.add i
+      for (i, _) in def.paramContracts:
+        if i notin indexes: indexes.add i
+      for i in indexes:
+        let here = held(imp.params, i)
+        let there = held(def.paramContracts, i)
+        if here == there: continue
+        let consequence =
+          if here == "frees": "the caller gives the object up and the function does not " &
+                              "release it: it is never released"
+          else: "the caller keeps the object and the function releases it: it is released " &
+                "twice, or used after the release"
+        result.diags.add (ui, Diag(line: imp.line, code: "BOUNDARY_CONTRACT_MISMATCH",
+          sev: sevError,
+          msg: "'" & imp.name & "' is taken here to hold argument " & $(i + 1) & " as `" &
+               here & "`, but its definition (" & def.file & ":" & $def.line &
+               ") declares `" & there & "` — " & consequence))
+      if imp.ownsReturn != def.ownsReturn:
+        let consequence =
+          if imp.ownsReturn: "the caller releases a result the function still owns: it is " &
+                             "released twice"
+          else: "the function hands its result over and the caller does not take it: it " &
+                "is never released"
+        result.diags.add (ui, Diag(line: imp.line, code: "BOUNDARY_CONTRACT_MISMATCH",
+          sev: sevError,
+          msg: "'" & imp.name & "' is taken here to " &
+               (if imp.ownsReturn: "hand its result over" else: "keep its result") &
+               ", but its definition (" & def.file & ":" & $def.line & ") " &
+               (if def.ownsReturn: "hands it over" else: "keeps it") & " — " & consequence))
 
 proc projectCoverage*(units: seq[ProjectUnit]): CoverageStats =
   ## PROJECT coverage over several analysed translation units. Each file's verdicts are its
