@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 0,
+  "language": "example",
+  "file": "example/src.ex",
+  "resources": [
+    {
+      "name": "demo::heap",
+      "alloc": [
+        "alloc"
+      ],
+      "free": [
+        "dealloc"
+      ],
+      "owner": "p",
+      "size": "n",
+      "line": 1
+    }
+  ],
+  "functions": [
+    {
+      "name": "f",
+      "line": 3,
+      "params": [
+        {
+          "var": "p",
+          "contract": "none"
+        }
+      ],
+      "body": [
+        {
+          "op": "use",
+          "line": 4,
+          "var": "p"
+        },
+        {
+          "op": "free",
+          "line": 5,
+          "var": "p",
+          "by": "dealloc"
+        }
+      ]
+    }
+  ]
+}

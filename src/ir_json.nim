@@ -123,6 +123,10 @@ proc statement(sc: Scope, prog: Program, n: JsonNode, where: string): Stmt =
     members(n, w, ["op", "line", "var"], [])
     let v = sc.variable(n, "var", w)
     result = instr(ikUse, num(n, "line", w), v.disp, v.key)
+  of "deref":
+    members(n, w, ["op", "line", "var"], [])
+    let v = sc.variable(n, "var", w)
+    result = instr(ikDeref, num(n, "line", w), v.disp, v.key)
   of "free":
     members(n, w, ["op", "line", "var"], ["by"])
     let v = sc.variable(n, "var", w)
@@ -162,6 +166,7 @@ proc statement(sc: Scope, prog: Program, n: JsonNode, where: string): Stmt =
     result = Stmt(line: num(n, "line", w), kind: stLoop)
     result.loopBody = sc.body(prog, list(n, "body", w), w & ".body")
     result.doWhile = flag(n, "atLeastOnce", w)
+    result.headerAt = result.loopBody.len     # no statements of the loop's own after the body
   else:
     fail(where, "unknown operation '" & op & "'")
 
@@ -191,7 +196,7 @@ proc parseIr*(text, path: string): Program =
   result.resources = initTable[string, Resource]()
   for i, r in list(root, "resources", top):
     let w = "resources[" & $i & "]"
-    members(r, w, ["name", "free"], ["alloc", "line"])
+    members(r, w, ["name", "free"], ["alloc", "line", "owner", "size"])
     var res = Resource(name: str(r, "name", w))
     if res.name in result.resources: fail(w, "resource '" & res.name & "' is declared twice")
     res.freeIds = names(r, "free", w)
@@ -199,6 +204,8 @@ proc parseIr*(text, path: string): Program =
     res.freeId = res.freeIds[0]
     res.allocIds = names(r, "alloc", w)
     if "line" in r: res.declLine = num(r, "line", w)
+    if "owner" in r: res.ownerId = str(r, "owner", w)
+    if "size" in r: res.sizeId = str(r, "size", w)
     result.resources[res.name] = res
 
   if flag(root, "adopted", top):
@@ -224,8 +231,10 @@ proc parseIr*(text, path: string): Program =
         fn.freesParams.add (v.key, v.disp)
       of "borrows":
         fn.body.add instr(ikBorrow, fn.line, v.disp, v.key)
+      of "none":
+        fn.body.add instr(ikIncomingPtr, fn.line, v.disp, v.key)
       else:
-        fail(wp, "'contract' must be \"frees\" or \"borrows\"")
+        fail(wp, "'contract' must be \"frees\", \"borrows\" or \"none\"")
     fn.ownsReturn = flag(f, "ownsReturn", w)
     for j, c in list(f, "calls", w):
       let wc = w & ": calls[" & $j & "]"
@@ -250,3 +259,143 @@ proc irSourceFile*(prog: Program, path: string): string =
   for fn in prog.funcs:
     if fn.file.len > 0: return fn.file
   path
+
+# --- writing -------------------------------------------------------------------------------
+#
+# The reverse direction: the description of a program the C/C++ front end lowered. It exists to
+# check the format against the engine — a program written out and read back has to draw the same
+# findings — and it refuses, rather than approximates, whatever version 0 cannot say.
+
+proc cannot(what: string) {.noreturn.} =
+  raise newException(IrFormatError, "not expressible in schemaVersion " & $irSchemaVersion &
+                                    ": " & what)
+
+proc varNode(disp, key: string): JsonNode =
+  if disp.len == 0: cannot("an operand without a name")
+  if key.len == 0 or key == disp: %disp else: %*{"name": disp, "id": key}
+
+proc plain(s: Stmt, needB = false) =
+  ## The instruction carries nothing beyond the operands the format has a place for.
+  if s.cKey.len > 0 or s.off != 0 or s.off2 != 0 or s.off3 != 0:
+    cannot($s.ik & " with an offset or a third operand (line " & $s.line & ")")
+  if not needB and s.bKey.len > 0:
+    cannot($s.ik & " with a second operand (line " & $s.line & ")")
+
+proc stmtsNode(prog: Program, stmts: seq[Stmt]): JsonNode =
+  result = newJArray()
+  for s in stmts:
+    case s.kind
+    of stInstr:
+      case s.ik
+      of ikAlloc:
+        plain(s)
+        if s.b notin prog.resources:
+          cannot("an allocation of no declared resource (line " & $s.line & ")")
+        result.add %*{"op": "alloc", "line": s.line, "var": varNode(s.a, s.aKey), "resource": s.b}
+      of ikCopy:
+        plain(s, needB = true)
+        result.add %*{"op": "copy", "line": s.line, "dst": varNode(s.a, s.aKey),
+                      "src": varNode(s.b, s.bKey)}
+      of ikUse, ikDeref, ikMove:
+        plain(s)
+        if s.b.len > 0: cannot($s.ik & " with a second operand (line " & $s.line & ")")
+        let op = (if s.ik == ikUse: "use" elif s.ik == ikDeref: "deref" else: "move")
+        result.add %*{"op": op, "line": s.line, "var": varNode(s.a, s.aKey)}
+      of ikFree:
+        plain(s)
+        var n = %*{"op": "free", "line": s.line, "var": varNode(s.a, s.aKey)}
+        if s.b.len > 0: n["by"] = %s.b
+        result.add n
+      of ikReturn:
+        plain(s)
+        if s.b.len > 0: cannot("ikReturn with a second operand (line " & $s.line & ")")
+        var n = %*{"op": "return", "line": s.line}
+        if s.a.len > 0 or s.aKey.len > 0: n["var"] = varNode(s.a, s.aKey)
+        result.add n
+      of ikUnsupportedConstruct:
+        plain(s)
+        result.add %*{"op": "unsupported", "line": s.line,
+                      "what": (if s.a.len > 0: s.a else: "construct")}
+      else: cannot($s.ik & " (line " & $s.line & ")")
+    of stIf:
+      if s.landingId != 0 or s.nonNullThen.len > 0 or s.nonNullElse.len > 0 or
+         s.tagFacts.len > 0 or s.condBounds.len > 0 or s.predKey.len > 0 or
+         s.condLockKey.len > 0 or s.condPtrL.len > 0 or s.condPtrR.len > 0:
+        cannot("a condition that carries more than a null test (line " & $s.line & ")")
+      var n = %*{"op": "if", "line": s.line}
+      if s.thenBody.len > 0: n["then"] = stmtsNode(prog, s.thenBody)
+      if s.elseBody.len > 0: n["else"] = stmtsNode(prog, s.elseBody)
+      if s.condKey.len > 0:
+        n["nullTest"] = %*{"var": varNode(s.condDisp, s.condKey),
+                           "nonNullIn": (if s.condThenNonNull: "then" else: "else")}
+      result.add n
+    of stLoop:
+      if s.contExits or s.noBackEdge or s.headerAt != s.loopBody.len:
+        cannot("a loop with statements of its own after the body (line " & $s.line & ")")
+      var n = %*{"op": "loop", "line": s.line, "body": stmtsNode(prog, s.loopBody)}
+      if s.doWhile: n["atLeastOnce"] = %true
+      result.add n
+    of stSwitch: cannot("switch (line " & $s.line & ")")
+    of stLabel: cannot("a label (line " & $s.line & ")")
+    of stTry: cannot("try (line " & $s.line & ")")
+
+proc unset[T](v: T): bool =
+  ## The field holds nothing: the value a freshly made object has.
+  v == default(T)
+
+proc emitIr*(prog: Program, source: string): JsonNode =
+  ## The interchange description of `prog`. Raises `IrFormatError` when the program holds
+  ## anything version 0 has no place for.
+  for field, v in fieldPairs(prog):
+    when field in ["resources", "funcs", "allCovered", "coveredFuncs", "hasKoichiroMarker"]:
+      discard                                   # written below
+    elif field in ["effects", "effectMarkers", "contracts", "localPtrVars"]:
+      discard                                   # records the ownership analysis does not read
+    else:
+      if not unset(v): cannot("the program's '" & field & "'")
+  result = %*{"schemaVersion": irSchemaVersion, "file": source}
+  if prog.allCovered: result["adopted"] = %true
+  var resources = newJArray()
+  for name, r in prog.resources:
+    if r.linkId.len > 0 or r.reallocIds.len > 0 or r.nullingFreeIds.len > 0:
+      cannot("resource '" & name & "' with a link, realloc or nulling release")
+    var n = %*{"name": name, "free": (if r.freeIds.len > 0: r.freeIds else: @[r.freeId])}
+    if r.allocIds.len > 0: n["alloc"] = %r.allocIds
+    if r.declLine != 0: n["line"] = %r.declLine
+    if r.ownerId.len > 0: n["owner"] = %r.ownerId
+    if r.sizeId.len > 0: n["size"] = %r.sizeId
+    resources.add n
+  if resources.len > 0: result["resources"] = resources
+  var functions = newJArray()
+  for fn in prog.funcs:
+    for field, v in fieldPairs(fn):
+      when field in ["name", "file", "line", "body", "freesParams", "ownsReturn", "calls",
+                     "isStatic", "countEnd"]:
+        discard
+      else:
+        if not unset(v): cannot("function '" & fn.name & "' with '" & field & "'")
+    var f = %*{"name": fn.name, "line": fn.line}
+    # the contracts of the parameters are the instructions the body opens with
+    var params = newJArray()
+    var first = 0
+    while first < fn.body.len and fn.body[first].kind == stInstr and
+          fn.body[first].ik in {ikObligation, ikBorrow, ikIncomingPtr}:
+      let s = fn.body[first]
+      plain(s)
+      params.add %*{"var": varNode(s.a, s.aKey),
+                    "contract": (if s.ik == ikObligation: "frees"
+                                 elif s.ik == ikBorrow: "borrows" else: "none")}
+      inc first
+    if params.len > 0: f["params"] = params
+    if fn.ownsReturn: f["ownsReturn"] = %true
+    if fn.name in prog.coveredFuncs: f["adopted"] = %true
+    var calls = newJArray()
+    for c in fn.calls:
+      if c.kind == ckUncontracted:
+        cannot("function '" & fn.name & "' with a call nothing is declared about")
+      calls.add %*{"callee": c.callee, "line": c.line,
+                   "kind": (if c.kind == ckKnown: "known" else: "contracted")}
+    if calls.len > 0: f["calls"] = calls
+    f["body"] = stmtsNode(prog, fn.body[first .. ^1])
+    functions.add f
+  result["functions"] = functions

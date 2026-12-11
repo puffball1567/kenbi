@@ -1040,7 +1040,7 @@ operation, which is reported. See [docs/ir_interchange.md](docs/ir_interchange.m
 ## Tests
 
 `tests/*.mc` drive the engine directly (17 cases), and `tests/ir/*.koir.json` do so through
-the IR interchange format (24 cases). `tests/c/*.c` and `tests/cpp/*.cpp` carry
+the IR interchange format (27 cases). `tests/c/*.c` and `tests/cpp/*.cpp` carry
 those scenarios plus the annotation-specific checks in real C and C++ (388 cases); the runner
 lowers each through libclang and asserts the produced diagnostics — **including their source
 line** — against the `//EXPECT CODE` markers in each file (on the line itself, or
