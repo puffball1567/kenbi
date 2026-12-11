@@ -17,6 +17,11 @@ and the JSON output may change in any minor version.
   A description koichiro does not fully understand is refused, and a construct the front end
   could not translate is written as an `unsupported` operation and reported. See
   `docs/ir_interchange.md`.
+- IR interchange format: `deref`, parameters with the contract `"none"` (nothing declared:
+  releasing one is `UNCONTRACTED_RELEASE`), and the `owner` / `size` names of a resource.
+- `tests/run_tests_ir_roundtrip.nim` writes each C/C++ test out as an interchange description,
+  reads it back and compares the findings: 53 of the 388 tests are expressible in
+  `schemaVersion` 0 and round-trip; the writer refuses the others with the reason.
 
 ## [0.4.1] - 2026-12-10
 

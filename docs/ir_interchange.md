@@ -84,6 +84,7 @@ A resource is a kind of thing that is allocated and has to be released, as decla
 | `free` | required | the names of the operations that release it, at least one. The first is the one messages name |
 | `alloc` | optional | the names of the operations that produce it |
 | `line` | optional | where it is declared |
+| `owner`, `size` | optional | the names the declaration gives for the owning variable and the size, as in `@mem … { owner: p, size: n }`. Recorded, not analysed |
 
 ## Functions
 
@@ -103,8 +104,10 @@ A parameter's `contract` is one of:
   `CONTRACT_NOT_HONORED`.
 - `"borrows"` — the function may use it and must not release it (`@borrows`). Releasing it is
   `BORROW_FREED`.
+- `"none"` — a parameter that refers to a resource and about which nothing is declared. The
+  function may use it, and it is never a leak there; releasing it is `UNCONTRACTED_RELEASE`.
 
-A parameter without a contract is not listed.
+A parameter that cannot refer to a resource is not listed.
 
 ### Variables
 
@@ -124,7 +127,8 @@ Each statement is an object with an `op` and a `line`.
 |---|---|---|
 | `alloc` | `var`, `resource` | `var` now holds a new `resource` |
 | `copy` | `dst`, `src` | `dst` now names what `src` names |
-| `use` | `var` | what `var` names is read or written |
+| `use` | `var` | the value of `var` is used: passed on, compared, stored |
+| `deref` | `var` | what `var` names is read or written through it |
 | `free` | `var`, optional `by` | what `var` names is released; `by` is the releasing operation |
 | `move` | `var` | what `var` names is handed over, and `var` is dead afterwards |
 | `return` | optional `var` | the function returns here, handing back what `var` names if given |
@@ -172,6 +176,14 @@ As for C: with no `adopted` member anywhere, the file is checked throughout as a
 check and counts as not adopted in the coverage figures. `"adopted": true` at the top level
 adopts every function; on a function it adopts that function, and the other functions of the
 file are then outside the discipline.
+
+## Checking the format against the engine
+
+`tests/run_tests_ir_roundtrip.nim` lowers each C/C++ test with the built-in front end, writes
+the result out as an interchange description, reads it back and analyses both. A test that
+version 0 can express has to draw the same findings both ways; a test it cannot express is
+refused by the writer with the reason, and counted. Of the 388 C/C++ tests, 53 are expressible
+and round-trip, and 335 use something version 0 does not have.
 
 ## What version 0 does not have
 

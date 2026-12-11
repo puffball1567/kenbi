@@ -1064,7 +1064,7 @@ comme une opération `unsupported`, qui est signalée. Voir
 ## Tests
 
 `tests/*.mc` pilotent directement le moteur (17 cas), et `tests/ir/*.koir.json` le font via le
-format d'échange d'IR (24 cas). `tests/c/*.c` et `tests/cpp/*.cpp` portent
+format d'échange d'IR (27 cas). `tests/c/*.c` et `tests/cpp/*.cpp` portent
 ces scénarios plus les contrôles spécifiques aux annotations en C et C++ réels (388 cas) ; le
 lanceur abaisse chacun via libclang et vérifie les diagnostics produits — **y compris leur ligne
 source** — par rapport aux marqueurs `//EXPECT CODE` de chaque fichier (sur la ligne elle-même,
