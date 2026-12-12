@@ -3625,6 +3625,12 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
   # children: [callee-ref, arg0, arg1, ...] — index args positionally so an
   # `@frees(N)` contract maps to the right argument even past non-pointer args.
   let kids = collectChildren(call)
+  # The first child is the callee for an ordinary call, but it is an OPERAND where the call is
+  # written with an operator or on an object: the left operand of an overloaded operator
+  # (`std::cout << *a << "\n"` — the outer `<<` has `std::cout << *a` there) and the object of a
+  # member call (`make(p).run()`). A call inside it runs before this one and is lowered like any
+  # other; a plain callee reference holds none.
+  if kids.len > 0: ctx.lowerExprCalls(kids[0], outp)
   for ai in 1 ..< kids.len:
     var a = unwrap(kids[ai])
     if ctx.rcSkipsArgument(kids[ai]): continue    # a share of a `@refcounted` object
