@@ -129,6 +129,11 @@ the declared intent and reports where they disagree.
   borrow. \`std::move(x)\` moves it out: using \`x\` afterwards is \`USE_AFTER_MOVE\`. A
   struct whose fields are owners holds them (one owner per field, also through \`this\`
   inside member functions).
+- A standard-library VALUE (\`std::string\`, a container) needs no annotation: once a
+  \`std::move\` names it, reading it before it is assigned again or \`clear()\`ed is
+  \`USE_AFTER_MOVE\` — a moved-from value is valid but unspecified, so nothing can be expected
+  of the read. Moving it twice is \`DOUBLE_MOVE\`; moving one received by \`&\` is
+  \`BORROW_MOVED\`. To fix: assign it a new value first, or read the value it was moved into.
 - The class's COPY semantics are checked with it (the rule of three). Copying an \`@raii\`
   class that declares no copy constructor / copy assignment operator of its own is
   \`MISSING_COPY_CONTROL\` — the implicit member-wise copy hands both objects the same

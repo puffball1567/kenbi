@@ -18,6 +18,14 @@ and the JSON output may change in any minor version.
   result. The summary counts the imports that were compared and those no analysed file
   defines.
 
+- **Reading a moved-from standard-library value is `USE_AFTER_MOVE`.** A `std::string` or a
+  container that has been moved from is valid but unspecified: reading it breaks no memory,
+  but what it holds is not defined. A value some `std::move` in the function names is
+  followed from there, and reading it — a member call, passing it on, copying it, taking its
+  address, walking it — before it is assigned again or `clear()`ed is reported. Moving it a
+  second time is `DOUBLE_MOVE`, and moving a value received by lvalue reference is
+  `BORROW_MOVED`. A copy is not a move, and a value nothing moves is not followed.
+
 ### Changed
 
 - The list of `@unsafe` vouches names the finding each one suppressed: `f (line 6):
@@ -30,6 +38,8 @@ and the JSON output may change in any minor version.
   call, was not seen: `std::cout << *a << "\n"` after `a` was moved from reported nothing,
   because the outer `<<` has `std::cout << *a` as its left operand and calls there were not
   examined. They are examined now, so the use is `USE_AFTER_MOVE`. (#37)
+- An owner that received its resource back was still treated as moved from: after
+  `b = std::move(a); a = std::move(b);` a use of `a` was reported as `USE_AFTER_MOVE`.
 
 ## [0.4.2] - 2026-12-11
 

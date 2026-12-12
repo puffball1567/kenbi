@@ -525,10 +525,56 @@ proc stdMoveOperand(c: CXCursor): tuple[has: bool, key, disp: string] =
   ## callee whose USR lives in namespace std (`@N@std@`).
   let e = unwrap(c)
   if clang_getCursorKind(e) == ckCallExpr and spelling(e) == "move" and
-     ("@N@std@" in referencedUsr(e)):
+     ("@N@std@" in referencedUsr(e)) and clang_Cursor_getNumArguments(e) == 1:
+    # one argument: the rvalue cast. The three-argument `std::move` is the algorithm that
+    # moves a range, and its first argument is an iterator that stays what it was.
     let mk = collectChildren(e)
     if mk.len >= 2: return ownerRef(mk[1])
   (false, "", "")
+
+const movedValueType = movedValueResource
+  ## The owner class every followed standard-library value is entered under.
+
+const movedValueResets = ["clear", "assign", "operator=", "reset", "emplace"].toHashSet
+  ## Member functions that have no precondition and leave the value in a known state: after one
+  ## of them a moved-from value is a value again.
+
+proc collectMoveCandidates(ctx: var Ctx, c: CXCursor) =
+  ## Every variable or parameter of a standard-library class type that a `std::move` under `c`
+  ## names. The built-in owners (`unique_ptr`, `shared_ptr`) and declared `@raii` classes are
+  ## owners already and stay what they are.
+  let e = unwrap(c)
+  if clang_getCursorKind(e) == ckCallExpr and spelling(e) == "move" and
+     ("@N@std@" in referencedUsr(e)) and clang_Cursor_getNumArguments(e) == 1:
+    let mk = collectChildren(e)
+    if mk.len >= 2 and clang_getCursorKind(unwrap(mk[1])) == ckDeclRefExpr:
+      let d = clang_getCursorReferenced(unwrap(mk[1]))
+      if clang_getCursorKind(d) in {ckVarDecl, ckParmDecl}:
+        let canon = ($clang_getTypeSpelling(clang_getCanonicalType(clang_getCursorType(d)))).replace("const ", "")
+        if canon.startsWith("std::") and not canon.strip(chars = {' ', '&'}).endsWith("*") and
+           raiiBaseName(canon) notin ctx.raiiTypes:
+          ctx.moveCandidates.incl usr(d)
+  for ch in collectChildren(c): ctx.collectMoveCandidates(ch)
+
+proc valueRead(outp: var seq[Stmt], disp, key: string, line: int) =
+  ## One read of a followed value per statement position: an expression reached by two
+  ## lowering routes still reads the value once.
+  for i in countdown(outp.high, 0):
+    if outp[i].kind != stInstr or outp[i].line != line: break
+    if outp[i].ik == ikUse and outp[i].aKey == key: return
+  outp.add emit(ikUse, line, a = disp, aKey = key)
+
+proc valueReadsOutsideCalls(ctx: Ctx, c: CXCursor, outp: var seq[Stmt]) =
+  ## The followed standard-library values an expression names outside any call — `&s`, `c ? s
+  ## : t` — are read there. Calls are left to the call lowering, which reads their operands.
+  let e = unwrap(c)
+  let k = clang_getCursorKind(e)
+  if k == ckCallExpr or k == ckLambdaExpr: return
+  if k == ckDeclRefExpr:
+    if ctx.raiiVars.getOrDefault(referencedUsr(e), "") == movedValueType:
+      outp.valueRead(spelling(e), referencedUsr(e), startLine(e))
+    return
+  for ch in collectChildren(e): ctx.valueReadsOutsideCalls(ch, outp)
 
 proc ownedOperandsIn(ctx: Ctx, c: CXCursor): seq[tuple[key, disp: string]] =
   ## The owner handles an initializer / constructor argument list moves INTO a new owner: a
@@ -2020,6 +2066,7 @@ proc lowerAssign(ctx: var Ctx, targetName, targetKey: string, value: CXCursor,
   ## result, an arbitrary expression) used to emit nothing at all for the target, which
   ## silently left a tracked handle naming a resource it no longer points at. See ikRebind.
   let wasTracked = ctx.tracked.getOrDefault(targetKey, false)
+  ctx.valueReadsOutsideCalls(value, outp)
   let before = outp.len
   ctx.lowerAssignInner(targetName, targetKey, value, line, outp)
   if wasTracked and not outp[before .. ^1].bindsTarget(targetKey):
@@ -3570,7 +3617,11 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
       let mkids = collectChildren(unwrap(mk[0]))
       if mkids.len >= 1:
         let obj = ownerRef(mkids[0])
-        if obj.has and ctx.tracked.getOrDefault(obj.key, false):
+        if obj.has and ctx.raiiVars.getOrDefault(obj.key, "") == movedValueType and
+           spelling(call) in movedValueResets:
+          # `s.clear()` / `s.assign(..)` on a followed value: it holds a known value again
+          outp.add emit(ikRaiiAlloc, line, a = obj.disp, b = movedValueType, aKey = obj.key)
+        elif obj.has and ctx.tracked.getOrDefault(obj.key, false):
           outp.add emit(ikUse, line, a = obj.disp, aKey = obj.key)
   # `up.reset(p)`: the owner TAKES a tracked raw p (its obligation is discharged into the owner,
   # whose destructor releases it) — freeing p afterwards is FREE_AFTER_MOVE. Handled here in
@@ -3630,10 +3681,24 @@ proc lowerCallCore(ctx: var Ctx, call: CXCursor, line: int, outp: var seq[Stmt])
   # (`std::cout << *a << "\n"` — the outer `<<` has `std::cout << *a` there) and the object of a
   # member call (`make(p).run()`). A call inside it runs before this one and is lowered like any
   # other; a plain callee reference holds none.
-  if kids.len > 0: ctx.lowerExprCalls(kids[0], outp)
+  if kids.len > 0:
+    # (a constructor call has no callee child at all — `std::string t = s` is a call whose only
+    # child is `s`.) The object a member function is called on directly is handled above.
+    let first = unwrap(kids[0])
+    let onObject = clang_getCursorKind(first) == ckMemberRefExpr and (block:
+      let inner = collectChildren(first)
+      inner.len >= 1 and clang_getCursorKind(unwrap(inner[0])) == ckDeclRefExpr)
+    if not onObject: ctx.lowerExprCalls(kids[0], outp)
   for ai in 1 ..< kids.len:
     var a = unwrap(kids[ai])
     if ctx.rcSkipsArgument(kids[ai]): continue    # a share of a `@refcounted` object
+    block movedValueArgument:
+      # a followed standard-library value handed to a call is READ by it — by reference or as
+      # a copy; nothing of it passes to the callee unless the argument is `std::move(v)`
+      let r = ownerRef(kids[ai])
+      if r.has and ctx.raiiVars.getOrDefault(r.key, "") == movedValueType:
+        outp.add emit(ikUse, line, a = r.disp, aKey = r.key)
+        continue
     if clang_getCursorKind(a) != ckDeclRefExpr and ctx.lambdaMemOp.len > 0:
       # A closure converted on its way in - to a `std::function` parameter, say. How the
       # conversion is spelled in the AST is the standard library's business; what matters is
@@ -4081,6 +4146,11 @@ proc lowerExprCalls(ctx: var Ctx, c: CXCursor, outp: var seq[Stmt]) =
     return
   if clang_getCursorKind(cu) == ckCallExpr:
     ctx.lowerCall(cu, startLine(cu), outp)
+    return
+  if clang_getCursorKind(cu) == ckDeclRefExpr and
+     ctx.raiiVars.getOrDefault(referencedUsr(cu), "") == movedValueType:
+    # a followed standard-library value named in an expression is read there
+    outp.valueRead(spelling(cu), referencedUsr(cu), startLine(cu))
     return
   for ch in collectChildren(cu):
     ctx.lowerExprCalls(ch, outp)
@@ -5076,6 +5146,7 @@ proc ownerTypeName(ctx: Ctx, c: CXCursor): tuple[name, raw: string] =
   ## form that matched, keeping the reference decorations for the parameter-ownership rule.
   let t = clang_getCursorType(c)
   let spelled = $clang_getTypeSpelling(t)
+  if usr(c) in ctx.moveCandidates: return (movedValueType, spelled)
   let n1 = raiiBaseName(spelled)
   if n1 in ctx.raiiTypes or n1 in ctx.structOwnerFields: return (n1, spelled)
   let canon = $clang_getTypeSpelling(clang_getCanonicalType(t))
@@ -5125,6 +5196,8 @@ proc lowerStmt(ctx: var Ctx, c: CXCursor, outp: var seq[Stmt]) =
         let pn = pointeeRecordName(d)       # so `@list <Type>` reaches its allocations
         if pn.len > 0: ctx.varTypes[usr(d)] = pn
         let kids = collectChildren(d)
+        if kids.len > 0 and clang_getCursorKind(unwrap(kids[^1])) != ckDeclRefExpr:
+          ctx.valueReadsOutsideCalls(kids[^1], outp)
         # `auto v = [..]{ ... }` — the body runs at each `v()`, not here: lower it into
         # lambdaBodies and emit nothing at the definition (see the lambdaCall block).
         if kids.len > 0 and clang_getCursorKind(unwrap(kids[^1])) == ckLambdaExpr:
@@ -6211,6 +6284,8 @@ proc resolveRaiiTypes(ctx: var Ctx) =
   # source is empty — use-after-move), a COPY is a second live handle (not a move), .get() is
   # the borrow seam. The template arguments (a custom deleter) are not the owner's identity.
   ctx.raiiTypes.incl "shared_ptr"
+  # A standard-library value some `std::move` names (see `collectMoveCandidates`).
+  ctx.raiiTypes.incl movedValueType
   for n in ctx.raiiNames: ctx.raiiTypes.incl n      # `@raii(Name)`: declared by name
   var decls: seq[tuple[file: string, line: int, name: string, cur: CXCursor]]
   proc rv(c, p: CXCursor, client: CXClientData): CXChildVisitResult {.cdecl.} =
@@ -7353,6 +7428,7 @@ proc fnVisitor(c, parent: CXCursor, client: CXClientData): CXChildVisitResult {.
     # callee OWNS it, released by its destructor (ikRaiiAlloc: movable, never a leak); lvalue
     # ref (`T& v` / `const T& v`) -> a BORROW, the caller still owns it (ikBorrow: moving it
     # away is BORROW_MOVED). Tracked so std::move / member uses on the parameter are seen.
+    ctx[].collectMoveCandidates(c)
     if ctx.raiiTypes.len > 0:
       for parm in collectChildren(c):
         if clang_getCursorKind(parm) != ckParmDecl: continue
@@ -7366,7 +7442,8 @@ proc fnVisitor(c, parent: CXCursor, client: CXClientData): CXChildVisitResult {.
             ctx.raiiVars[pkey] = tn
             fn.body.add emit(ikRaiiAlloc, startLine(c), a = spelling(parm), b = tn, aKey = pkey)
           else:
-            fn.body.add emit(ikBorrow, startLine(c), a = spelling(parm), aKey = pkey)
+            fn.body.add emit(ikBorrow, startLine(c), a = spelling(parm), aKey = pkey,
+                             b = (if tn == movedValueType: movedValueType else: ""))
         elif tn in ctx.structOwnerFields:
           # a struct parameter holding owner fields: by value / && the callee OWNS every field;
           # by lvalue reference every field is a BORROW (moving one away is BORROW_MOVED).

@@ -224,6 +224,11 @@ type Ctx* = object  ## module-local state during a single parse (all fields publ
                                      ## class template declared just below each is an RAII OWNER
                                      ## type (unique_ptr / kir_owned_scalar) whose instances own a
                                      ## resource their destructor releases at scope exit
+  moveCandidates*: HashSet[string]   ## decl USRs of the standard-library VALUES (`std::string`,
+                                     ## `std::vector`, …) that some `std::move` in their function
+                                     ## names: each is followed as a movable value, so reading it
+                                     ## after the move and before it is given a value again is
+                                     ## USE_AFTER_MOVE. A value nothing moves is not followed
   raiiTypes*: HashSet[string]        ## the bound `@raii` owner class names (bare, no template
                                      ## args / namespace): a local of one of these types is an
                                      ## ikRaiiAlloc origin — movable, never a leak
