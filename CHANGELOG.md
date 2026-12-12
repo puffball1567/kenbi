@@ -8,6 +8,8 @@ and the JSON output may change in any minor version.
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-12
+
 ### Added
 
 - **Boundaries between languages.** An interchange description states what it takes each
@@ -449,7 +451,8 @@ Also: `--project` closure over a `compile_commands.json`, `--emit-contracts`, `k
 which checks ran on which functions, and what a result without findings rests on without
 having checked it.
 
-[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/puffball1567/koichiro/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/puffball1567/koichiro/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/puffball1567/koichiro/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/puffball1567/koichiro/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/puffball1567/koichiro/compare/v0.3.4...v0.4.0
