@@ -1080,6 +1080,6 @@ const bindingInstrs* = {
   ikRaiiMove, ikMaybeFreedResult, ikSetNull, ikReArm, ikOwnsOut}
 
 const movedValueResource* = "std value"
-  ## The resource name a followed standard-library VALUE (`std::string`, a container) is
+  ## The resource name a followed class-type VALUE (`std::string`, a container, a class) is
   ## entered under. A moved-from value of these types is valid but unspecified: reading it
   ## breaks no memory, but nothing can be expected of what it holds.

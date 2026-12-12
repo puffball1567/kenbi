@@ -667,9 +667,13 @@ checks the destructor does. Copying such a class without its own copy operations
 `SELF_ASSIGN_UNSAFE`. Deleting a derived object through a base class without a virtual
 destructor is `DELETE_NONVIRTUAL_BASE`. `std::unique_ptr` / `std::shared_ptr`, `std::move`, `.get()` /
 `.release()` / `.reset()`, lambdas, and exception paths (`LEAK_ON_THROW`, `try` / `catch`,
-`noexcept` / `// @nothrow`) are modelled. A standard-library value (`std::string`, a container) that
-has been moved from is valid but unspecified, so reading it before it is assigned again or
-`clear()`ed is `USE_AFTER_MOVE`. The complete reference is served by the MCP server as
+`noexcept` / `// @nothrow`) are modelled. What a moved-from object of a class holds is not defined by the language, so reading one — a
+`std::string`, a container, a class of the program — before it is assigned again is
+`USE_AFTER_MOVE` (for the standard library's classes `clear()` counts as well). A class that
+defines the state it is left in says so with `// @valid_after_move` (or
+`// @valid_after_move(Name)`), and koichiro checks that against the class's move constructor and
+move assignment: a declaration it cannot establish has no effect, and
+`VALID_AFTER_MOVE_NOT_ESTABLISHED` says why. Plain old data keeps its value and is not followed. The complete reference is served by the MCP server as
 `koichiro://annotations` ([source](mcp/src/annotations.ts)).
 
 ### Non-local jumps (`setjmp` / `longjmp`)
@@ -1043,7 +1047,7 @@ operation, which is reported. See [docs/ir_interchange.md](docs/ir_interchange.m
 
 `tests/*.mc` drive the engine directly (17 cases), and `tests/ir/*.koir.json` do so through
 the IR interchange format (32 cases). `tests/c/*.c` and `tests/cpp/*.cpp` carry
-those scenarios plus the annotation-specific checks in real C and C++ (390 cases); the runner
+those scenarios plus the annotation-specific checks in real C and C++ (391 cases); the runner
 lowers each through libclang and asserts the produced diagnostics — **including their source
 line** — against the `//EXPECT CODE` markers in each file (on the line itself, or
 `//EXPECT CODE@LINE`). A wrong line or a missing/extra
