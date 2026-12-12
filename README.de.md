@@ -680,7 +680,9 @@ Kopieroperationen zu kopieren, ist `MISSING_COPY_CONTROL`, und ein `operator=`, 
 bevor er seine Quelle liest, ist `SELF_ASSIGN_UNSAFE`. Ein abgeleitetes Objekt über eine Basisklasse ohne virtuellen
 Destruktor mit `delete` freizugeben, ist `DELETE_NONVIRTUAL_BASE`. `std::unique_ptr` / `std::shared_ptr`,
 `std::move`, `.get()` / `.release()` / `.reset()`, Lambdas und Exception-Pfade
-(`LEAK_ON_THROW`, `try` / `catch`, `noexcept` / `// @nothrow`) werden modelliert. Die vollständige
+(`LEAK_ON_THROW`, `try` / `catch`, `noexcept` / `// @nothrow`) werden modelliert. Ein Wert der Standardbibliothek (`std::string`, ein Container), aus dem verschoben
+wurde, ist gültig, aber unspezifiziert; ihn zu lesen, bevor er neu zugewiesen oder mit `clear()`
+geleert wurde, ist `USE_AFTER_MOVE`. Die vollständige
 Referenz stellt der MCP-Server als `koichiro://annotations` bereit ([Quelle](mcp/src/annotations.ts)).
 
 ### Nicht-lokale Sprünge (`setjmp` / `longjmp`)
@@ -1084,7 +1086,7 @@ Beschreibung ab, die es nicht vollständig versteht, und das Frontend schreibt, 
 
 `tests/*.mc` treiben die Engine direkt an (17 Fälle), `tests/ir/*.koir.json` über das
 IR-Austauschformat (32 Fälle). `tests/c/*.c` und `tests/cpp/*.cpp` tragen
-diese Szenarien plus die annotationsspezifischen Prüfungen in echtem C und C++ (389 Fälle); der
+diese Szenarien plus die annotationsspezifischen Prüfungen in echtem C und C++ (390 Fälle); der
 Runner überführt jedes über libclang und prüft die erzeugten Diagnosen — **einschließlich ihrer
 Quellzeile** — gegen die `//EXPECT CODE`-Marker in jeder Datei (in der Zeile selbst oder
 `//EXPECT CODE@LINE`). Eine falsche Zeile oder eine fehlende / überzählige

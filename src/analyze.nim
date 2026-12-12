@@ -853,6 +853,7 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
     a.interiorVar[s.keyA] = false
     a.originDecl[o] = s.line
     a.originDisp[o] = s.a
+    if s.b.len > 0: a.originRes[o] = s.b     # what kind of thing is borrowed, when stated
     a.borrowedOrigins.incl o
     st[o] = {asOwned}
   of ikGoto, ikBreak, ikContinue, ikThrow, ikOwnsOut, ikMayLongjmp:
@@ -908,6 +909,8 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
       return
     a.varOrigin[s.keyB] = o
     a.interiorVar[s.keyB] = false
+    a.movedHandles.del s.keyB          # the receiver holds the resource: `x = std::move(y)`
+                                       # after `y = std::move(x)` gives x its own back
     a.movedHandles[s.keyA] = o
   of ikSetNull:
     # `p = NULL` (or a release declared to return NULL): p owns nothing from here and releasing
@@ -1734,6 +1737,10 @@ proc applyInstr(a: var Analyzer, s: Stmt, st: var StateMap, nst: var NullState) 
         a.addDiag(s.line, "BORROW_MOVED",
           "moves arena-managed '" & s.a & "' individually — its arena owns it; region memory " &
           "cannot be handed to a `@moves` sink (which would release it)")
+      elif a.originRes.getOrDefault(o, "") == movedValueResource:
+        a.addDiag(s.line, "BORROW_MOVED",
+          "moves '" & s.a & "', a value received by reference — the caller still holds it " &
+          "and is left with a moved-from value it may go on to read")
       else:
         a.addDiag(s.line, "BORROW_MOVED",
           "moves '" & s.a & "' which is only borrowed (" & a.contractWord("borrows") &

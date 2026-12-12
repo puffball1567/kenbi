@@ -660,7 +660,9 @@ comprueba que el destructor lo haga. Copiar una clase así sin sus propias opera
 `SELF_ASSIGN_UNSAFE`. Eliminar un objeto derivado a través de una clase base sin destructor
 virtual es `DELETE_NONVIRTUAL_BASE`. Se modelan `std::unique_ptr` / `std::shared_ptr`, `std::move`, `.get()` /
 `.release()` / `.reset()`, las lambdas y las vías de excepción (`LEAK_ON_THROW`, `try` / `catch`,
-`noexcept` / `// @nothrow`). La referencia completa la sirve el servidor MCP como
+`noexcept` / `// @nothrow`). Un valor de la biblioteca estándar (`std::string`, un contenedor) del
+que se ha movido es válido pero no especificado, así que leerlo antes de volver a asignarlo o de
+llamar a `clear()` es `USE_AFTER_MOVE`. La referencia completa la sirve el servidor MCP como
 `koichiro://annotations` ([fuente](mcp/src/annotations.ts)).
 
 ### Saltos no locales (`setjmp` / `longjmp`)
@@ -1055,7 +1057,7 @@ inglés).
 
 `tests/*.mc` accionan el motor directamente (17 casos), y `tests/ir/*.koir.json` lo hacen a
 través del formato de intercambio de IR (32 casos). `tests/c/*.c` y `tests/cpp/*.cpp` llevan
-esos escenarios más las comprobaciones específicas de anotaciones en C y C++ reales (389 casos); el
+esos escenarios más las comprobaciones específicas de anotaciones en C y C++ reales (390 casos); el
 runner baja cada uno vía libclang y verifica los diagnósticos producidos — **incluida su línea de
 origen** — frente a los marcadores `//EXPECT CODE` de cada archivo (en la propia línea, o
 `//EXPECT CODE@LINE`). Una línea incorrecta o un diagnóstico faltante / sobrante hace fallar la
