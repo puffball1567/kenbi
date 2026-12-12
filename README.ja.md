@@ -632,8 +632,13 @@ void buf_release(Buf *b);       /* 1 つ返す。0 になれば解放 */
 派生クラスのオブジェクトを、仮想デストラクタを持たない基底クラス経由で `delete` すると `DELETE_NONVIRTUAL_BASE` です。
 `std::unique_ptr` / `std::shared_ptr`、`std::move`、`.get()` / `.release()` / `.reset()`、
 ラムダ、例外パス（`LEAK_ON_THROW`、`try` / `catch`、`noexcept` / `// @nothrow`）がモデル化されます。
-標準ライブラリの値（`std::string`、コンテナ）は、移動された後は「有効だが中身は未規定」なので、
-代入し直すか `clear()` する前に読むと `USE_AFTER_MOVE` です。
+移動された後のオブジェクトが何を保持しているかは言語では決まっていないので、`std::string`、コンテナ、
+プログラム自身のクラスのいずれでも、代入し直す前に読むと `USE_AFTER_MOVE` です（標準ライブラリの
+クラスでは `clear()` も代入し直しとして扱います）。移動後の状態を自分で定義しているクラスは
+`// @valid_after_move`（または `// @valid_after_move(Name)`）で宣言します。koichiro はこの宣言を、
+クラスの移動コンストラクタと移動代入に照らして確かめます。確かめられない宣言は効果を持たず、
+`VALID_AFTER_MOVE_NOT_ESTABLISHED` が理由を示します。単純なデータ構造体は移動しても値が残るので、
+対象外です。
 完全なリファレンスは MCP サーバが `koichiro://annotations` として提供しています
 （[ソース](mcp/src/annotations.ts)）。
 
@@ -1006,7 +1011,7 @@ koichiro build/parser.koir.json
 
 `tests/*.mc` はエンジンを直接駆動し（17 ケース）、`tests/ir/*.koir.json` は IR 交換形式を
 通して駆動します（32 ケース）。`tests/c/*.c` と `tests/cpp/*.cpp` は、
-それらのシナリオに加えて注釈固有のチェックを実際の C / C++ で書いたものです（390 ケース）。ランナーは
+それらのシナリオに加えて注釈固有のチェックを実際の C / C++ で書いたものです（391 ケース）。ランナーは
 各ファイルを libclang で lowering し、生成された診断を —— **その発生行も含めて** —— 各ファイルの
 `//EXPECT CODE` マーカー（その行自体に書くか、`//EXPECT CODE@LINE`）と突き合わせて検証します。
 行が違っても、診断の過不足があっても suite は失敗します。`tests/run_tests_project.nim` は

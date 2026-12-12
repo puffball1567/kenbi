@@ -18,13 +18,23 @@ and the JSON output may change in any minor version.
   result. The summary counts the imports that were compared and those no analysed file
   defines.
 
-- **Reading a moved-from standard-library value is `USE_AFTER_MOVE`.** A `std::string` or a
-  container that has been moved from is valid but unspecified: reading it breaks no memory,
-  but what it holds is not defined. A value some `std::move` in the function names is
-  followed from there, and reading it — a member call, passing it on, copying it, taking its
-  address, walking it — before it is assigned again or `clear()`ed is reported. Moving it a
-  second time is `DOUBLE_MOVE`, and moving a value received by lvalue reference is
-  `BORROW_MOVED`. A copy is not a move, and a value nothing moves is not followed.
+- **Reading a moved-from object is `USE_AFTER_MOVE`.** What an object of a class holds after
+  it has been moved from is not defined by the language: reading it breaks no memory, but
+  nothing can be expected of the read. A `std::string`, a container or an object of one of
+  the program's classes that some `std::move` in the function names is followed from there,
+  and reading it — a member call, passing it on, copying it, taking its address, walking it —
+  before it is assigned again is reported (for the standard library's classes `clear()`,
+  `assign()`, `reset()` and `emplace()` count as well). Moving it a second time is
+  `DOUBLE_MOVE`, and moving a value received by lvalue reference is `BORROW_MOVED`. A copy is
+  not a move, plain old data and scalars keep their value and are not followed, and neither
+  is a value nothing moves.
+- **`@valid_after_move`** above a class, or `@valid_after_move(Name)`, declares that the class
+  defines the state a moved-from object is left in, so reading one is reading a defined value.
+  The declaration is checked against the class's move constructor and move assignment: a
+  member of a type that is unspecified after a move must be assigned again after it is moved
+  from, a defaulted move needs every member to be defined after a move, and the body has to
+  be in the analysed sources. A declaration that cannot be established has no effect, and the
+  advisory `VALID_AFTER_MOVE_NOT_ESTABLISHED` gives the reason.
 
 ### Changed
 

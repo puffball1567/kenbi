@@ -590,8 +590,11 @@ void buf_release(Buf *b);       /* 归还一份；归零时释放 */
 在读取其源对象之前就进行释放的 `operator=` 即为 `SELF_ASSIGN_UNSAFE`。通过没有虚析构函数的基类
 `delete` 派生类对象，即为 `DELETE_NONVIRTUAL_BASE`。`std::unique_ptr` /
 `std::shared_ptr`、`std::move`、`.get()` / `.release()` / `.reset()`、lambda，以及异常路径
-（`LEAK_ON_THROW`、`try` / `catch`、`noexcept` / `// @nothrow`）均被建模。标准库的值（`std::string`、容器）被移动之后处于“有效但未指定”的状态，
-在重新赋值或 `clear()` 之前读取它即为 `USE_AFTER_MOVE`。完整参考由 MCP
+（`LEAK_ON_THROW`、`try` / `catch`、`noexcept` / `// @nothrow`）均被建模。类的对象被移动之后持有什么，语言并未规定，因此无论是 `std::string`、容器还是程序自己的类，
+在重新赋值之前读取它即为 `USE_AFTER_MOVE`（对标准库的类，`clear()` 也算重新赋值）。
+自行定义了移动后状态的类用 `// @valid_after_move`（或 `// @valid_after_move(Name)`）声明，
+koichiro 会对照该类的移动构造函数和移动赋值来核实：无法确立的声明不起作用，
+`VALID_AFTER_MOVE_NOT_ESTABLISHED` 给出原因。简单数据结构移动后仍保有其值，不在跟踪之列。完整参考由 MCP
 服务器以 `koichiro://annotations` 提供（[源文件](mcp/src/annotations.ts)）。
 
 ### 非局部跳转（`setjmp` / `longjmp`）
@@ -942,7 +945,7 @@ koichiro build/parser.koir.json
 
 `tests/*.mc` 直接驱动引擎（17 个用例），`tests/ir/*.koir.json` 通过 IR 交换格式驱动引擎
 （32 个用例）。`tests/c/*.c` 与 `tests/cpp/*.cpp` 以真实
-C 和 C++ 承载这些场景外加注解专属的检查（390 个用例）；运行器通过 libclang 下降每个
+C 和 C++ 承载这些场景外加注解专属的检查（391 个用例）；运行器通过 libclang 下降每个
 文件，并将产生的诊断 —— **连同其源代码行号** —— 与各文件中的 `//EXPECT CODE` 标记进行
 核对（标记位于该行本身，或写作 `//EXPECT CODE@LINE`）。行号错误，或诊断缺失 / 多余，都会
 使测试集失败。`tests/run_tests_project.nim` 检查项目范围的覆盖率结果，`tests/run_tests_*.py`

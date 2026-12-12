@@ -657,9 +657,13 @@ koichiro verifica que o destrutor o faz. Copiar tal classe sem operações de c�
 `SELF_ASSIGN_UNSAFE`. Excluir um objeto derivado por meio de uma classe base sem destrutor
 virtual é `DELETE_NONVIRTUAL_BASE`. `std::unique_ptr` / `std::shared_ptr`, `std::move`, `.get()` /
 `.release()` / `.reset()`, lambdas e caminhos de exceção (`LEAK_ON_THROW`, `try` / `catch`,
-`noexcept` / `// @nothrow`) são modelados. Um valor da biblioteca padrão (`std::string`, um contêiner) do qual se moveu é
-válido mas não especificado; lê-lo antes de o atribuir de novo ou de chamar `clear()` é
-`USE_AFTER_MOVE`. A referência completa é servida pelo servidor MCP como
+`noexcept` / `// @nothrow`) são modelados. A linguagem não define o que contém um objeto de uma classe do qual se moveu; lê-lo — um
+`std::string`, um contêiner, uma classe do programa — antes de o atribuir de novo é
+`USE_AFTER_MOVE` (para as classes da biblioteca padrão, `clear()` também conta). Uma classe que
+define o estado em que fica declara-o com `// @valid_after_move` (ou
+`// @valid_after_move(Name)`), e o koichiro verifica isso no construtor de movimento e na
+atribuição por movimento da classe: uma declaração que não pode ser estabelecida não tem efeito, e
+`VALID_AFTER_MOVE_NOT_ESTABLISHED` diz porquê. Dados simples mantêm o valor e não são seguidos. A referência completa é servida pelo servidor MCP como
 `koichiro://annotations` ([fonte](mcp/src/annotations.ts)).
 
 ### Saltos não locais (`setjmp` / `longjmp`)
@@ -1048,7 +1052,7 @@ que é reportada. Veja [docs/ir_interchange.md](docs/ir_interchange.md) (em ingl
 
 `tests/*.mc` acionam o motor diretamente (17 casos), e `tests/ir/*.koir.json` o fazem pelo
 formato de intercâmbio de IR (32 casos). `tests/c/*.c` e `tests/cpp/*.cpp` carregam
-esses cenários mais as verificações específicas de anotações em C e C++ reais (390 casos); o
+esses cenários mais as verificações específicas de anotações em C e C++ reais (391 casos); o
 runner rebaixa cada um via libclang e verifica os diagnósticos produzidos — **incluindo a sua
 linha de origem** — contra os marcadores `//EXPECT CODE` em cada arquivo (na própria linha, ou
 `//EXPECT CODE@LINE`). Uma linha errada ou um diagnóstico faltante / excedente faz a suíte

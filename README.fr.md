@@ -666,9 +666,14 @@ de copie est `MISSING_COPY_CONTROL`, et un `operator=` qui libère avant de lire
 `SELF_ASSIGN_UNSAFE`. Détruire un objet dérivé par `delete` via une classe de base sans
 destructeur virtuel est `DELETE_NONVIRTUAL_BASE`. `std::unique_ptr` / `std::shared_ptr`, `std::move`, `.get()` /
 `.release()` / `.reset()`, les lambdas et les chemins d'exception (`LEAK_ON_THROW`, `try` /
-`catch`, `noexcept` / `// @nothrow`) sont modélisés. Une valeur de la bibliothèque standard (`std::string`, un conteneur) dont le
-contenu a été déplacé est valide mais non spécifiée : la lire avant de la réaffecter ou d'appeler
-`clear()` est `USE_AFTER_MOVE`. La référence complète est servie par le
+`catch`, `noexcept` / `// @nothrow`) sont modélisés. Le langage ne définit pas ce que contient un objet d'une classe après un déplacement : le lire
+— un `std::string`, un conteneur, une classe du programme — avant de le réaffecter est
+`USE_AFTER_MOVE` (pour les classes de la bibliothèque standard, `clear()` compte aussi). Une classe
+qui définit l'état dans lequel elle est laissée le déclare avec `// @valid_after_move` (ou
+`// @valid_after_move(Name)`), et koichiro le vérifie sur le constructeur de déplacement et
+l'affectation par déplacement de la classe : une déclaration qui ne peut être établie reste sans
+effet, et `VALID_AFTER_MOVE_NOT_ESTABLISHED` en donne la raison. Les données simples gardent leur
+valeur et ne sont pas suivies. La référence complète est servie par le
 serveur MCP sous le nom `koichiro://annotations` ([source](mcp/src/annotations.ts)).
 
 ### Sauts non locaux (`setjmp` / `longjmp`)
@@ -1067,7 +1072,7 @@ comme une opération `unsupported`, qui est signalée. Voir
 
 `tests/*.mc` pilotent directement le moteur (17 cas), et `tests/ir/*.koir.json` le font via le
 format d'échange d'IR (32 cas). `tests/c/*.c` et `tests/cpp/*.cpp` portent
-ces scénarios plus les contrôles spécifiques aux annotations en C et C++ réels (390 cas) ; le
+ces scénarios plus les contrôles spécifiques aux annotations en C et C++ réels (391 cas) ; le
 lanceur abaisse chacun via libclang et vérifie les diagnostics produits — **y compris leur ligne
 source** — par rapport aux marqueurs `//EXPECT CODE` de chaque fichier (sur la ligne elle-même,
 ou `//EXPECT CODE@LINE`). Une mauvaise ligne ou un diagnostic manquant / superflu fait échouer la
